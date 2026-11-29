@@ -55,7 +55,9 @@ A frame's `path` is repo-relative: segments of `[A-Za-z0-9._@+()[\]-]`, no `.` o
 512 characters. Its `line` is 1–10,000,000; its `function` at most 128 of `[A-Za-z0-9_$.<>#[\] -]`, or null. **No string
 admits a backtick, a backslash, a C0 or C1 control character (NUL, CR and LF included), DEL, U+2028 or U+2029** — a
 string holding one is refused `forbidden-character` before its grammar is read — so no value can close the SPEC's
-fence or begin a line in it. The file is at most 64 KiB, UTF-8 JSON.
+fence or begin a line in it. The one exception is a field with a fixed value set, `schema` (a `const`) and each
+`fix_must` item (an `enum`): it is checked against that set first, so a forbidden character there is refused
+`bad-value`. Both codes refuse the task. The file is at most 64 KiB, UTF-8 JSON.
 
 `fix_must` is data: no PHARN check enforces `test-exercises-changed-lines` (it is pharn-ci CORE-470's rule at the pull
 request). `regression-test-fails-first` is what the red run already requires of every criterion.

@@ -63,7 +63,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
     `fix-messages-unavailable` for a `pharn-json` results format, which carries no per-test messages, or with
     `fix-task-unavailable` when the run holds no checked task naming the SPEC's id. `/pharn-test` revises the first once
     and stops on the other two. The test's own code can print the class and a frame itself, so a match catches a test
-    that fails by accident, never one written to pass. Reporter text can only add a RED.
+    that fails by accident, never one written to pass. The match is a heuristic: an unrelated failure of the same
+    class in the same file matches too, so it never establishes that the failure is the reported incident. Reporter
+    text can only add a RED.
   - **`ac-tests-lock/7`** records that match as `red_run.fix` `{ac, incident, task_sha256, messages_sha256}`. The field is
     present only for an incident SPEC, so any other lock differs from `/6` in its schema line alone. `/6` and older are
     still read. `--check` REDs an incident SPEC whose lock lacks the field or names another id, so the test-stage gate

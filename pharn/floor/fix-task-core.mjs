@@ -35,12 +35,13 @@
 //
 // NON-LLM. Node stdlib + floor cores. Nothing here is executed from the task, compiled from task text, or spawned.
 
-import { closeSync, constants, fstatSync, openSync, readFileSync } from "node:fs";
+import { closeSync, constants, fstatSync, openSync, readFileSync, readSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { FEATURE_SLUG_RE } from "./gate-run-core.mjs";
 import { INCIDENT_ID_RE } from "./spec-template-core.mjs";
+import { containmentWalk } from "./stage-runtime.mjs";
 
 /** The incident id grammar, owned by spec-template-core.mjs and re-exported; the schema's `incident.pattern` must equal
  *  its source (checked at load). */
@@ -138,6 +139,10 @@ function compileNode(node, at) {
   } else if (Object.hasOwn(node, "additionalProperties") || Object.hasOwn(node, "required")) {
     throw new Error(`fix-task schema: ${at} names required/additionalProperties without properties`);
   }
+  // A node that admits objects must declare its closure (properties, every one required, additionalProperties: false):
+  // a bare `{"type":"object"}` would accept `{}` and render `undefined` (CodeRabbit, PR #512).
+  if (out.types && out.types.includes("object") && !out.props)
+    throw new Error(`fix-task schema: ${at} admits objects but declares no closed properties`);
   if (Object.hasOwn(node, "items")) out.itemNode = compileNode(node.items, `${at}.items`);
   return out;
 }
@@ -338,8 +343,9 @@ export function checkSpecText({ incident, body, intentLines, acItems, task }) {
   const folded = String(body).replace(/\r\n/g, "\n");
   const inIntent = Array.isArray(intentLines) ? count(intentLines.map((l) => String(l).replace(/\r$/, "")).join("\n"), intent) : 0;
   if (count(folded, intent) !== 1 || inIntent !== 1) codes.push("intent-fragment-count");
-  const first = Array.isArray(acItems) ? acItems.find((a) => a.id === "AC-1") : undefined;
-  if (!first) codes.push("ac1-missing");
+  // AC-1 must be the FIRST criterion (the contract), so the first item is checked, never an AC-1 found later.
+  const first = Array.isArray(acItems) && acItems.length ? acItems[0] : undefined;
+  if (!first || first.id !== "AC-1") codes.push("ac1-missing");
   else {
     const head = Array.isArray(first.lines) && first.lines.length ? first.lines[0] : "";
     if (head !== AC1_LINE || first.lines.slice(1).some((l) => !/^\s+- verify:/.test(l) && l.trim() !== "")) codes.push("ac1-text");
@@ -371,8 +377,12 @@ export function readRegular(path, cap = MAX_TASK_BYTES) {
     const st = fstatSync(fd);
     if (!st.isFile()) return { state: "unsafe" };
     if (st.size > cap) return { state: "too-large" };
-    const buf = readFileSync(fd);
-    return buf.length > cap ? { state: "too-large" } : { state: "ok", buf };
+    // At most cap + 1 bytes are read from the same descriptor, so a file that grew after the fstat never drives the
+    // allocation; the extra byte, when present, is the too-large verdict (CodeRabbit, PR #512).
+    const buf = Buffer.alloc(cap + 1);
+    let n = 0;
+    for (let got = -1; got !== 0 && n < buf.length; n += got) got = readSync(fd, buf, n, buf.length - n, null);
+    return n > cap ? { state: "too-large" } : { state: "ok", buf: buf.subarray(0, n) };
   } finally {
     closeSync(fd);
   }
@@ -386,6 +396,9 @@ export function readRegular(path, cap = MAX_TASK_BYTES) {
  */
 export function readWitnessed(root, feature) {
   const dir = join(root, runDirOf(feature));
+  // No linked ancestor under the project root (O_NOFOLLOW guards only the last component): a run directory that is a
+  // symlink is refused, as the CLI refuses to write through one (CodeRabbit, PR #512).
+  if (!containmentWalk(resolve(root), resolve(dir)).ok) return { state: "bad", code: "witness-unreadable" };
   const w = readRegular(join(dir, WITNESS_FILE), 4096);
   if (w.state === "absent") return { state: "absent" };
   if (w.state !== "ok") return { state: "bad", code: "witness-unreadable" };

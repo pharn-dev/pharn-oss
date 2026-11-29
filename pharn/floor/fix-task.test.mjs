@@ -346,6 +346,17 @@ function repoProject() {
   return { root, done: () => rmSync(root, { recursive: true, force: true }) };
 }
 const witnessArgv = ["node", "fix-task.mjs", "--witness", "--feature", NAME];
+/** Run `main` in-process and return { code, stdout }: process.stdout.write is captured for the call only. */
+function captured(argv, root, io) {
+  const lines = [];
+  const real = process.stdout.write;
+  process.stdout.write = (s) => (lines.push(String(s)), true);
+  try {
+    return { code: main(argv, root, io), stdout: lines.join("") };
+  } finally {
+    process.stdout.write = real;
+  }
+}
 const runDir = (root) => join(root, "pharn/.run/pharn-loop", NAME);
 
 test("--witness: a witness write that fails after its exclusive create leaves no witness, the copy unchanged, STAGED kept", () => {
@@ -354,9 +365,9 @@ test("--witness: a witness write that fails after its exclusive create leaves no
     assert.equal(intake(p.root).code, 0);
     put(p.root, `pharn/.run/pharn-loop/${NAME}/fix-task.json`, "OLD COPY\n"); // a crashed run's leftover
     const failing = {
-      writeSync: (fd, data) => {
-        if (typeof data === "string" && data.includes("fix-witness/1")) throw new Error("simulated: no space left on device");
-        return writeSync(fd, data);
+      writeSync: (fd, buf, off, len) => {
+        if (buf.toString("utf8").includes("fix-witness/1")) throw new Error("simulated: no space left on device");
+        return writeSync(fd, buf, off, len);
       },
     };
     assert.equal(main(witnessArgv, p.root, failing), 1);
@@ -384,7 +395,9 @@ test("--witness: a witness that appears between the check and the exclusive crea
     put(p.root, `pharn/.run/pharn-loop/${NAME}/fix-task.json`, "OLD COPY\n");
     const other = '{"schema":"fix-witness/1","incident":"inc_7Hq2","sha256":"' + "0".repeat(64) + '"}\n';
     const racing = { onStep: (s) => s === "witness-create" && writeFileSync(join(runDir(p.root), "fix-witness.json"), other) };
-    assert.equal(main(witnessArgv, p.root, racing), 1);
+    const r = captured(witnessArgv, p.root, racing);
+    assert.equal(r.code, 1);
+    assert.equal(r.stdout, "fix-task: REFUSED witness-exists\n", "witness-exists, never write-refused");
     assert.equal(readFileSync(join(runDir(p.root), "fix-witness.json"), "utf8"), other, "the other run's witness is untouched");
     assert.equal(readFileSync(join(runDir(p.root), "fix-task.json"), "utf8"), "OLD COPY\n", "the copy is unchanged");
     assert.deepEqual(readFileSync(join(p.root, STAGED)), VALID_BYTES, "STAGED is kept");
@@ -393,6 +406,74 @@ test("--witness: a witness that appears between the check and the exclusive crea
       [],
       "no temporary copy is left"
     );
+  } finally {
+    p.done();
+  }
+});
+
+test("--witness: a copy rename that fails (fix-task.json a directory) rolls back this call's witness and temporary copy; STAGED kept", () => {
+  const p = repoProject();
+  try {
+    assert.equal(intake(p.root).code, 0);
+    mkdirSync(join(runDir(p.root), "fix-task.json", "inner"), { recursive: true });
+    const r = captured(witnessArgv, p.root);
+    assert.equal(r.code, 1);
+    assert.equal(r.stdout, "fix-task: REFUSED write-refused\n");
+    assert.equal(existsSync(join(runDir(p.root), "fix-witness.json")), false, "the new witness is rolled back");
+    assert.deepEqual(readdirSync(runDir(p.root)).sort(), ["fix-task.json"], "no temporary copy is left");
+    assert.deepEqual(readFileSync(join(p.root, STAGED)), VALID_BYTES, "STAGED is kept for a retry");
+    // the operator fixes the destination; the retry is not stopped by a witness with no copy
+    rmSync(join(runDir(p.root), "fix-task.json"), { recursive: true });
+    assert.equal(main(witnessArgv, p.root), 0);
+    assert.deepEqual(readFileSync(join(runDir(p.root), "fix-task.json")), VALID_BYTES);
+  } finally {
+    p.done();
+  }
+});
+
+test("--witness: a short write is continued to the last byte; a write that makes no progress is write-refused and leaves nothing", () => {
+  const p = repoProject();
+  try {
+    assert.equal(intake(p.root).code, 0);
+    let calls = 0;
+    const short = {
+      writeSync: (fd, buf, off, len) => {
+        calls += 1;
+        return writeSync(fd, buf, off, Math.min(len, 7));
+      },
+    };
+    assert.equal(main(witnessArgv, p.root, short), 0);
+    assert.ok(calls > 2, `the writes were short and continued: ${calls}`);
+    assert.deepEqual(readFileSync(join(runDir(p.root), "fix-task.json")), VALID_BYTES, "the whole copy, not a prefix");
+    const w = JSON.parse(readFileSync(join(runDir(p.root), "fix-witness.json"), "utf8"));
+    assert.equal(w.sha256, sha256(VALID_BYTES));
+  } finally {
+    p.done();
+  }
+  const q = repoProject();
+  try {
+    assert.equal(intake(q.root).code, 0);
+    const stuck = { writeSync: () => 0 };
+    const r = captured(witnessArgv, q.root, stuck);
+    assert.equal(r.code, 1);
+    assert.equal(r.stdout, "fix-task: REFUSED write-refused\n");
+    assert.deepEqual(existsSync(runDir(q.root)) ? readdirSync(runDir(q.root)) : [], [], "no copy, witness or temporary file");
+    assert.deepEqual(readFileSync(join(q.root, STAGED)), VALID_BYTES, "STAGED is kept");
+  } finally {
+    q.done();
+  }
+});
+
+test("--witness: a task staged by another intake while the witness publishes is kept; only the consumed bytes are removed", () => {
+  const p = repoProject();
+  try {
+    assert.equal(intake(p.root).code, 0);
+    const other = Buffer.from(VALID_BYTES.toString("utf8").replace("\n}", " \n}"));
+    assert.notDeepEqual(other, VALID_BYTES);
+    const replacing = { onStep: (s) => s === "staged-remove" && writeFileSync(join(p.root, STAGED), other) };
+    assert.equal(main(witnessArgv, p.root, replacing), 0);
+    assert.deepEqual(readFileSync(join(runDir(p.root), "fix-task.json")), VALID_BYTES, "the consumed task is published");
+    assert.deepEqual(readFileSync(join(p.root, STAGED)), other, "the other intake's task is kept");
   } finally {
     p.done();
   }

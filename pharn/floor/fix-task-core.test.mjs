@@ -103,6 +103,8 @@ test("✧ the loader THROWS on a keyword outside the subset, an open object, an 
       ["incident grammar differs", (s) => (s.properties.incident.pattern = "^[a-z]{1,64}$"), /differs from/],
       ["version differs", (s) => (s.properties.schema.const = "fix-task/2"), /is not fix-task\/1/],
       ["required without properties", (s) => (s.properties.line_untested.required = []), /without properties/],
+      ["object without closure", (s) => (s.properties.error = { type: "object" }), /admits objects but declares no closed properties/],
+      ["nullable object without closure", (s) => (s.properties.error = { type: ["object", "null"] }), /admits objects/],
     ];
     cases.forEach(([why, mutate, re], i) => {
       const s = clone(base);
@@ -119,35 +121,39 @@ test("✧ the loader THROWS on a keyword outside the subset, an open object, an 
 test("✧ L29 — every REFUSAL_CODES member is produced by one fixture, by name, at its pointer", () => {
   const big = Buffer.alloc(MAX_TASK_BYTES + 1, 0x20);
   const t = () => clone(VALID);
+  // [input, the pointer the refusal names] — "" for a file-level refusal (the bytes, not a field).
   const cases = {
-    "not-utf8": Buffer.from([0xff, 0xfe, 0x7b]),
-    "not-json": Buffer.from("{ not json"),
-    "too-large": big,
-    "bad-type": setAt(t(), "/frames/0/line", "12"),
-    "missing-field": (() => {
-      const x = t();
-      delete x.line_untested;
-      return x;
-    })(),
-    "unknown-field": { ...t(), extra: 1 },
-    "bad-value": setAt(t(), "/schema", "fix-task/2"),
-    "forbidden-character": setAt(t(), "/repository", "acme/sh`op"),
-    "over-long": setAt(t(), "/incident", "a".repeat(65)),
-    "bad-grammar": setAt(t(), "/error/class", "1Type Error"),
-    "bad-path": setAt(t(), "/frames/0/path", "../etc/passwd"),
-    "out-of-range": setAt(t(), "/frames/0/line", 0),
-    "bad-count": setAt(t(), "/frames", []),
-    "not-unique": setAt(t(), "/fix_must", ["regression-test-fails-first", "regression-test-fails-first"]),
+    "not-utf8": [Buffer.from([0xff, 0xfe, 0x7b]), ""],
+    "not-json": [Buffer.from("{ not json"), ""],
+    "too-large": [big, ""],
+    "bad-type": [setAt(t(), "/frames/0/line", "12"), "/frames/0/line"],
+    "missing-field": [
+      (() => {
+        const x = t();
+        delete x.line_untested;
+        return x;
+      })(),
+      "/line_untested",
+    ],
+    "unknown-field": [{ ...t(), extra: 1 }, "/(unknown key 10)"],
+    "bad-value": [setAt(t(), "/schema", "fix-task/2"), "/schema"],
+    "forbidden-character": [setAt(t(), "/repository", "acme/sh`op"), "/repository"],
+    "over-long": [setAt(t(), "/incident", "a".repeat(65)), "/incident"],
+    "bad-grammar": [setAt(t(), "/error/class", "1Type Error"), "/error/class"],
+    "bad-path": [setAt(t(), "/frames/0/path", "../etc/passwd"), "/frames/0/path"],
+    "out-of-range": [setAt(t(), "/frames/0/line", 0), "/frames/0/line"],
+    "bad-count": [setAt(t(), "/frames", []), "/frames"],
+    "not-unique": [setAt(t(), "/fix_must", ["regression-test-fails-first", "regression-test-fails-first"]), "/fix_must"],
   };
   // an enum member is refused by its own branch too (bad-value at the item)
   assert.deepEqual(codesOf(checkTaskValue(setAt(t(), "/fix_must", ["fix-it-somehow"]))), ["bad-value@/fix_must/0"]);
   assert.deepEqual(Object.keys(cases).sort(), [...REFUSAL_CODES].sort(), "the case table is the code set (closure)");
-  for (const [code, input] of Object.entries(cases)) {
+  for (const [code, [input, pointer]] of Object.entries(cases)) {
     const r = Buffer.isBuffer(input) ? checkTaskBytes(input) : checkTaskBytes(Buffer.from(JSON.stringify(input)));
     assert.equal(r.ok, false, code);
     assert.ok(
-      r.refusals.some((x) => x.code === code),
-      `${code}: ${JSON.stringify(r.refusals)}`
+      r.refusals.some((x) => x.code === code && x.pointer === pointer),
+      `${code}@${pointer}: ${JSON.stringify(r.refusals)}`
     );
   }
 });
@@ -310,6 +316,16 @@ test("✧ checkSpecText — OK over the rendered SPEC; each SPEC_CHECK_CODES mem
   };
   assert.deepEqual(Object.keys(cases).sort(), [...SPEC_CHECK_CODES].sort(), "closure over the code set");
   for (const [code, text] of Object.entries(cases)) assert.ok(run(text).codes.includes(code), `${code}: ${JSON.stringify(run(text))}`);
+  // AC-1 must be the FIRST criterion: an AC-2 ahead of a valid AC-1 is ac1-missing (CodeRabbit, PR #512).
+  const acFirstLine = specOf(VALID)
+    .split("\n")
+    .find((l) => l.startsWith("- **AC-1**"));
+  const swapped = specOf(VALID).replace(acFirstLine, `- **AC-2** Given a When b Then c\n${acFirstLine}`);
+  assert.ok(run(swapped).codes.includes("ac1-missing"), JSON.stringify(run(swapped)));
+  assert.deepEqual(
+    checkSpecText({ incident: VALID.incident, body: "", intentLines: [], acItems: [], task: VALID }).codes.includes("ac1-missing"),
+    true
+  );
   assert.deepEqual([...AC1_LEVELS], ["unit", "integration"]);
 });
 
@@ -358,6 +374,18 @@ test("readWitnessed — absent, OK, and each bad state by name: a link, a bad sh
     writeFileSync(join(root, "elsewhere.json"), bytes);
     symlinkSync(join(root, "elsewhere.json"), join(dir, "fix-task.json"));
     assert.deepEqual(readWitnessed(root, feature), { state: "bad", code: "copy-unreadable" }, "a link is never followed");
+    // A run directory that is itself a symlink: a matching pair beyond it is refused, never read (CodeRabbit, PR #512).
+    const outside = join(root, "outside");
+    mkdirSync(outside);
+    writeFileSync(join(outside, "fix-task.json"), bytes);
+    writeFileSync(join(outside, "fix-witness.json"), JSON.stringify(good));
+    rmSync(dir, { recursive: true });
+    symlinkSync(outside, dir);
+    assert.deepEqual(readWitnessed(root, feature), { state: "bad", code: "witness-unreadable" }, "a linked run directory");
+    rmSync(dir);
+    mkdirSync(dir);
+    symlinkSync(outside, join(dir, "..", "fix-linked"));
+    assert.deepEqual(readWitnessed(root, "fix-linked"), { state: "bad", code: "witness-unreadable" }, "a linked feature dir");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

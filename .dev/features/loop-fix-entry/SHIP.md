@@ -79,6 +79,19 @@ anchor→reconcile window (L68, L88). It was not reverted and re-applied; the re
     post-image sha256 is `76951fe018b96bae2741863adc27451fff9e46831ee0b833d79770c063e28f0c`.
     The commit SHAs named above are from before the rebases. The stage verdicts were measured on base `455f9d9b`. Over
     the rebased tree, the gates that ran are the local gates and CI.
+- **CodeRabbit's second round on PR #512** (13 threads at `d08ed703`, plus one reply on an older thread) was handled in
+  one commit, as directed. Each valid finding has a test:
+  - a failed copy rename rolls back the witness and temporary copy;
+  - writes loop to the last byte, and a write with no progress fails;
+  - STAGED is removed only when it still holds the consumed bytes;
+  - the read is bounded at cap + 1 bytes, and a linked run directory is refused on read;
+  - the first criterion must be AC-1;
+  - an object schema node must declare its properties;
+  - the lock's digests must be strings;
+  - the L29 rows assert pointers, and the racing test asserts the code;
+  - the CHANGELOG calls the match a heuristic, and the contract documents the `bad-value` precedence.
+  - declined: the anchored-mutation finding (P7: no stdlib openat; run-writable state per fix-task.md R6);
+  - `/pharn-dev-verify` was not re-run: the local gates and CI judge that commit.
 
 _chain ran; the named floor verdicts are as shown — this is NOT a judgment that the increment is good or wise; that is
 the human's call at the post-review gate._

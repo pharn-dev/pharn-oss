@@ -375,8 +375,10 @@ function redRunShapeError(r, schema) {
       x.ac !== FIX_AC ||
       typeof x.incident !== "string" ||
       !INCIDENT_ID_RE.test(x.incident) ||
-      !HEX64_RE.test(x.task_sha256 ?? "") ||
-      !HEX64_RE.test(x.messages_sha256 ?? "")
+      typeof x.task_sha256 !== "string" ||
+      !HEX64_RE.test(x.task_sha256) ||
+      typeof x.messages_sha256 !== "string" ||
+      !HEX64_RE.test(x.messages_sha256)
     )
       return `red_run.fix is not exactly {${FIX_KEYS.join(", ")}} (ac ${JSON.stringify(FIX_AC)}, an incident id, two sha256)`;
   }

@@ -44,6 +44,7 @@
 
 import "./runtime-floor.mjs";
 import { constants, closeSync, lstatSync, mkdirSync, openSync, realpathSync, renameSync, unlinkSync, writeSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { FEATURE_SLUG_RE } from "./gate-run-core.mjs";
 import { containmentWalk } from "./stage-runtime.mjs";
@@ -142,15 +143,33 @@ function safeWrite(root, rel, data, { exclusive = false, io = {} } = {}) {
   return wrote;
 }
 
-/** Write `data` to `fd` and close it: true when the write completed, false when it threw. */
+/** Write every byte of `data` to `fd` and close it: true when all bytes were written, false when a write threw or made
+ *  no progress. A short write is continued, never taken as done (CodeRabbit, PR #512). */
 function writeAndClose(fd, data, io) {
+  const buf = Buffer.isBuffer(data) ? data : Buffer.from(data, "utf8");
+  const write = io.writeSync ?? writeSync;
   try {
-    (io.writeSync ?? writeSync)(fd, data);
+    let off = 0;
+    while (off < buf.length) {
+      const n = write(fd, buf, off, buf.length - off);
+      if (!(n > 0)) return false;
+      off += n;
+    }
     return true;
   } catch {
     return false;
   } finally {
     closeSync(fd);
+  }
+}
+
+/** renameSync, false instead of a throw. */
+function renameOrFalse(from, to) {
+  try {
+    renameSync(from, to);
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -219,8 +238,18 @@ function witness(root, name, io) {
     removeLeaf(root, tmp);
     return refused([lstatOrNull(join(root, dir, WITNESS_FILE)) ? "witness-exists" : "write-refused"]);
   }
-  renameSync(join(root, tmp), join(root, dir, TASK_COPY));
-  removeLeaf(root, STAGED);
+  // A rename that fails (fix-task.json a directory, say) rolls back this call's witness and temporary copy and keeps
+  // STAGED, so a retry is not stopped by a witness with no copy (CodeRabbit, PR #512).
+  if (!renameOrFalse(join(root, tmp), join(root, dir, TASK_COPY))) {
+    removeLeaf(root, join(dir, WITNESS_FILE));
+    removeLeaf(root, tmp);
+    return refused(["write-refused"]);
+  }
+  // Remove STAGED only when it still holds the bytes this call consumed: an intake that staged another task meanwhile
+  // keeps its file (CodeRabbit, PR #512).
+  (io.onStep ?? (() => {}))("staged-remove");
+  const again = readRegular(join(root, STAGED), MAX_TASK_BYTES);
+  if (again.state === "ok" && createHash("sha256").update(again.buf).digest("hex") === r.sha256) removeLeaf(root, STAGED);
   out(`fix-task: WITNESSED incident=${r.task.incident} feature=${name}`);
   return 0;
 }
