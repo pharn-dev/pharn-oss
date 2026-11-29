@@ -5783,7 +5783,8 @@ const COMMAND_BYTE_CEILINGS = Object.freeze({
   // spec-unscopable-criteria (7.4.0): the unscopable-criteria check — one pinned line, the Step 4 gap, the Step 4a
   // move and one claims bullet — 29,472 bytes measured; 29,472 × 1.1 → 32,768.
   "pharn-spec.md": 32768,
-  "pharn-test.md": 25088, // 7.2.0 ac-tests-style-gate (#409): 22,523 B measured + 10% → next 512 (was 20480)
+  // fix-task-floor (7.29.0, CORE-534a): Step 5's fix-reason dispositions and the lock schema line — 25,260 B measured
+  "pharn-test.md": 28160, // + 10% → next 512 (was 25088; 7.2.0 ac-tests-style-gate (#409): 22,523 B measured)
   "pharn-supervise.md": 9216, // 7.9.0 loop-supervisor: 7,965 B measured + 10% → next 512 (new)
   "pharn-triage.md": 8704, // 7.7.0 loop-grill-triage: 7,468 B measured + 10% → next 512 (new)
   "pharn-verify.md": 20480, // 6.40.0 regress-head-install-drift: 18519 B measured + 10% → next 512 (was 18432)

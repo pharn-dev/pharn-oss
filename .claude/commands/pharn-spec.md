@@ -256,8 +256,9 @@ node pharn/floor/check-spec.mjs pharn/features/<name>/SPEC.md
 A structurally-valid Draft is **GREEN**. If **RED**, **fix the structure** and re-run; do not proceed to
 approval with a RED draft. Each RED names its kind (the token between `RED —` and `failed:`): `frontmatter`,
 `state`, `spec_id`, `section`, `kind-in-body`, `ac`, `clarification`, `out-of-scope`, `optional-section`, `guidance`,
-`template`, `spec-kind` or `quick` (6.25.0 — a quick SPEC with more than three criteria, or one verified at a
-level other than `unit`/`integration`). `kind-in-body` means the body's first line starts `spec_kind:`: move the line into the
+`template`, `spec-kind`, `quick` (6.25.0 — a quick SPEC with more than three criteria, or one verified at a
+level other than `unit`/`integration`) or `incident` (7.29.0 — two `incident:` lines, or a value outside the id grammar).
+`kind-in-body` means the body's first line starts `spec_kind:` or `incident:`: move the line into the
 frontmatter or change the body's first line. (`pin` cannot fire on a Draft: the hash is checked only once
 `Approved`.) The template kinds are
 defined in `pharn/pharn-contracts/spec-template.md`. (`check-spec.mjs` owns this verdict; you do not

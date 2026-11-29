@@ -1,0 +1,281 @@
+// pharn/floor/fix-task.test.mjs — fix-task.mjs over scratch projects (7.29.0, CORE-534a): --intake, --witness, --render,
+// --check-spec, every refusal the CLI adds, links never followed, and the ★ GUARD test — the path file the model writes
+// with the Write tool is admitted by both write guards in a dev checkout and in an installed project while PHARN works.
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { spawnSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { CANDIDATE, CLI_CODES, PATH_FILE, REPO_PATH_RE, STAGED } from "./fix-task.mjs";
+import { AC1_LINE, MAX_TASK_BYTES, renderFragments, slugOf } from "./fix-task-core.mjs";
+import { CANDIDATE_REL } from "./feature-name.mjs";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const CLI = join(HERE, "fix-task.mjs");
+const HOOKS = join(HERE, "..", "..", ".claude", "hooks");
+const VALID_BYTES = readFileSync(join(HERE, "test-fixtures", "fix-task", "valid.json"));
+const VALID = JSON.parse(VALID_BYTES.toString("utf8"));
+const NAME = slugOf(VALID.incident);
+const TASK_REL = "pharn/.run/fix-task/input.json";
+const sha256 = (b) => createHash("sha256").update(b).digest("hex");
+
+function project() {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "ftc-")));
+  return { root, done: () => rmSync(root, { recursive: true, force: true }) };
+}
+const put = (root, rel, data) => {
+  mkdirSync(dirname(join(root, rel)), { recursive: true });
+  writeFileSync(join(root, rel), data);
+};
+const cli = (root, ...args) => {
+  const r = spawnSync(process.execPath, [CLI, ...args], { cwd: root, encoding: "utf8" });
+  return { code: r.status, out: r.stdout, err: r.stderr };
+};
+const REACHED = new Set();
+const refusedWith = (r, code) => {
+  assert.equal(r.code, 1, r.out + r.err);
+  assert.match(r.out, new RegExp(`^fix-task: REFUSED ${code}\\b`, "m"));
+  REACHED.add(code);
+};
+/** Stage the valid task through --intake. */
+function intake(root, bytes = VALID_BYTES, path = TASK_REL) {
+  put(root, path, bytes);
+  put(root, PATH_FILE, `${path}\n`);
+  return cli(root, "--intake");
+}
+
+test("CANDIDATE is feature-name.mjs's CANDIDATE_REL, written out (no floor module imports a CLI)", () => {
+  assert.equal(CANDIDATE, CANDIDATE_REL);
+});
+
+test("--intake OK — stages the bytes, writes the slug candidate, consumes path.txt, prints the id and the candidate", () => {
+  const p = project();
+  try {
+    const r = intake(p.root);
+    assert.equal(r.code, 0, r.out);
+    assert.equal(r.out, `fix-task: OK incident=${VALID.incident} candidate=${NAME}\n`);
+    assert.deepEqual(readFileSync(join(p.root, STAGED)), VALID_BYTES);
+    assert.equal(readFileSync(join(p.root, CANDIDATE), "utf8"), `${NAME}\n`);
+    assert.equal(existsSync(join(p.root, PATH_FILE)), false, "path.txt is consumed");
+  } finally {
+    p.done();
+  }
+});
+
+test("--intake refusals: the path file missing / a link / an unsafe path / the task missing, a link, under a linked dir, too large", () => {
+  const p = project();
+  try {
+    refusedWith(cli(p.root, "--intake"), "path-file-missing");
+    put(p.root, "elsewhere.txt", `${TASK_REL}\n`);
+    mkdirSync(join(p.root, "pharn/.run/fix-task"), { recursive: true });
+    symlinkSync(join(p.root, "elsewhere.txt"), join(p.root, PATH_FILE));
+    refusedWith(cli(p.root, "--intake"), "path-file-unsafe");
+    assert.equal(existsSync(join(p.root, PATH_FILE)), false, "the link is removed, never followed");
+    for (const bad of ["/etc/passwd", "../x.json", "a/../b.json", "a\\b.json", "", "a b.json", "x".repeat(1025)]) {
+      put(p.root, PATH_FILE, `${bad}\n`);
+      refusedWith(cli(p.root, "--intake"), "bad-task-path");
+    }
+    put(p.root, PATH_FILE, "nope/task.json\n");
+    refusedWith(cli(p.root, "--intake"), "task-missing");
+    put(p.root, "outside.json", VALID_BYTES);
+    symlinkSync(join(p.root, "outside.json"), join(p.root, "linked.json"));
+    put(p.root, PATH_FILE, "linked.json\n");
+    refusedWith(cli(p.root, "--intake"), "task-not-regular");
+    mkdirSync(join(p.root, "real"), { recursive: true });
+    put(p.root, "real/t.json", VALID_BYTES);
+    symlinkSync(join(p.root, "real"), join(p.root, "ldir"));
+    put(p.root, PATH_FILE, "ldir/t.json\n");
+    refusedWith(cli(p.root, "--intake"), "task-not-regular");
+    refusedWith(intake(p.root, Buffer.alloc(MAX_TASK_BYTES + 1, 0x20)), "too-large");
+    assert.equal(existsSync(join(p.root, STAGED)), false, "no refusal stages anything");
+  } finally {
+    p.done();
+  }
+});
+
+test("--intake: a refused task prints its codes and pointers, removes a stale staged copy, and writes no candidate", () => {
+  const p = project();
+  try {
+    put(p.root, STAGED, VALID_BYTES); // a stale copy from an earlier run
+    const r = intake(p.root, Buffer.from(JSON.stringify({ ...VALID, incident: "inc`1", extra: true })));
+    assert.equal(r.code, 1);
+    assert.match(r.out, /^fix-task: REFUSED forbidden-character at \/incident$/m);
+    assert.match(r.out, /^fix-task: REFUSED unknown-field at \/extra$/m);
+    assert.doesNotMatch(r.out, /inc`1/, "never a value");
+    assert.equal(existsSync(join(p.root, STAGED)), false);
+    assert.equal(existsSync(join(p.root, CANDIDATE)), false);
+  } finally {
+    p.done();
+  }
+});
+
+test("--intake: a link planted at the candidate path is refused (write-refused), never followed or replaced", () => {
+  const p = project();
+  try {
+    put(p.root, "target.txt", "untouched\n");
+    mkdirSync(join(p.root, dirname(CANDIDATE)), { recursive: true });
+    symlinkSync(join(p.root, "target.txt"), join(p.root, CANDIDATE));
+    refusedWith(intake(p.root), "write-refused");
+    assert.equal(readFileSync(join(p.root, "target.txt"), "utf8"), "untouched\n");
+    assert.equal(existsSync(join(p.root, STAGED)), false, "the staged copy is removed when the candidate cannot be written");
+  } finally {
+    p.done();
+  }
+});
+
+test("--witness — binds the staged task to the run: copy + witness, staged removed; refuses a second witness, another feature, no staged task", () => {
+  const p = project();
+  try {
+    refusedWith(cli(p.root, "--witness", "--feature", NAME), "no-staged-task");
+    assert.equal(intake(p.root).code, 0);
+    refusedWith(cli(p.root, "--witness", "--feature", "fix-other"), "feature-not-derived");
+    const r = cli(p.root, "--witness", "--feature", `${NAME}-2`);
+    assert.equal(r.code, 0, r.out);
+    const dir = join(p.root, "pharn/.run/pharn-loop", `${NAME}-2`);
+    assert.deepEqual(readFileSync(join(dir, "fix-task.json")), VALID_BYTES);
+    assert.deepEqual(JSON.parse(readFileSync(join(dir, "fix-witness.json"), "utf8")), {
+      schema: "fix-witness/1",
+      incident: VALID.incident,
+      sha256: sha256(VALID_BYTES),
+    });
+    assert.equal(existsSync(join(p.root, STAGED)), false);
+    assert.equal(intake(p.root).code, 0);
+    refusedWith(cli(p.root, "--witness", "--feature", `${NAME}-2`), "witness-exists");
+  } finally {
+    p.done();
+  }
+});
+
+test("--render — exit 3 with no witness; the two fragments between fixed markers; a tampered copy is witness-mismatch", () => {
+  const p = project();
+  try {
+    assert.equal(cli(p.root, "--render", "--feature", NAME).code, 3);
+    assert.equal(intake(p.root).code, 0);
+    assert.equal(cli(p.root, "--witness", "--feature", NAME).code, 0);
+    const r = cli(p.root, "--render", "--feature", NAME);
+    assert.equal(r.code, 0, r.out);
+    const { intent, ac1 } = renderFragments(VALID);
+    assert.ok(r.out.includes(`\n${intent}\n`), r.out);
+    assert.ok(r.out.includes(`\n${ac1}\n`));
+    put(p.root, `pharn/.run/pharn-loop/${NAME}/fix-task.json`, Buffer.from(JSON.stringify({ ...VALID, repository: "acme/other" })));
+    refusedWith(cli(p.root, "--render", "--feature", NAME), "witness-mismatch");
+  } finally {
+    p.done();
+  }
+});
+
+/** A templated SPEC for `name` holding the rendered fragments (overridable). */
+function spec(root, name, { incident = VALID.incident, ac1 = AC1_LINE } = {}) {
+  put(
+    root,
+    `pharn/features/${name}/SPEC.md`,
+    [
+      "---",
+      `spec_id: ${name}`,
+      "state: Draft",
+      'spec_content_hash: ""',
+      `spec_template: pharn-default@sha256:${"a".repeat(64)}`,
+      "spec_kind: quick",
+      ...(incident ? [`incident: ${incident}`] : []),
+      "---",
+      "",
+      "## Intent",
+      "",
+      renderFragments(VALID).intent,
+      "",
+      "## Acceptance Criteria",
+      "",
+      ac1,
+      "  - verify: integration",
+      "",
+    ].join("\n")
+  );
+}
+
+test("--check-spec — SPEC-OK over the rendered SPEC; exit 3 for a non-fix feature; no-witness, spec-unreadable and a mismatch refused", () => {
+  const p = project();
+  try {
+    spec(p.root, NAME, { incident: null });
+    assert.equal(cli(p.root, "--check-spec", "--feature", NAME).code, 3, "no witness and no incident line");
+    spec(p.root, NAME);
+    refusedWith(cli(p.root, "--check-spec", "--feature", NAME), "no-witness");
+    assert.equal(intake(p.root).code, 0);
+    assert.equal(cli(p.root, "--witness", "--feature", NAME).code, 0);
+    const ok = cli(p.root, "--check-spec", "--feature", NAME);
+    assert.equal(ok.code, 0, ok.out);
+    assert.match(ok.out, /^fix-task: SPEC-OK incident=inc_7Hq2 feature=fix-inc-7hq2$/m);
+    spec(p.root, NAME, { ac1: AC1_LINE.replace("frame 1", "frame 2") });
+    refusedWith(cli(p.root, "--check-spec", "--feature", NAME), "ac1-text");
+    rmSync(join(p.root, `pharn/features/${NAME}/SPEC.md`));
+    refusedWith(cli(p.root, "--check-spec", "--feature", NAME), "spec-unreadable");
+  } finally {
+    p.done();
+  }
+});
+
+test("usage — a mode without --feature, an extra argument, or a --feature outside FEATURE_SLUG_RE exits 2", () => {
+  const p = project();
+  try {
+    for (const args of [[], ["--render"], ["--intake", "x"], ["--render", "--feature", "Bad Name"], ["--render", "--feature", "a", "b"]])
+      assert.equal(cli(p.root, ...args).code, 2, JSON.stringify(args));
+  } finally {
+    p.done();
+  }
+});
+
+test("✧ L29 — every CLI_CODES member was reached by a test above", () => {
+  for (const c of CLI_CODES) assert.ok(REACHED.has(c), `${c} never reached`);
+  assert.ok(REPO_PATH_RE.test("pharn/.run/fix-task/input.json"));
+});
+
+// ★ GUARD (GATE 1 item 3): the path file is written with the Write tool, so both write guards must admit it — in a dev
+// checkout with no scope, and in an installed project while PHARN works (an open /pharn-loop marker, or a set scope).
+// Each scratch project carries the repo's four hooks at their installed location (a hook judges the tree it is installed
+// in). Controls in the same runs: the run's witnessed copy is denied to the write tools (run state), and an ordinary
+// source path is denied while the fail-closed default holds.
+test("★ GUARD — both write guards admit pharn/.run/fix-task/path.txt in a dev checkout and in an installed project while PHARN works", () => {
+  const HOOK_FILES = ["enforce-writes-scope.cjs", "protect-trusted-paths.cjs", "set-writes-scope.cjs", "require-loop-record.cjs"];
+  const postures = {
+    "dev checkout, no scope": (root) => mkdirSync(join(root, ".dev", "floor"), { recursive: true }),
+    "installed, an open /pharn-loop run": (root) => {
+      writeFileSync(join(root, "pharn.config.json"), JSON.stringify({ skillsVersion: "7.29.0" }));
+      put(root, "pharn/.run/pharn-loop/demo/active.json", JSON.stringify({ feature: "demo" }));
+    },
+    "installed, a set scope": (root) => {
+      writeFileSync(join(root, "pharn.config.json"), JSON.stringify({ skillsVersion: "7.29.0" }));
+      put(root, "pharn/.run/writes-scope.json", JSON.stringify({ scope: ["src/a.ts"], set_by: "test", set_at: "now" }));
+    },
+  };
+  const env = { ...process.env };
+  delete env.CLAUDE_PROJECT_DIR;
+  const hook = (root, h, file_path) =>
+    spawnSync(process.execPath, [join(root, ".claude", "hooks", h)], {
+      input: JSON.stringify({ tool_name: "Write", tool_input: { file_path } }),
+      cwd: root,
+      env,
+      encoding: "utf8",
+    }).status;
+  for (const [posture, seed] of Object.entries(postures)) {
+    const p = project();
+    try {
+      mkdirSync(join(p.root, ".claude", "hooks"), { recursive: true });
+      for (const h of HOOK_FILES) copyFileSync(join(HOOKS, h), join(p.root, ".claude", "hooks", h));
+      seed(p.root);
+      for (const h of ["enforce-writes-scope.cjs", "protect-trusted-paths.cjs"])
+        assert.equal(hook(p.root, h, PATH_FILE), 0, `${posture}: ${h}`);
+      assert.equal(
+        hook(p.root, "protect-trusted-paths.cjs", "pharn/.run/pharn-loop/demo/fix-task.json"),
+        2,
+        `${posture}: control (run state)`
+      );
+      if (posture !== "installed, a set scope")
+        assert.equal(hook(p.root, "enforce-writes-scope.cjs", "src/a.ts"), 2, `${posture}: control (fail-closed default)`);
+    } finally {
+      p.done();
+    }
+  }
+});

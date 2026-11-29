@@ -211,6 +211,26 @@ cannot fail, is never collected, or is skipped would otherwise pass unnoticed.
 
   The gates' exits are expected non-zero and are not the verdict.
 
+- **The fix reason (7.29.0, CORE-534a).** For a SPEC whose frontmatter carries an `incident:` line
+  (`spec-template.md`, "`incident`"; `fix-task.md`), AC-1 is the regression test of a fix, and once its checks above
+  pass it must also fail **for the reported reason**. The facts come from the run's witnessed fix task
+  (`pharn/.run/pharn-loop/<name>/`, `fix-task.md`), never from the SPEC body:
+
+  | reason                     | RED when (AC-1 of a SPEC carrying `incident:` only)                                                              |
+  | -------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+  | `fix-task-unavailable`     | the line is malformed, or the run holds no checked, witnessed task naming the SPEC's id                          |
+  | `fix-messages-unavailable` | none of AC-1's matched failed entries comes from a results format with per-test messages (`pharn-json` has none) |
+  | `fix-reason-unmatched`     | no single failure message names both the task's error class (a whole token) and a frame in its frame-1 file      |
+
+  A frame is `<frame-1 path>:<digit>` after the message start, `/`, `(` or a space: the FILE is matched, not the line,
+  because the run's checkout may not be the production commit. Both halves must occur in ONE message. The match is a
+  literal search over grammar-checked task strings; nothing is compiled into a RegExp. On a GREEN verdict the lock records
+  `red_run.fix` (below). **Bound (P0):** the messages are untrusted reporter text, so the check can only add a RED, never
+  grant anything; and the test's own code can print the class and a frame itself, so a match catches a test that fails by
+  accident, never one written to pass the check. Advisory beyond the match. A SPEC without the line is unchanged.
+  `/pharn-test`'s dispositions: `fix-reason-unmatched` is a test defect revised once (call the code at frame 1 directly,
+  so the raised error's own stack is the failure); the other two are stops.
+
 - **A precondition guard is not red-run evidence (7.23.4).** Take a test that first asserts something the build
   makes true but its criterion's Then does not state, then runs an assertion that already holds. The CORE-310 loop
   (7.22.0) wrote "the source no longer contains the old TODO" in front of a re-run of the existing suite. Such a test
@@ -251,7 +271,7 @@ the script.
 
 ```json
 {
-  "schema": "ac-tests-lock/6",
+  "schema": "ac-tests-lock/7",
   "feature": "<name>",
   "mode": "test-first",
   "spec": { "spec_id": "<name>", "spec_content_hash": "<sha256>" },
@@ -294,24 +314,25 @@ the script.
 
 - The key set is **closed at every level**, per schema and mode. A lock that breaks it is unusable (exit 2), never
   a verdict.
-  - `ac-tests-lock/6` (6.68.0) is what `--write` and `--write-bootstrap` write. `/5` (6.36.0), `/4` (6.31.0), `/3`
-    (6.20.0), `/2` (6.18.0) and `/1` (6.17.0: no `mode`, no `bootstrap`) are still read and checked.
-  - `test_infra` is REQUIRED on a `/6`, `/5`, `/4` or `/3` test-first lock, in THAT schema's shape:
-    - `/6`: `{levels, gates, chained, configs, script_files, jest, exclude, other_gates, other_chained}`;
+  - `ac-tests-lock/7` (7.29.0) is what `--write` and `--write-bootstrap` write. `/6` (6.68.0), `/5` (6.36.0), `/4`
+    (6.31.0), `/3` (6.20.0), `/2` (6.18.0) and `/1` (6.17.0: no `mode`, no `bootstrap`) are still read and checked. `/7`
+    differs from `/6` only in `red_run`'s optional `fix` key (below); a lock without it differs in its schema line alone.
+  - `test_infra` is REQUIRED on a `/7`, `/6`, `/5`, `/4` or `/3` test-first lock, in THAT schema's shape:
+    - `/7` and `/6`: `{levels, gates, chained, configs, script_files, jest, exclude, other_gates, other_chained}`;
     - `/5`: the same without `other_gates` and `other_chained`;
     - `/4`: the `/5` shape without `exclude`;
     - `/3`: `{levels, gates, configs}`.
   - `test_infra` is `null` everywhere else: a bootstrap lock, and every `/2` and `/1` lock.
   - The mode is read from `mode` (`/1`: test-first), never from the schema, so a `/2` bootstrap lock stays a bootstrap
     lock.
-  - `--record-red-run` writes only on a `/6` test-first lock. A red run recorded on a lock with no pin could never pass
+  - `--record-red-run` writes only on a `/7` test-first lock. A red run recorded on a lock with no pin could never pass
     the AC gate, and one on a `/5`, `/4` or `/3` pin would be judged by less than this floor pins. Re-running `--write`
     is cheap there.
-- **Rolling back, stated (6.31.0, again at 6.36.0 and 6.68.0):** a floor older than 6.68.0 reads a `/6` lock as
-  unusable (one older than 6.36.0 a `/5` lock, one older than 6.31.0 a `/4` lock): `lock-unusable` at the test-stage
-  gate, `ac-tests-modified` at the AC gate (verify FAIL), never GREEN. `--write` writes `/6` for every project, so this
-  cost applies to every project. A feature pinned under `/6` returns to an older floor only by re-running `/pharn-test`
-  there, which writes that floor's schema.
+- **Rolling back, stated (6.31.0, again at 6.36.0, 6.68.0 and 7.29.0):** a floor older than 7.29.0 reads a `/7` lock as
+  unusable, one older than 6.68.0 a `/6` lock (one older than 6.36.0 a `/5` lock, one older than 6.31.0 a `/4` lock):
+  `lock-unusable` at the test-stage gate, `ac-tests-modified` at the AC gate (verify FAIL), never GREEN. `--write` writes
+  `/7` for every project, so this cost applies to every project. A feature pinned under `/7` returns to an older floor
+  only by re-running `/pharn-test` there, which writes that floor's schema.
 - **`files`** is sorted by path and names every `## Files` entry **as the setter scopes it** — `clean`, then
   `isConcrete` (6.20.5; before, the raw entry was pinned, so `tests/a.test.js (new)` refused the write). An entry the
   setter does not scope (a placeholder or glob, which since 7.22.0 makes the setter refuse the whole plan) refuses the
@@ -327,11 +348,18 @@ the script.
   DATA from the project's reporter, sorted by AC number), each gate's results digest, the stamp's digest, and
   `files_sha256` — a digest of the lock's own `files` section, one `path\0sha256\n` per entry. `--write` resets
   `red_run` to `null`, because a rewrite means the tests changed.
+- **`red_run.fix`** (`/7`, 7.29.0) is present only when the SPEC carries `incident:` and AC-1 failed for the reported
+  reason ("The fix reason", above): exactly `{ac, incident, task_sha256, messages_sha256}` — the AC, the checked id, the
+  sha256 of the witnessed task, and the sha256 of the JSON of the one matching message. Both digests are RECORDED, not
+  re-checkable: the next `init` wipes `<out>`, and the task copy is gitignored run state. No message text is stored.
+  `--check` REDs a SPEC carrying `incident:` whose `red_run` has no `fix` (a `/6` or older lock included) or a `fix`
+  naming another id, and a SPEC without the line whose `red_run` has one. So `check-test-stage.mjs` (`lock-red`), the
+  loop's freshness check and the AC gate (`ac-never-red`) hold it too.
 - `--check` REDs, naming the path and never the content, when AC-TESTS.md changed, a test file changed, went missing
   or stopped being a regular file, a `## Files` entry was added or dropped, a mapping cell names a file the lock does
   not pin, the spec pin changed, `red_run` is no
-  longer bound to `files` (its `files_sha256` differs), `red_run` names other ACs than the mapping, (`/6`, `/5`,
-  `/4`, `/3`) the test-infrastructure pin no longer holds, or (`/5`, `/4`, `/3`) the live tree has test infrastructure
+  longer bound to `files` (its `files_sha256` differs), `red_run` names other ACs than the mapping, (`/7`, `/6`,
+  `/5`, `/4`, `/3`) the test-infrastructure pin no longer holds, or (`/5`, `/4`, `/3`) the live tree has test infrastructure
   only a newer pin covers ("test infrastructure unpinned — …", below).
   **`--require-red-run`** additionally REDs a test-first lock with no `red_run`, any `/1` lock, and a **bootstrap**
   lock — which has no red run at all — unless **`--allow-bootstrap`** is passed too. So exit 0 from
@@ -498,7 +526,7 @@ same remedy. A `/3` lock over a tree with none of them stays GREEN. A `/3` lock 
   `--check` RED ("test infrastructure unpinned — gate lint: …", `lock-red` at the test-stage gate, so `/pharn-build`
   refuses) and `test-infra-unpinned` at the AC gate (verify FAIL; `/pharn-loop` S13). Nearly every project has a
   `lint` script, so a feature that ran `/pharn-test` before the update and has not passed verify yet sees this.
-- The remedy is the same: set the build aside and re-run `/pharn-test`, which writes `/6` (its red run cannot pass
+- The remedy is the same: set the build aside and re-run `/pharn-test`, which writes `/7` since 7.29.0 (its red run cannot pass
   over a built tree). A tree with no other allowlisted gate reads exactly as before.
 - A `/5`, `/4` or `/3` lock over a tree the `/6` pin cannot be taken on (an other gate's script that is not a string,
   a chain from it past 8 hops) reads `changed`, the stricter reading, as above.

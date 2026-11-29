@@ -45,7 +45,7 @@ const tid = (file, title) => `${file}::${title}`;
 
 /** A templated SPEC with `n` criteria at `levels`, Approved and pinned by check-spec.mjs. `kind` adds spec_kind; `legacy`
  *  drops spec_template. Written to `path`; returns its spec_content_hash (null for a legacy SPEC). */
-function writeSpec(path, { levels = ["unit", "unit"], kind = null, legacy = false } = {}) {
+function writeSpec(path, { levels = ["unit", "unit"], kind = null, legacy = false, incident = null } = {}) {
   const items = levels.map((l, i) => `- **AC-${i + 1}** Given a state When an action Then outcome ${i + 1}\n  - verify: ${l}`).join("\n");
   let draft = TEMPLATE.replace(/<!--\s*pharn:guidance[\s\S]*?-->\n?/g, "")
     .replace("spec_id: <name>", `spec_id: ${NAME}`)
@@ -53,6 +53,7 @@ function writeSpec(path, { levels = ["unit", "unit"], kind = null, legacy = fals
     .replace(/- \*\*AC-1\*\* Given <a starting state>[^\n]*\n {2}- verify: <unit \| integration \| e2e>/, items)
     .replace(/<[^>\n]+>/g, "filled");
   if (kind) draft = draft.replace(/^(spec_template: .*)$/m, `$1\nspec_kind: ${kind}`);
+  if (incident) draft = draft.replace(/^(spec_template: .*)$/m, `$1\nincident: ${incident}`); // 7.29.0: pinned too
   if (legacy) draft = draft.replace(/^spec_template:.*\n/m, "");
   writeFileSync(path, draft);
   const h = spawnSync(process.execPath, [CHECK_SPEC, "--hash", path], { encoding: "utf8" }).stdout.trim();
@@ -81,11 +82,11 @@ function vitestDoc(root, tests) {
  * infrastructure, a lock with a bound red run, and a head `test` run in which every AC test passed — beside ANOTHER
  * feature's passing `AC-1:`/`AC-2:` in the same suite.
  */
-function world({ levels = ["unit", "unit"], mapped = null, kind = null } = {}) {
+function world({ levels = ["unit", "unit"], mapped = null, kind = null, incident = null } = {}) {
   const root = mkdtempSync(join(tmpdir(), "acg-"));
   const fd = join(root, "pharn", "features", NAME);
   mkdirSync(fd, { recursive: true });
-  const h = writeSpec(join(fd, "SPEC.md"), { levels, kind });
+  const h = writeSpec(join(fd, "SPEC.md"), { levels, kind, incident });
   const ids = (mapped ?? levels.map((_, i) => i + 1)).map((n) => `AC-${n}`);
   writeFileSync(
     join(fd, "AC-TESTS.md"),
@@ -363,6 +364,21 @@ test("ac-tests-modified — the lock is missing, unusable, or a bootstrap lock b
       assert.equal(g.verdict, "FAIL");
     });
   }
+});
+
+test("✧ 7.29.0 ac-never-red — an incident SPEC whose lock's red_run carries no fix evidence; with fix naming the id, PASS", () => {
+  withWorld({ incident: "inc_1" }, (w) => {
+    const g = gateOf(w);
+    only(g, "ac-never-red", "FAIL");
+    assert.ok(
+      g.evidence.some((e) => /records no fix-reason match/.test(e.detail)),
+      JSON.stringify(g.evidence)
+    );
+    const l = JSON.parse(readFileSync(w.lockPath, "utf8"));
+    l.red_run.fix = { ac: "AC-1", incident: "inc_1", task_sha256: A, messages_sha256: A };
+    writeFileSync(w.lockPath, JSON.stringify(l));
+    assert.equal(gateOf(w).verdict, "PASS");
+  });
 });
 
 test("ac-never-red — the lock records no red run: the tests were never shown to fail before the build", () => {

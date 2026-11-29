@@ -78,8 +78,10 @@
 // FAILURE MESSAGES (6.39.0, build-gate-bounded) ride on each entry as `messages`, an array of strings: vitest/Jest
 // `failureMessages`, Playwright's per-result `errors[].message` (else `error.message`), and none for `pharn-json`,
 // whose schema has no message field. A non-string or non-array value yields `[]` — never a refusal, never a status
-// input. They exist for build-gate.mjs's bounded summary ALONE: per-test-results-core.mjs `buildRecord` copies
-// `id/file/title/status` only, so no record — the red run's, the AC gate's, a report's — carries a message.
+// input. They have two readers: build-gate.mjs's bounded summary, and (7.29.0) red-run-core.mjs's fix reason for AC-1 of
+// a SPEC carrying `incident:`, which searches them for two grammar-checked strings with indexOf and keeps only a sha256.
+// per-test-results-core.mjs `buildRecord` copies `id/file/title/status` only, so no record — the red run's, the AC
+// gate's, a report's — carries a message.
 //
 // TRUST (P2): the document is written by PROJECT code — untrusted DATA. Only the fields named above are read,
 // each type-checked; durations and attachments are ignored, and a message is opaque text. Nothing here is eval'd,
