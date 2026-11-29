@@ -667,7 +667,11 @@ read off the wiring:
   `require-loop-record.cjs` refuses a turn end, at most three times per run by default (`PHARN_STOP_GUARD_MAX`, 1 to 7), while an unattended loop
   run open in this session has no `LOOP.md`. It cannot make a model do work, cannot judge the record,
   and is satisfied by any non-empty file. A hook that cannot start, times out, or crashes lets the turn
-  end, which is the safe direction for a guard that ends turns. Its wiring is exec form, so the
+  end, which is the safe direction for a guard that ends turns. It looks for the run's marker under the tree that
+  holds the payload's `cwd` and under the tree it starts in, so it acts in a worktree session too
+  (stop-guard-session-root). A session that opens its run in one tree and `cd`s into a third before ending the turn
+  is looked for only under that third tree and the launch tree, so the guard is inert for it. Its wiring is exec
+  form, so the
   quote-character bound above does not apply to it. Since 7.3.0 its `--open` refuses to overwrite an open marker and
   publishes the marker whole (a tmp file and a rename), and `protect-trusted-paths.cjs` denies the write tools every
   file below `pharn/.run/pharn-loop/`, `pharn/.run/pharn-ship/` and `pharn/.run/pharn-review/` (the runs' markers and
