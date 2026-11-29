@@ -13,6 +13,16 @@ jobs:
   comment:
     if: github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
+    # The one upload of a pull request's run to pharn.dev (CORE-532; pharn-app docs/DOGFOOD.md section 7, pattern B).
+    # This workflow runs from the default branch in the base repository's context and never runs the pull request's
+    # code, so a fork pull request gets an OIDC token here too. ci.yml's gating step has no id-token and skips the
+    # upload: never both legs, or pharn.dev records two runs per push. Without the Pharn GitHub App installed for
+    # this repository the upload fails open: one log line, the comment is posted as before.
+    permissions:
+      contents: read
+      pull-requests: write
+      actions: read
+      id-token: write # pharn-ci's OIDC token for pharn.dev (policy + upload)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,4 +44,7 @@ jobs:
           pr-number: ${{ steps.pr.outputs.number }}
           head-sha: ${{ github.event.workflow_run.head_sha }}
           test-integrity: block # the same mode as ci.yml, so the comment shows the same severities
+          upload: auto # fails open: no App, no token or pharn.dev down -> nothing uploaded, the comment as before
+          # An org policy fetched here does not gate: fail-on-verdict stays false, the gate is ci.yml's step.
+          policy: auto
           fail-on-verdict: false
