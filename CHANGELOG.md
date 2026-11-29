@@ -23,6 +23,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
      `npm run check:changelog` holds this file's shape; the CI step "CHANGELOG per-PR entry check" holds
      each PR's diff. Details and known costs: CONTRIBUTING.md, "CHANGELOG entries". -->
 
+### Added
+
+- 2026-11-29: **A measurement record of the orchestrator's share in the green 7.22.0 `/pharn-loop` run, set against
+  CORE-113's reopening threshold (CORE-597).** `.dev/measurements/orchestrator-share-7.22.0-2026-11-29.md` re-derives
+  two readings with the baseline's weighted-cost formula. Run 2's `cost.json` (the run window) gives 26.95% (36 of 138
+  requests), and the whole session's transcript gives 36.48% (46 of 148). The reopening condition names `cost.json`, so
+  this run does not meet condition 1 (27.7%), at n = 1. The record does not reopen CORE-113. The ticket's whole-session
+  range, 31.0%–33.4%, is not a bound: it weighted every cache write alike, while the orchestrator wrote only 1-hour
+  cache and the stage agents only 5-minute cache. The commands live in
+  `.dev/features/orchestrator-share-record/share.mjs`. Build apparatus only: no product byte, no `SKILLS_VERSION` bump.
+
 ## [7.29.0] - 2026-11-29
 
 ### Added
