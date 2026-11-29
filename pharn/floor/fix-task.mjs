@@ -10,7 +10,7 @@
 //     The task's PATH is read from `pharn/.run/fix-task/path.txt` (PATH_FILE) — written with the Write tool, so no path
 //     is ever typed into a shell (the feature-name.mjs protocol). Its one line must be a repo-relative path (REPO_PATH_RE:
 //     no absolute form, no `.`/`..` segment, no backslash, no control character); every component is lstat'ed with no
-//     symlink, and the leaf must be a regular file of at most 64 KiB, read through one O_NOFOLLOW descriptor. path.txt is
+//     symlink, and the leaf must be a regular file of at most 64 KiB, lstat'ed, then read with O_NOFOLLOW. path.txt is
 //     consumed whatever it held. On a checked task: its bytes go to `pharn/.run/fix-task/task.json` (STAGED) and the slug
 //     candidate (fix-task-core.mjs slugOf) to `pharn/.run/feature-name/candidate.txt`, which `feature-name.mjs --fresh`
 //     consumes unchanged; the line printed is `fix-task: OK incident=<id> candidate=<slug>`. A stale STAGED copy is

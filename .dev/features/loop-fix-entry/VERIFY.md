@@ -31,7 +31,10 @@ Verifiers: no verifiers registered — floor gates only (`count-verifiers.mjs`: 
   open file now propagates as a crash instead of reading `unsafe`. `fix-task.mjs`'s top-level catch was flattened. A
   targeted coverage run over the seven touched suites reports 0 uncovered added lines (1009 instrumented). This stage
   was not re-run: the accepted `LIMITS.md` escape above would read reconcile red. CI's full `check` job is the gate over
-  that commit.
+  that commit. A second follow-up answered two CodeQL `js/insecure-temporary-file` alerts, raised because a test passed a
+  temp-dir root into an `openSync`. `readRegular` now classifies the leaf with `lstat` and reads it with an `O_NOFOLLOW`
+  `readFileSync`, so a link swapped in afterwards fails with ELOOP and is never followed. The in-process `main` test now
+  uses a relative root.
 
 - Run 1 (stamp over the build commit `cc08eb51`) was abandoned after its `test` gate: the GATE-2 review findings were
   fixed before the remaining gates ran, which changed the tree, so that stamp was never finalized or read. This run

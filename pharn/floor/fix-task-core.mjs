@@ -35,7 +35,7 @@
 //
 // NON-LLM. Node stdlib + floor cores. Nothing here is executed from the task, compiled from task text, or spawned.
 
-import { closeSync, constants, fstatSync, openSync, readFileSync } from "node:fs";
+import { constants, lstatSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -354,26 +354,22 @@ export const runDirOf = (feature) => join("pharn", ".run", "pharn-loop", feature
 export const TASK_COPY = "fix-task.json";
 export const WITNESS_FILE = "fix-witness.json";
 
-/** Read a regular file through one O_NOFOLLOW descriptor, capped. `{state: "absent"}`, `{state: "ok", buf}`,
- *  `{state: "too-large"}` (over the cap), or `{state: "unsafe"}` (a link, not a regular file, unreadable). */
+/** Read a regular file, capped, never through a link. `{state: "absent"}`, `{state: "ok", buf}`, `{state: "too-large"}`
+ *  (over the cap), or `{state: "unsafe"}` (a link, a directory or another non-regular file, or an lstat error). The
+ *  `lstat` classifies the leaf; the read itself opens with O_NOFOLLOW, so a link swapped in after the lstat is refused by
+ *  the kernel (ELOOP), never followed. An I/O error while reading propagates (a crash, never a pass): fix-task.mjs exits
+ *  non-zero with no OK line, and the red run is not GREEN. */
 export function readRegular(path, cap = MAX_TASK_BYTES) {
-  let fd;
+  let st;
   try {
-    fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    st = lstatSync(path);
   } catch (e) {
     return e && e.code === "ENOENT" ? { state: "absent" } : { state: "unsafe" };
   }
-  // An I/O error while reading the open descriptor propagates (a crash, never a pass): every caller reads it as no
-  // verdict — fix-task.mjs exits non-zero with no OK line, and the red run is not GREEN.
-  try {
-    const st = fstatSync(fd);
-    if (!st.isFile()) return { state: "unsafe" };
-    if (st.size > cap) return { state: "too-large" };
-    const buf = readFileSync(fd);
-    return buf.length > cap ? { state: "too-large" } : { state: "ok", buf };
-  } finally {
-    closeSync(fd);
-  }
+  if (!st.isFile()) return { state: "unsafe" };
+  if (st.size > cap) return { state: "too-large" };
+  const buf = readFileSync(path, { flag: constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK });
+  return buf.length > cap ? { state: "too-large" } : { state: "ok", buf };
 }
 
 /**

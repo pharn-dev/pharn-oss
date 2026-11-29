@@ -238,7 +238,8 @@ test("--check-spec — SPEC-OK over the rendered SPEC; exit 3 for a non-fix feat
 });
 
 test("UNUSABLE (exit 2) — a project root that cannot be resolved, and PHARN's own state path traversing a symlink", () => {
-  assert.equal(main(["node", "fix-task.mjs", "--intake"], join(tmpdir(), "fix-task-no-such-root-0b7e")), 2);
+  // a RELATIVE root that does not exist (resolved against the current directory), so no temp-dir path reaches the CLI
+  assert.equal(main(["node", "fix-task.mjs", "--intake"], "pharn/.run/fix-task-no-such-root-0b7e/x"), 2);
   const p = project();
   try {
     mkdirSync(join(p.root, "elsewhere"), { recursive: true });

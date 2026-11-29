@@ -86,8 +86,8 @@ state path is not a safe location) · `3` not a fix feature.
 - `--intake` — the task's path is read from `pharn/.run/fix-task/path.txt`, written with the Write tool so no path is
   typed into a shell (the `feature-name.mjs` protocol). Both write guards admit that path in a dev checkout and in an
   installed project while PHARN works (`fix-task.test.mjs`, ★ GUARD). Its one line must be repo-relative (the frame-path
-  alphabet, at most 1024 characters); every component is lstat'ed with no symlink and the leaf is a regular file read
-  through one `O_NOFOLLOW` descriptor. The path file is consumed whatever it held. A checked task's bytes go to
+  alphabet, at most 1024 characters); every component is lstat'ed with no symlink and the leaf is a regular file (by
+  `lstat`), read with `O_NOFOLLOW` so a link swapped in afterwards is refused, never followed. The path file is consumed whatever it held. A checked task's bytes go to
   `pharn/.run/fix-task/task.json`, and its slug to `pharn/.run/feature-name/candidate.txt`. A stale staged copy is removed
   first. Its own codes: `path-file-missing`, `path-file-unsafe`, `bad-task-path`, `task-missing`, `task-not-regular`,
   `write-refused`.
