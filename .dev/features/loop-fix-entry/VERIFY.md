@@ -1,0 +1,32 @@
+# VERIFY — loop-fix-entry (CORE-534a)
+
+Run over HEAD `9f134a9f` (the build, the GATE-2 review fixes and regress run 2), through `run-gates.mjs --stage verify`
+and `check-verify.mjs --stamp` (stamp sha256 `8befd1a8…f9ad36d`, fingerprint `acd3ea2d…0847e9b1`). Build completeness
+(`stamp.aux.completeness`): 0 — every concrete `## Files` path is present.
+
+| gate                 | exit |
+| -------------------- | ---- |
+| `test` (`npm test`)  | 0    |
+| `validate`           | 0    |
+| `lint`               | 0    |
+| `format:check`       | 0    |
+| `lint:md`            | 0    |
+| `instruction-growth` | 0    |
+| `reconcile`          | 0    |
+
+**VERIFIED: floor gates PASS** (`check-verify.mjs` exit 0, `verdict: PASS`, `failing_gates: []`).
+
+Verifiers: no verifiers registered — floor gates only (`count-verifiers.mjs`: `{"registered":0,"verifiers":[]}`).
+
+## History
+
+- Run 1 (stamp over the build commit `cc08eb51`) was abandoned after its `test` gate: the GATE-2 review findings were
+  fixed before the remaining gates ran, which changed the tree, so that stamp was never finalized or read. This run
+  re-initialized the stage from `init` over the fixed tree.
+- Environment note: this worktree had no `node_modules` of its own and resolved the main checkout's stale
+  `markdownlint-cli2` 0.16.0, which reported two unrelated `.dev/features/template-mask-suppression*/PLAN.md` lines.
+  `npm ci` (lockfile, `markdownlint-cli2` 0.24.2) fixed it before regress and both verify runs; `lint:md` is green over
+  the repo here.
+
+_verified = the named gates passed; this is NOT a guarantee of correctness beyond what those deterministic gates check —
+the stamp certifies internal consistency, never provenance._
