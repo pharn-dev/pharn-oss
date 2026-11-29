@@ -23,6 +23,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
      `npm run check:changelog` holds this file's shape; the CI step "CHANGELOG per-PR entry check" holds
      each PR's diff. Details and known costs: CONTRIBUTING.md, "CHANGELOG entries". -->
 
+## [7.27.0] - 2026-11-29
+
+### Added
+
+- 2026-11-29: **The commit `/pharn-loop` makes on its green branch now ends with a
+  `Co-Authored-By: Claude <noreply@anthropic.com>` trailer, so a pull request opened from that branch counts as an
+  agent's (CORE-531, epic CORE-491).** pharn-ci decides "agent PR" from a known login, a label, or a `Co-authored-by`
+  trailer whose e-mail it knows, and the loop's commit carried none of them, so its pull requests were judged a
+  person's. `loop-closeout.mjs` adds the trailer as the message's last paragraph, after the isolation, known-risk, amend
+  and excluded-gates paragraphs, because git (`git interpret-trailers`) reads trailers only from the last paragraph.
+  The trailer is one constant, the form Claude Code writes without a model name: a model name would be a value from the
+  session, which never reaches the message (P2), and pharn-ci matches on the e-mail. A project `commit-msg` hook that
+  rejects the message is the existing `not committed: commit failed`. Tests pin the trailer as the last paragraph of a
+  real `STOP_GREEN` and `STOP_GREEN_QUICK` commit, check it with `git interpret-trailers --parse`, and include a control
+  where a trailer that is not last is not read. One hand run of pharn-ci's own `check()` over such a commit's message
+  read `meta.isAgentPr: true` (`.dev/features/loop-commit-agent-marker/EVIDENCE.md`); the pharn-ci Action itself was
+  not run. The README now says which mark each path leaves (`/pharn-ship` makes no commit; yours carries a trailer only
+  if you or your tool add one), and that the trailer is a claim the tool writes, not proof of who wrote the code.
+  Follow-ups, not built: CORE-326 (a harness facts module could let the trailer name another harness) and pharn-ci
+  CORE-480 (an agent self-declaration; the trailer stays for older pharn-ci).
+
 ## [7.26.1] - 2026-11-26
 
 ### Changed

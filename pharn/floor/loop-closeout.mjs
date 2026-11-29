@@ -203,6 +203,16 @@ export const STAGE_ARTIFACTS = Object.freeze([
 export const COMMIT_BODY =
   "The SPEC was approved by the model, not by a person. Nothing was merged or pushed; review this branch before merging.";
 
+/** 7.27.0 (CORE-531): the trailer that marks the green commit as an agent's, always the message's LAST paragraph,
+ *  because `git interpret-trailers` (and every tool that reads trailers the way git does) reads only the last one.
+ *  It is the form Claude Code writes, the one harness /pharn-loop runs under, without a model name: a model name is a
+ *  value from the session, and no value from the environment, the session or a file reaches the message (P2).
+ *  pharn-ci counts a `Co-authored-by` trailer whose e-mail it knows, and lists this one for Claude Code, so a pull
+ *  request from the branch is judged an agent's. It is a claim the tool writes, not proof of who wrote the code: anyone
+ *  can add or remove it. Follow-ups, not built: CORE-326 (a harness facts module could let it name another harness),
+ *  pharn-ci CORE-480 (an agent self-declaration; this trailer stays for older pharn-ci). */
+export const AGENT_TRAILER = "Co-Authored-By: Claude <noreply@anthropic.com>";
+
 /** The closing document's keys, closed both ways. */
 export const DOC_KEYS = Object.freeze([
   "schema",
@@ -348,6 +358,9 @@ export function commitArgs(list, feature, decision, iterations, excluded = null,
     // slug — P2); any other value adds nothing.
     ...(typeof amendText === "string" && amendText.startsWith("spec amended once ") ? ["-m", amendText] : []),
     ...(note === null ? [] : ["-m", note]),
+    // 7.27.0 (CORE-531): the agent trailer, a constant, after every other paragraph.
+    "-m",
+    AGENT_TRAILER,
   ];
 }
 

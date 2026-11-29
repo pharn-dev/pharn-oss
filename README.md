@@ -24,7 +24,7 @@ model or human judgment remains advisory.
 npx @pharn-dev/pharn@latest init
 ```
 
-[![pharn](https://img.shields.io/badge/pharn-7.26.1-blue)](./CHANGELOG.md)
+[![pharn](https://img.shields.io/badge/pharn-7.27.0-blue)](./CHANGELOG.md)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-green)](./LICENSE)
 [![CI](https://github.com/pharn-dev/pharn-oss/actions/workflows/ci.yml/badge.svg)](https://github.com/pharn-dev/pharn-oss/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/pharn-dev/pharn-oss/actions/workflows/codeql.yml/badge.svg)](https://github.com/pharn-dev/pharn-oss/actions/workflows/codeql.yml)
@@ -180,6 +180,14 @@ both human gates:
 For a small, well-scoped change, both commands take `--quick` (`/pharn-ship --quick`, 6.25.0;
 `/pharn-loop --quick`, 6.28.0): a shorter spine that checks less. [Quick mode](./docs/pipeline.md#quick-mode) says
 what it skips and what still stops it.
+
+The two paths leave different marks on the commit. Since 7.27.0 the commit `/pharn-loop` makes on its green branch
+ends with the trailer `Co-Authored-By: Claude <noreply@anthropic.com>`, the form Claude Code writes without a model
+name (a model name would come from the session, and tools such as pharn-ci match the e-mail). So a pull request opened
+from that branch counts as an agent's for a tool that reads that trailer: pharn-ci sets `meta.isAgentPr`. `/pharn-ship`
+makes no commit. You commit, and your commit carries a trailer only if you or your tool add one. Either way the
+trailer is a claim the tool writes, not proof of who wrote the code: anyone can add or remove it before the pull
+request is opened.
 
 Run an unattended loop in a container that holds none of your credentials. At entry it checks a fixed list of
 container markers and credential files and env vars. When it finds no container marker, or finds a credential, it
