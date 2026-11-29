@@ -4,7 +4,9 @@
 // mean "the guard never looked" (L34). The inert, blocking and fail-open conditions are each a counted set the
 // rules iterate (L52). Most cases call `stopGuard()` in-process with an injected root (coverage cannot see a
 // subprocess); the CLI cases spawn the real script the way Claude Code does — payload on stdin — and the ★ test
-// executes /pharn-loop's committed --open/--close lines (L45).
+// executes /pharn-loop's committed --open/--close lines (L45). Claude Code does not always start the hook in
+// Claude's directory: the stop-guard-session-root cases at the end start it in the main checkout with the session's
+// worktree in the payload's `cwd`, as a desktop-app worktree session did (measured 2026-11-28).
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
@@ -496,7 +498,7 @@ test("★ 7.3.0 the marker is published whole: a write that fails half-way leave
 });
 
 // ---------------------------------------------------------------------------------------------------
-// The CLI — spawned the way Claude Code runs it (payload on stdin, cwd = Claude's directory)
+// The CLI — spawned the way Claude Code runs it (payload on stdin, cwd = the directory it starts the hook in)
 // ---------------------------------------------------------------------------------------------------
 
 function cli(cwd, input, env = {}) {
@@ -620,3 +622,169 @@ test("★ 7.0.0 --open refuses a symlink at EITHER segment of the scratch root, 
     });
   }
 });
+
+// ============================== stop-guard-session-root — a worktree session's marker ==============================
+// Measured 2026-11-28 (Claude Code 2.1.332): in a desktop-app session working in `<repo>/.claude/worktrees/<name>/`,
+// hooks start in $CLAUDE_PROJECT_DIR, the main checkout, and the session's directory reaches them only as the payload's
+// `cwd`. `--open` is a Bash call, so the marker lives in the WORKTREE. Every case below that spawns the hook runs it the
+// way Claude Code did there (process cwd = the main checkout, CLAUDE_PROJECT_DIR = the main checkout, the session in
+// the payload), each inert verdict next to a blocking control over the same fixture (L34, L45).
+
+const LIVE = () => new Date(Date.now() - 60000).toISOString(); // a spawned CLI judges the age against the real clock
+
+/** A marker, a feature directory and (optionally) a record for run `name` of session `session` under `root`. */
+function plantRun(root, { name = NAME, session = SID, startedAt = LIVE(), record = null } = {}) {
+  const dir = path.join(root, "pharn", ".run", "pharn-loop", name);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(
+    path.join(dir, "active.json"),
+    JSON.stringify({ schema: SCHEMA, name, session_id: session, started_at: startedAt, cap: 3 })
+  );
+  fs.mkdirSync(path.join(root, "pharn", "features", name), { recursive: true });
+  if (record !== null) fs.writeFileSync(path.join(root, "pharn", "features", name, "LOOP.md"), record);
+}
+
+/** A main checkout (a `.git` directory) holding a worktree at `.claude/worktrees/w` (a `.git` FILE, as git writes). */
+function worktreeFixture(fn) {
+  const main = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "rlr-main-")));
+  fs.mkdirSync(path.join(main, ".git"));
+  const wt = path.join(main, ".claude", "worktrees", "w");
+  fs.mkdirSync(wt, { recursive: true });
+  fs.writeFileSync(path.join(wt, ".git"), `gitdir: ${path.join(main, ".git", "worktrees", "w")}\n`);
+  try {
+    return fn({ main, wt });
+  } finally {
+    fs.rmSync(main, { recursive: true, force: true });
+  }
+}
+
+/** The hook run as Claude Code ran it in the measured session. */
+const fromMain = (main, input) => cli(main, input, { CLAUDE_PROJECT_DIR: main });
+const decision = (r) => (r.stdout.trim() === "" ? "allow" : (JSON.parse(r.stdout).decision ?? "allow"));
+
+test("★ WORKTREE SESSION: started in the main checkout, the guard finds the marker the session opened in its worktree", () => {
+  worktreeFixture(({ main, wt }) => {
+    plantRun(wt);
+    for (const cwd of [wt, path.join(wt, "pharn", "features", NAME)]) {
+      const r = fromMain(main, payload({ cwd }));
+      assert.equal(r.status, 0, "the guard never exits non-zero");
+      assert.equal(decision(r), "block", `payload cwd ${path.relative(main, cwd)}`);
+      assert.match(JSON.parse(r.stdout).reason, new RegExp(JSON.stringify(`pharn/features/${NAME}/LOOP.md`)));
+    }
+    // NEGATIVE CONTROL: the same session without `cwd` in the payload is the pre-fix behavior — inert.
+    assert.equal(decision(fromMain(main, payload({ cwd: undefined }))), "allow", "without cwd the worktree is never looked at");
+    fs.writeFileSync(path.join(wt, "pharn", "features", NAME, "LOOP.md"), "# record\n");
+    assert.equal(decision(fromMain(main, payload({ cwd: wt }))), "allow", "a record in the worktree ends the turn");
+  });
+});
+
+test("WORKTREE SESSION: the worktree's bounds still hold — another session's marker there is inert, this session's blocks", () => {
+  worktreeFixture(({ main, wt }) => {
+    plantRun(wt, { session: OTHER });
+    assert.equal(decision(fromMain(main, payload({ cwd: wt }))), "allow", "another session's run");
+    plantRun(wt, { name: "mine" });
+    assert.equal(decision(fromMain(main, payload({ cwd: wt }))), "block", "control: this session's run in the same worktree");
+  });
+});
+
+test("the LAUNCH tree is still looked under: a marker in the tree the hook starts in blocks, whatever the payload's cwd", () => {
+  worktreeFixture(({ main, wt }) => {
+    plantRun(main);
+    for (const cwd of [wt, main, "relative/dir", path.join(main, "absent"), path.join(main, ".git"), undefined]) {
+      fs.rmSync(counterFile(main), { force: true }); // each case starts with the whole budget (K = 3 per run)
+      assert.equal(decision(fromMain(main, payload({ cwd }))), "block", `payload cwd ${String(cwd)}`);
+    }
+  });
+});
+
+test("ORDER: with a run owing a record under both roots, the session's tree decides (its record is the one named)", () => {
+  worktreeFixture(({ main, wt }) => {
+    plantRun(main, { name: "launch-run" });
+    plantRun(wt, { name: "session-run" });
+    const r = fromMain(main, payload({ cwd: wt }));
+    assert.match(JSON.parse(r.stdout).reason, /pharn\/features\/session-run\/LOOP\.md/);
+    assert.ok(fs.existsSync(path.join(wt, "pharn", ".run", "pharn-loop", "session-run", "stop-blocks.json")), "the session run's counter");
+    assert.ok(
+      !fs.existsSync(path.join(main, "pharn", ".run", "pharn-loop", "launch-run", "stop-blocks.json")),
+      "the launch run is untouched"
+    );
+  });
+});
+
+test("an unusable payload cwd is ignored — relative, absent, a file, NUL-bearing, empty, not a string, not an object", () => {
+  worktreeFixture(({ main, wt }) => {
+    plantRun(wt);
+    const file = path.join(wt, ".git");
+    for (const cwd of ["relative/dir", path.join(wt, "absent"), file, `${wt}\0x`, "", 42]) {
+      assert.equal(decision(fromMain(main, payload({ cwd }))), "allow", `payload cwd ${JSON.stringify(cwd)}`);
+    }
+    assert.equal(decision(fromMain(main, "[]")), "allow", "an array payload");
+    assert.equal(decision(fromMain(main, payload({ cwd: wt }))), "block", "control: the usable cwd");
+  });
+});
+
+test("BOUND (stated in the header and pharn/LIMITS.md §7): after a `cd` into a third tree the session's marker is not found", () => {
+  worktreeFixture(({ main, wt }) => {
+    plantRun(wt);
+    const third = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "rlr-third-")));
+    try {
+      fs.mkdirSync(path.join(third, ".git"));
+      assert.equal(decision(fromMain(main, payload({ cwd: third }))), "allow", "inert: the fail-open direction");
+      assert.equal(decision(fromMain(main, payload({ cwd: wt }))), "block", "control: back in the worktree");
+    } finally {
+      fs.rmSync(third, { recursive: true, force: true });
+    }
+  });
+});
+
+test("in-process: no injected root looks under the session's tree (or the bare directory outside any tree), then the launch tree", () => {
+  // Coverage cannot see a subprocess, so the root selection is exercised here too. The launch tree is this suite's
+  // own checkout, where no marker carries SID; workTreeRoot() reads process.env, so the project dir is cleared.
+  const saved = process.env.CLAUDE_PROJECT_DIR;
+  delete process.env.CLAUDE_PROJECT_DIR;
+  try {
+    worktreeFixture(({ wt }) => {
+      plantRun(wt);
+      assert.ok(isBlock(stopGuard(payload({ cwd: wt }), { now: Date.now(), env: {} })), "the session's tree");
+      assert.equal(stopGuard(payload({ cwd: undefined }), { now: Date.now(), env: {} }), "", "no cwd: the launch tree only");
+    });
+    const bare = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "rlr-bare-")));
+    try {
+      plantRun(bare);
+      assert.ok(
+        isBlock(stopGuard(payload({ cwd: bare }), { now: Date.now(), env: {} })),
+        "a directory in no tree is its own root, as for --open"
+      );
+    } finally {
+      fs.rmSync(bare, { recursive: true, force: true });
+    }
+    assert.equal(
+      stopGuard(payload({ cwd: process.cwd() }), { now: Date.now(), env: {} }),
+      "",
+      "the session's tree IS the launch tree: looked under once"
+    );
+  } finally {
+    if (saved !== undefined) process.env.CLAUDE_PROJECT_DIR = saved;
+  }
+});
+
+test(
+  "a FAULT under the session's tree fails the whole stop open, even with a run owing a record under the launch tree",
+  { skip: process.getuid?.() === 0 },
+  () => {
+    worktreeFixture(({ main, wt }) => {
+      plantRun(main);
+      const state = path.join(wt, "pharn", ".run", "pharn-loop");
+      fs.mkdirSync(state, { recursive: true });
+      fs.chmodSync(state, 0o000); // readdir throws
+      try {
+        const r = fromMain(main, payload({ cwd: wt }));
+        assert.equal(r.status, 0);
+        assert.equal(decision(r), "allow", "fail open");
+      } finally {
+        fs.chmodSync(state, 0o755);
+      }
+      assert.equal(decision(fromMain(main, payload({ cwd: wt }))), "block", "control: the fault removed, the launch run blocks");
+    });
+  }
+);

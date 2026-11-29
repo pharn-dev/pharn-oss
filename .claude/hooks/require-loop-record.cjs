@@ -27,7 +27,7 @@
 //
 // ======================================== WHEN IT BLOCKS ========================================
 //
-// BLOCK iff all of these hold for some run `<name>`:
+// BLOCK iff all of these hold for some run `<name>` under one of the roots (WHERE IT LOOKS, below):
 //   • `<root>/pharn/.run/pharn-loop/<name>/active.json` is a regular file (lstat — never through a symlink) with
 //     schema `pharn-loop-active/1`, a `name` equal to its directory, and a `session_id` EQUAL to the Stop
 //     payload's `session_id`;
@@ -41,6 +41,22 @@
 //
 // INERT when: no marker; the marker's session differs (or is null — CLAUDE_CODE_SESSION_ID was unset when it
 // was opened); `permission_mode` is "plan"; the marker is older than the ceiling; no feature directory yet.
+//
+// =============================== WHERE IT LOOKS (stop-guard-session-root) ===============================
+// `--open` is a Bash call, so it writes the marker under the tree of the session's current directory. Claude Code
+// does not always start this hook there: measured 2026-11-28 (Claude Code 2.1.332, a desktop-app session working in
+// `<repo>/.claude/worktrees/<name>/`), hooks started in $CLAUDE_PROJECT_DIR, the main checkout, and the session's
+// directory reached them only as the payload's `cwd`. This guard used to look only under the tree it started in, so
+// in that session it never found the marker and was INERT. Now the Stop event looks under two roots, in order:
+//   1. the SESSION's tree: the tree that holds the payload's `cwd` (payloadCwd(), below), or that directory itself
+//      when it is in no tree — the construction `--open` uses for its own directory;
+//   2. the LAUNCH tree: the tree this process starts in, as before. Skipped when it is the same root.
+// The first root with a run that owes a record decides. A second root can only add a block, and only for a marker
+// carrying THIS session's id, so it adds no inert case and opens no route around one. Every bound above holds per
+// root, and a fault under either root fails the whole stop open.
+// BOUND, stated: the payload's `cwd` moves with a Bash `cd`. A session that opened its run in one tree and `cd`s into
+// a third, holding no marker of its own, before ending the turn is looked for under that third tree and the launch
+// tree only, so the guard is inert for it, which is the fail-open direction (pharn/LIMITS.md §7).
 //
 // ====================================== THE TWO CAPS ======================================
 //   • OURS: K blocks per (session, run), a TOTAL — not a consecutive count, and not per attempt. Default 3;
@@ -95,13 +111,14 @@
 // simply unguarded, and one that skips `--close` leaves a marker the 24 h ceiling and a present LOOP.md both
 // make inert.
 //
-// TRUST (P2): the payload's `session_id` (string equality), `permission_mode` (membership) are the only
-// fields read. `last_assistant_message` and `transcript_path` are NEVER read or quoted. The block `reason`
+// TRUST (P2): the payload's `session_id` (string equality), `permission_mode` (membership) and `cwd` (a path:
+// only the root derived from it is used, and it is never printed) are the only fields read.
+// `last_assistant_message` and `transcript_path` are NEVER read or quoted. The block `reason`
 // re-enters Claude's context as an instruction, so it is one line from a closed set whose only variable is a
 // JSON-quoted relative path built from a validated readdir entry.
 //
-// COST: on the inert path, one readdir of `pharn/.run/pharn-loop/` (usually absent) — measured in VERIFY.md.
-// No child process on any path. No network.
+// COST: on the inert path, one readdir of `pharn/.run/pharn-loop/` (usually absent) per root, so at most two —
+// measured in VERIFY.md. No child process on any path. No network.
 //
 // PROTECTED by protect-trusted-paths.cjs: it is one of the four hook scripts on that guard's list, so a Write-tool
 // edit of it is denied (corrected in 7.3.0 — this paragraph said the opposite after the list gained it). A Bash edit is
@@ -125,9 +142,10 @@ const AGE_CEILING_MS = 24 * 60 * 60 * 1000;
 // floor; check-loop-decision.test.mjs pins the two equal.
 const MODES = Object.freeze(["full", "quick"]);
 
-// Claude's current directory as this hook process sees it, with symlinks resolved (the same construction as
-// the two write guards). process.cwd() throws when the directory was deleted; the filesystem root is the
-// fallback, where no marker lives, so the guard is INERT there.
+// This hook process's directory, with symlinks resolved (the same construction as the two write guards). Under
+// `--open` / `--close`, Bash calls, that is the session's directory; under the Stop event it is wherever Claude
+// Code started the hook (WHERE IT LOOKS, above). process.cwd() throws when the directory was deleted; the
+// filesystem root is the fallback, where no marker lives, so the guard is INERT there.
 const CWD = (() => {
   try {
     return fs.realpathSync(process.cwd());
@@ -169,6 +187,36 @@ function workTreeRoot(dir) {
 
 function rootDir() {
   return workTreeRoot(CWD) ?? CWD;
+}
+
+// The session's current directory as the hook payload names it (Claude Code's `cwd` field), symlink-resolved, or
+// null when the payload names none that is usable: not a JSON object, no string `cwd`, a relative or NUL-bearing
+// one, or one that is not an existing directory. It is a path, never a message: this guard prints no root at all.
+// A DELIBERATE THIRD COPY of the function of the same name in protect-trusted-paths.cjs and enforce-writes-scope.cjs
+// — a shared module would be a new control-surface file. A ✧ test in enforce-writes-scope.test.cjs pins all three
+// byte-equal (L31), as it does workTreeRoot().
+function payloadCwd(input) {
+  try {
+    const p = JSON.parse(input);
+    if (!p || typeof p !== "object" || Array.isArray(p)) return null;
+    const c = p.cwd;
+    if (typeof c !== "string" || c === "" || c.includes("\0") || !path.isAbsolute(c)) return null;
+    const real = fs.realpathSync.native(c);
+    return fs.statSync(real).isDirectory() ? real : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The roots the Stop event looks under, in order (WHERE IT LOOKS, in the header): the session's tree, then the
+ *  launch tree when it differs. */
+function stopRoots(stdinText) {
+  const roots = [];
+  const session = payloadCwd(stdinText);
+  if (session !== null) roots.push(workTreeRoot(session) ?? session);
+  const launch = rootDir();
+  if (!roots.includes(launch)) roots.push(launch);
+  return roots;
 }
 
 function lstatOrNull(p) {
@@ -280,7 +328,11 @@ function stopGuard(stdinText, { now = Date.now(), root = null, env = process.env
     if (payload.permission_mode === "plan") return "";
     const sessionId = payload.session_id;
     if (typeof sessionId !== "string" || sessionId === "") return "";
-    const run = owingRun(root ?? rootDir(), sessionId, now);
+    let run = null;
+    for (const r of root !== null ? [root] : stopRoots(stdinText)) {
+      run = owingRun(r, sessionId, now);
+      if (run !== null) break;
+    }
     if (run === null) return "";
     const k = maxBlocks(env);
     const counter = bumpCounter(run.dir, sessionId);
