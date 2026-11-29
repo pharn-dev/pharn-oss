@@ -1,0 +1,26 @@
+{
+  "feature": "stop-guard-session-root",
+  "gates": {
+    "format:check": 0,
+    "instruction-growth": 0,
+    "lint": 0,
+    "lint:md": 0,
+    "reconcile": 0,
+    "test": 0,
+    "validate": 0
+  },
+  "verdict": "PASS",
+  "failing_gates": [],
+  "gate_run": {
+    "stamp_sha256": "a2b30568e4c45f4150ef7c44c885cfc9d1776ac06e2d3ee5f8888a1c683b588a",
+    "source": "explicit",
+    "fingerprint": {
+      "algo": "worktree-fingerprint/3+sha256",
+      "final": "9927fb7c90be0b0b0f35ffaa6f4582776f73483898ff11605a36e60bda7b0f7f"
+    }
+  },
+  "verifiers": {
+    "registered": 0,
+    "findings": []
+  }
+}

@@ -23,6 +23,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
      `npm run check:changelog` holds this file's shape; the CI step "CHANGELOG per-PR entry check" holds
      each PR's diff. Details and known costs: CONTRIBUTING.md, "CHANGELOG entries". -->
 
+## [7.26.3] - 2026-11-29
+
 ### Changed
 
 - 2026-11-29: **pharn-oss's own pull requests and pushes to `main` can now be uploaded to pharn.dev (CORE-532).**
@@ -40,6 +42,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   repository, pharn.dev records nothing and both uploads fail open with one log line. On a push there is no accept
   label, so a test-integrity finding that a reviewer signed off on the pull request shows as `fail` in `main`'s record.
   Apparatus only (`.github/**`), no `SKILLS_VERSION` bump.
+
+### Fixed
+
+- 2026-11-29: **The `/pharn-loop` Stop guard now finds the run a Claude Code worktree session opened.** 7.26.2
+  measured that Claude Code starts a hook in `$CLAUDE_PROJECT_DIR`, the main checkout, for a desktop-app session
+  working in `<repo>/.claude/worktrees/<name>/`, and passes the session's directory only as the payload's `cwd`.
+  `/pharn-loop` opens its run with `require-loop-record.cjs --open`, a Bash call, so the marker is written under the
+  worktree, and the Stop event looked only under the tree it starts in. It never found the marker, so an unattended run
+  in a worktree session could end its turn without `LOOP.md`. The Stop event now looks under the tree that holds the
+  payload's `cwd` first, then under the tree it starts in; the first run that owes a record decides, and its block
+  counter is written beside that run's marker, under `pharn/.run/`. A second root can only add a refusal, and only for
+  a marker carrying this session's id, so every existing inert case still holds. `payloadCwd()` is now a third
+  byte-equal copy of the write guards' function, pinned by the same test. Not covered, and stated in
+  `pharn/LIMITS.md §7`: a session that `cd`s into a third tree before ending the turn is not looked for under the tree
+  that holds its marker, so the guard is inert for it, the fail-open direction. Existing installs get the hook with
+  `pharn update`; `settings.json` needs no change.
 
 ## [7.26.2] - 2026-11-28
 

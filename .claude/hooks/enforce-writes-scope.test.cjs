@@ -1719,13 +1719,17 @@ test("✧ PARITY (worktree-session-root): over every row, the session's director
   }
 });
 
-test("✧ PIN (worktree-session-root): payloadCwd() is byte-equal in both guards (L31)", () => {
+test("✧ PIN (worktree-session-root): payloadCwd() is byte-equal in all three hooks (L31)", () => {
+  // Three copies since stop-guard-session-root: the Stop guard (require-loop-record.cjs) reads the payload's `cwd`
+  // too, to find the marker a worktree session opened.
   const body = (file) => {
     const m = /^function payloadCwd\(input\) \{[\s\S]*?^\}$/m.exec(fs.readFileSync(file, "utf8"));
     assert.ok(m, `${file} must declare a top-level payloadCwd(input)`);
     return m[0];
   };
-  assert.equal(body(FIX2), body(HOOK), "change both copies, or neither");
+  for (const copy of [FIX2, join(__dirname, "require-loop-record.cjs")]) {
+    assert.equal(body(copy), body(HOOK), `${copy}: change every copy, or none`);
+  }
 });
 
 // The LAUNCH and ROOT fallbacks: workTreeRoot() catches every fs error itself, so only a throw from path.dirname()

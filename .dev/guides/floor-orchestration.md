@@ -130,6 +130,12 @@ node pharn/floor/check-loop-fresh.mjs --feature <name> --base <40-hex> (--iter <
 # `--close` → `--open` with a new cap → `pre-run-snapshot.mjs --capture` re-opens a run in three pinned lines —
 # agreement between run-writable files, never provenance (L43). Two concurrent opens of one name race between the
 # lstat and the rename.
+# stop-guard-session-root (7.26.3): `--open` is a Bash call, so the marker lands under the SESSION's tree, while Claude
+# Code may start the Stop hook elsewhere (a desktop-app worktree session starts it in the main checkout; the session's
+# directory arrives as the payload's `cwd`). The Stop event now looks under the tree holding that `cwd`, then under the
+# tree it starts in; the first root with a run owing a record decides, and its counter is written beside that marker.
+# payloadCwd() is a third byte-equal copy (✧ pin in enforce-writes-scope.test.cjs, L31). BOUND: after a Bash `cd` into
+# a third tree the marker is not found — inert, the fail-open direction (pharn/LIMITS.md §7).
 node .claude/hooks/require-loop-record.cjs --open <name> --cap <M> --mode <full|quick>   # /pharn-loop Step 1a
 node .claude/hooks/require-loop-record.cjs --close <name>           # /pharn-loop Final step
 ```
