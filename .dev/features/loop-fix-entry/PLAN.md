@@ -9,7 +9,7 @@
   closeout trailer and the run report are 534b (7.30.0). Implements CORE-533's D0, D3, D4 (the SPEC line), D6 and the
   pin half of C4.
 - layer(s): product surface — `pharn/pharn-contracts/` (a new contract + JSON schema; two contracts edited),
-  `pharn/floor/` (two new modules; four edited), `.claude/commands/pharn-spec.md` and `pharn-test.md` (one sentence
+  `pharn/floor/` (two new modules; six edited), `.claude/commands/pharn-spec.md` and `pharn-test.md` (one sentence
   each, naming the new RED kind and the new red-run reasons); after verify, LIMITS §9's T5 block by a user-run patch
   script. Minor bump: **7.29.0**, based on origin/main, PR against main (not stacked). Apparatus: `.dev/floor/`
   `command-hygiene.test.mjs` (one byte ceiling), `.dev/guides/`. Repo-meta: `CHANGELOG.md`, `SKILLS_VERSION`, README
@@ -193,6 +193,14 @@ raised error's stack is the failure); `fix-messages-unavailable` and `fix-task-u
   literal — floor tests
 - `pharn/floor/ac-tests-lock.mjs` — schema /7, `red_run.fix`, the incident rule in `redRunReds` — floor
 - `pharn/floor/ac-tests-lock.test.mjs` — /7 shape, /6 still read, the fix rule both ways — floor tests
+- `pharn/floor/check-test-stage.test.mjs` — `--require-test-first` REDs an incident SPEC whose lock has `fix: null`
+  (revision after grill) — floor tests
+- `pharn/floor/ac-gate-core.test.mjs` — the AC gate reads that lock as not test-first (revision after grill) — floor
+  tests
+- `pharn/floor/per-test-results-formats.mjs` — header: the red run's reason check is the second reader of `messages`
+  (revision after grill) — floor
+- `pharn/pharn-contracts/test-results-record.md` — "Failure messages are never in a record" names the second reader
+  (revision after grill) — pharn-contracts
 - `.claude/commands/pharn-spec.md` — `incident` in the RED-kind list; `kind-in-body` names `incident:` — command
 - `.claude/commands/pharn-test.md` — the three fix reasons' dispositions in Step 5 — command
 - `.dev/floor/command-hygiene.test.mjs` — the `pharn-test.md` byte ceiling, re-measured — apparatus
@@ -283,10 +291,56 @@ No capability (`role:`) is added or changed, so no `evals/` pair is owed. The fl
 Every branch is an exit code or a set membership. An `incident:` line without a witness, or a witness for another id,
 fails closed (`fix-task-unavailable`; `--check-spec` exit 1).
 
+## Revision after grill (before build; within GATE 1's approved scope)
+
+`GRILL.md` raised 20 advisory concerns. Each is resolved here, and the design above is to be read through these rules:
+
+- **The leftover markup** at the end of the previous revision (an editing slip, never followed) is removed.
+- **Messages stop being build-gate's alone.** `pharn/pharn-contracts/test-results-record.md` ("Failure messages are
+  never in a record") and the `pharn/floor/per-test-results-formats.mjs` header now name the red run's AC-1 reason
+  check as the second reader. It reads them and keeps only a digest, never the text: still no record carries message
+  text. Both files join `## Files`.
+- **`pharn-test.md:245`'s lock schema line** moves to `ac-tests-lock/7` in the same edit as Step 5's sentence. The
+  ceiling is re-measured after both.
+- **The schema loads lazily**, on the first task check, never at import. `spec-template-core.mjs` imports only the
+  `INCIDENT_ID_RE` constant from `fix-task-core.mjs`, a module with no import-time side effect, so `check-spec` never
+  reads the JSON. The lazy loader throws when the schema's `incident.pattern` is not `INCIDENT_ID_RE.source`, and a test
+  pins it. That makes two literal copies bound by code; one owner would need a JSON-Schema runtime in every SPEC read
+  (L35, stated). That the installer ships the JSON is checked in the regenerated `pharn-install.json` (the `contracts`
+  surface is `pharn/pharn-contracts/**`).
+- **One reader of `incident:`** is `spec-template-core.mjs` `incidentOf`, and `red-run-core.mjs` and
+  `ac-tests-lock.mjs` import it. `fix-task-core.mjs` imports nothing from `spec-template-core.mjs`: `checkSpecText`
+  takes the SPEC's incident value as a parameter, and the CLI reads it through `incidentOf`. No cycle.
+- **`red_run.fix` is exactly `{ac, incident, task_sha256, messages_sha256}`.** `task_sha256` names the task the match
+  was computed against. `messages_sha256` is the sha256 of `JSON.stringify` of the one matching message string. Both
+  are RECORDED, not re-checkable, like the stamp digests: the next `init` wipes `<out>`, and the run state is gitignored.
+  The contract says this, and the guarantee audit's content-hash covers the lock's own bytes, not the reporter text.
+- **The match:** the class token and the `<path>:` frame must occur in the SAME message of one matched AC-1 entry.
+- **Exit 3** means "no witness for this feature AND the SPEC has no `incident:` line" (`--check-spec`), and "no witness"
+  (`--render`). An `incident:` line without a witness is exit 1, `no-witness`.
+- **`--witness`** refuses when a witness already exists (it never overwrites). It writes `fix-task.json`, then
+  `fix-witness.json` (the sha256 last), then removes the staging copy. With no staging copy it is exit 1, `no-staged-task`.
+  A crash between the writes leaves no witness, so `--render` exits 3 and a re-run refuses only on an existing witness.
+- **Every CLI write** goes through a containment walk with no symlink component and an lstat of the leaf: an existing
+  link or non-regular file is refused, never followed or overwritten.
+- **`--check-spec`** checks AC-1's verify level itself (`unit` or `integration`), not through rule 9.
+- **`fix_must`** is data: no 534a or 534b check enforces `test-exercises-changed-lines`, and the contract says so (it is
+  pharn-ci CORE-470's rule at the pull request).
+- **Rollback:** a floor older than 7.29.0 reads a `/7` lock as unusable (`lock-unusable`, `ac-tests-modified`), never as
+  GREEN, following the existing /6 note. Stated in the lock header and the contract.
+- **Tests for the other consumers:** one test each in `pharn/floor/check-test-stage.test.mjs` (`--require-test-first`
+  REDs an incident SPEC whose lock has `fix: null`) and `pharn/floor/ac-gate-core.test.mjs` (the AC gate reads that lock
+  as not test-first). Both files join `## Files`. Criterion 4's test is `check-red-run.test.mjs`.
+- **The layer line** now counts six edited floor modules: spec-template-core, check-spec, red-run-core, check-red-run,
+  ac-tests-lock, and the per-test-results-formats header.
+- **`--intake` / `--witness` have no caller until 534b.** The contract and the CHANGELOG say so.
+
+### Files added by this revision
+
+These are also listed in `## Files` above, which is the list the build reads:
+`pharn/pharn-contracts/test-results-record.md`, `pharn/floor/per-test-results-formats.mjs`,
+`pharn/floor/check-test-stage.test.mjs`, `pharn/floor/ac-gate-core.test.mjs`.
+
 ## Open questions (HALT)
 
-None — the four GATE-1 questions are answered above (GATE 1 items 1–4).
-</content>
-</invoke>
-<invoke name="Bash">
-<parameter name="command">cd /Users/pgalarowicz/Projects/pharn-oss/.claude/worktrees/agent-abfe8810543116cae && f=.dev/features/loop-fix-entry/PLAN.md && npx --no-install prettier --ignore-unknown --write $f >/dev/null && npx --no-install markdownlint-cli2 --no-globs --fix $f 2>&1 | tail -1; node pharn/floor/check-plan-lessons.mjs $f .dev/memory-bank/lessons-learned.md | head -c 200; echo; echo "lessons exit ${PIPESTATUS[0]}"; node .claude/hooks/set-writes-scope.cjs --check --from-plan $f; echo "check exit $?"
+None. The four GATE-1 questions are answered above (GATE 1 items 1–4).
