@@ -13,10 +13,12 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
+  writeSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -331,5 +333,78 @@ test("★ GUARD — both write guards admit pharn/.run/fix-task/path.txt in a de
     } finally {
       p.done();
     }
+  }
+});
+
+// ── PR #512 review (CodeRabbit + CodeQL): the witness never half-lands, and reads go through one descriptor ──────────
+
+/** A scratch project UNDER the repo's own gitignored pharn/.run/ (never os.tmpdir()), for the in-process `main` calls. */
+function repoProject() {
+  const base = join(HERE, "..", ".run");
+  mkdirSync(base, { recursive: true });
+  const root = realpathSync(mkdtempSync(join(base, "fix-task-test-")));
+  return { root, done: () => rmSync(root, { recursive: true, force: true }) };
+}
+const witnessArgv = ["node", "fix-task.mjs", "--witness", "--feature", NAME];
+const runDir = (root) => join(root, "pharn/.run/pharn-loop", NAME);
+
+test("--witness: a witness write that fails after its exclusive create leaves no witness, the copy unchanged, STAGED kept", () => {
+  const p = repoProject();
+  try {
+    assert.equal(intake(p.root).code, 0);
+    put(p.root, `pharn/.run/pharn-loop/${NAME}/fix-task.json`, "OLD COPY\n"); // a crashed run's leftover
+    const failing = {
+      writeSync: (fd, data) => {
+        if (typeof data === "string" && data.includes("fix-witness/1")) throw new Error("simulated: no space left on device");
+        return writeSync(fd, data);
+      },
+    };
+    assert.equal(main(witnessArgv, p.root, failing), 1);
+    assert.equal(existsSync(join(runDir(p.root), "fix-witness.json")), false, "the half-written witness is removed");
+    assert.equal(readFileSync(join(runDir(p.root), "fix-task.json"), "utf8"), "OLD COPY\n", "the copy is unchanged");
+    assert.deepEqual(readFileSync(join(p.root, STAGED)), VALID_BYTES, "STAGED is kept for a re-run");
+    assert.deepEqual(
+      readdirSync(runDir(p.root)).filter((n) => n.endsWith(".tmp")),
+      [],
+      "no temporary copy is left"
+    );
+    // control: the same call with the real write succeeds and replaces the copy
+    assert.equal(main(witnessArgv, p.root), 0);
+    assert.deepEqual(readFileSync(join(runDir(p.root), "fix-task.json")), VALID_BYTES);
+    assert.equal(existsSync(join(p.root, STAGED)), false);
+  } finally {
+    p.done();
+  }
+});
+
+test("--witness: a witness that appears between the check and the exclusive create (an overlapping run) is witness-exists; the copy is unchanged", () => {
+  const p = repoProject();
+  try {
+    assert.equal(intake(p.root).code, 0);
+    put(p.root, `pharn/.run/pharn-loop/${NAME}/fix-task.json`, "OLD COPY\n");
+    const other = '{"schema":"fix-witness/1","incident":"inc_7Hq2","sha256":"' + "0".repeat(64) + '"}\n';
+    const racing = { onStep: (s) => s === "witness-create" && writeFileSync(join(runDir(p.root), "fix-witness.json"), other) };
+    assert.equal(main(witnessArgv, p.root, racing), 1);
+    assert.equal(readFileSync(join(runDir(p.root), "fix-witness.json"), "utf8"), other, "the other run's witness is untouched");
+    assert.equal(readFileSync(join(runDir(p.root), "fix-task.json"), "utf8"), "OLD COPY\n", "the copy is unchanged");
+    assert.deepEqual(readFileSync(join(p.root, STAGED)), VALID_BYTES, "STAGED is kept");
+    assert.deepEqual(
+      readdirSync(runDir(p.root)).filter((n) => n.endsWith(".tmp")),
+      [],
+      "no temporary copy is left"
+    );
+  } finally {
+    p.done();
+  }
+});
+
+test("--intake: a task path that names a directory is task-not-regular (judged on the opened descriptor)", () => {
+  const p = project();
+  try {
+    mkdirSync(join(p.root, "a-directory.json"), { recursive: true });
+    put(p.root, PATH_FILE, "a-directory.json\n");
+    refusedWith(cli(p.root, "--intake"), "task-not-regular");
+  } finally {
+    p.done();
   }
 });

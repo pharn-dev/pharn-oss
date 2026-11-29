@@ -35,7 +35,7 @@
 //
 // NON-LLM. Node stdlib + floor cores. Nothing here is executed from the task, compiled from task text, or spawned.
 
-import { constants, lstatSync, readFileSync } from "node:fs";
+import { closeSync, constants, fstatSync, openSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -354,22 +354,28 @@ export const runDirOf = (feature) => join("pharn", ".run", "pharn-loop", feature
 export const TASK_COPY = "fix-task.json";
 export const WITNESS_FILE = "fix-witness.json";
 
-/** Read a regular file, capped, never through a link. `{state: "absent"}`, `{state: "ok", buf}`, `{state: "too-large"}`
- *  (over the cap), or `{state: "unsafe"}` (a link, a directory or another non-regular file, or an lstat error). The
- *  `lstat` classifies the leaf; the read itself opens with O_NOFOLLOW, so a link swapped in after the lstat is refused by
- *  the kernel (ELOOP), never followed. An I/O error while reading propagates (a crash, never a pass): fix-task.mjs exits
- *  non-zero with no OK line, and the red run is not GREEN. */
+/** Read a regular file, capped, never through a link, through ONE descriptor: open once (O_NOFOLLOW, so a link is
+ *  ELOOP — `unsafe`), then fstat and read that same descriptor, so nothing is judged on one path lookup and read on
+ *  another (CodeQL js/file-system-race). `{state: "absent"}`, `{state: "ok", buf}`, `{state: "too-large"}` (over the
+ *  cap), or `{state: "unsafe"}` (a link, a directory or another non-regular file, or an open error). The mode argument
+ *  (0o600) only answers CodeQL's temporary-file rule: the flags never create. An I/O error while reading propagates (a
+ *  crash, never a pass): fix-task.mjs exits non-zero with no OK line, and the red run is not GREEN. */
 export function readRegular(path, cap = MAX_TASK_BYTES) {
-  let st;
+  let fd;
   try {
-    st = lstatSync(path);
+    fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK, 0o600);
   } catch (e) {
     return e && e.code === "ENOENT" ? { state: "absent" } : { state: "unsafe" };
   }
-  if (!st.isFile()) return { state: "unsafe" };
-  if (st.size > cap) return { state: "too-large" };
-  const buf = readFileSync(path, { flag: constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK });
-  return buf.length > cap ? { state: "too-large" } : { state: "ok", buf };
+  try {
+    const st = fstatSync(fd);
+    if (!st.isFile()) return { state: "unsafe" };
+    if (st.size > cap) return { state: "too-large" };
+    const buf = readFileSync(fd);
+    return buf.length > cap ? { state: "too-large" } : { state: "ok", buf };
+  } finally {
+    closeSync(fd);
+  }
 }
 
 /**

@@ -17,9 +17,11 @@
 //     removed first, so a refused intake leaves none.
 //   node pharn/floor/fix-task.mjs --witness --feature <name>
 //     <name> must be the staged task's slug or that slug plus `-<n>`. Refuses when a witness already exists (never
-//     overwrites). Writes `pharn/.run/pharn-loop/<name>/fix-task.json`, then `fix-witness.json`
-//     `{schema: "fix-witness/1", incident, sha256}` (exclusive create, last), then removes STAGED. A crash between the
-//     two writes leaves no witness.
+//     overwrites). Writes the copy to an exclusive temporary sibling, then `fix-witness.json`
+//     `{schema: "fix-witness/1", incident, sha256}` (exclusive create), then renames the copy to `fix-task.json` and
+//     removes STAGED. A witness that cannot be created (an overlapping run made one: `witness-exists`) or written
+//     (removed again: `write-refused`) leaves the copy unchanged and STAGED in place. A crash between the witness and the
+//     rename leaves a witness whose copy does not match: `--render` refuses it (`witness-mismatch` or `copy-unreadable`).
 //   node pharn/floor/fix-task.mjs --render --feature <name>
 //     Over the witnessed copy (fix-task-core.mjs readWitnessed: shape, sha256 and slug re-checked), print the Intent
 //     fragment and the AC-1 line a fix SPEC holds verbatim (renderFragments), between fixed marker lines.
@@ -41,7 +43,7 @@
 // id) and the checked id on the OK lines; a refusal names a code and a JSON pointer, never a value.
 
 import "./runtime-floor.mjs";
-import { constants, closeSync, lstatSync, mkdirSync, openSync, realpathSync, unlinkSync, writeSync } from "node:fs";
+import { constants, closeSync, lstatSync, mkdirSync, openSync, realpathSync, renameSync, unlinkSync, writeSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { FEATURE_SLUG_RE } from "./gate-run-core.mjs";
 import { containmentWalk } from "./stage-runtime.mjs";
@@ -117,27 +119,39 @@ function lstatOrNull(p) {
   }
 }
 
-/** Write `data` to `rel` under `root`: contained, an existing leaf must be a regular file, O_NOFOLLOW; `exclusive`
- *  requires the leaf to be absent. Returns false (refused) instead of following or replacing anything else. */
-function safeWrite(root, rel, data, { exclusive = false } = {}) {
+/** Write `data` to `rel` under `root`: contained, an existing leaf must be a regular file, never through a link
+ *  (O_NOFOLLOW), owner-only (mode 0o600); `exclusive` creates the leaf or fails (O_EXCL — `wx`). Returns false (refused)
+ *  instead of following or replacing anything else. A write that fails after the open removes the file it was writing,
+ *  so no partial file is left (a witness that cannot be written leaves no witness). `io.writeSync` is a test seam. */
+function safeWrite(root, rel, data, { exclusive = false, io = {} } = {}) {
   contained(root, rel);
   mkdirSync(dirname(join(root, rel)), { recursive: true });
   contained(root, rel);
-  const st = lstatOrNull(join(root, rel));
+  const abs = join(root, rel);
+  const st = lstatOrNull(abs);
   if (st && (!st.isFile() || exclusive)) return false;
-  const flags = constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_NOFOLLOW | (exclusive ? constants.O_EXCL : 0);
+  const flags = constants.O_WRONLY | constants.O_CREAT | constants.O_NOFOLLOW | (exclusive ? constants.O_EXCL : constants.O_TRUNC);
   let fd;
   try {
-    fd = openSync(join(root, rel), flags, 0o644);
+    fd = openSync(abs, flags, 0o600);
   } catch {
     return false;
   }
+  const wrote = writeAndClose(fd, data, io);
+  if (!wrote) unlinkSync(abs);
+  return wrote;
+}
+
+/** Write `data` to `fd` and close it: true when the write completed, false when it threw. */
+function writeAndClose(fd, data, io) {
   try {
-    writeSync(fd, data);
+    (io.writeSync ?? writeSync)(fd, data);
+    return true;
+  } catch {
+    return false;
   } finally {
     closeSync(fd);
   }
-  return true;
 }
 
 /** Remove `rel` when it is a regular file or a link (unlink never follows); absent is fine; anything else is Unusable. */
@@ -182,7 +196,7 @@ function intake(root) {
   return 0;
 }
 
-function witness(root, name) {
+function witness(root, name, io) {
   const dir = runDirOf(name);
   contained(root, join(dir, WITNESS_FILE));
   if (lstatOrNull(join(root, dir, WITNESS_FILE))) return refused(["witness-exists"]);
@@ -193,9 +207,19 @@ function witness(root, name) {
   const r = checkTaskBytes(s.buf);
   if (!r.ok) return refused(r.refusals);
   if (!isSlugOf(name, r.task.incident)) return refused(["feature-not-derived"]);
-  if (!safeWrite(root, join(dir, TASK_COPY), s.buf)) return refused(["write-refused"]);
+  // The copy goes to an exclusive temporary sibling first and is renamed into place only AFTER the witness exists, so a
+  // witness that cannot be created (another --witness got there first) or written leaves the copy unchanged and STAGED in
+  // place (CodeRabbit, PR #512).
+  const tmp = join(dir, `${TASK_COPY}.${process.pid}.tmp`);
+  removeLeaf(root, tmp);
+  if (!safeWrite(root, tmp, s.buf, { exclusive: true, io })) return refused(["write-refused"]);
+  (io.onStep ?? (() => {}))("witness-create");
   const w = JSON.stringify({ schema: WITNESS_SCHEMA, incident: r.task.incident, sha256: r.sha256 });
-  if (!safeWrite(root, join(dir, WITNESS_FILE), `${w}\n`, { exclusive: true })) return refused(["write-refused"]);
+  if (!safeWrite(root, join(dir, WITNESS_FILE), `${w}\n`, { exclusive: true, io })) {
+    removeLeaf(root, tmp);
+    return refused([lstatOrNull(join(root, dir, WITNESS_FILE)) ? "witness-exists" : "write-refused"]);
+  }
+  renameSync(join(root, tmp), join(root, dir, TASK_COPY));
   removeLeaf(root, STAGED);
   out(`fix-task: WITNESSED incident=${r.task.incident} feature=${name}`);
   return 0;
@@ -245,8 +269,9 @@ function checkSpec(root, name) {
 
 const USAGE = "usage: fix-task.mjs --intake | (--witness | --render | --check-spec) --feature <name>";
 
-/** The CLI, testable: returns the exit code. `root` is the project root (the current directory). */
-export function main(argv, root = process.cwd()) {
+/** The CLI, testable: returns the exit code. `root` is the project root (the current directory); `io` is a test seam
+ *  (`writeSync`, `onStep`) the command line never sets. */
+export function main(argv, root = process.cwd(), io = {}) {
   const args = argv.slice(2);
   const mode = args[0];
   let real;
@@ -264,7 +289,7 @@ export function main(argv, root = process.cwd()) {
         out(`fix-task: UNUSABLE — --feature must match ${FEATURE_SLUG_RE}`);
         return 2;
       }
-      if (mode === "--witness") return witness(real, name);
+      if (mode === "--witness") return witness(real, name, io);
       if (mode === "--render") return render(real, name);
       return checkSpec(real, name);
     }

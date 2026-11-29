@@ -93,8 +93,12 @@ state path is not a safe location) · `3` not a fix feature.
   `write-refused`.
 - `--witness --feature <name>` — `<name>` must be the staged task's slug or that slug plus `-<n>` (`feature-not-derived`).
   It refuses an existing witness (`witness-exists`) and a missing staged copy (`no-staged-task`). It writes
-  `pharn/.run/pharn-loop/<name>/fix-task.json`, then `fix-witness.json` `{schema: "fix-witness/1", incident, sha256}` by
-  exclusive create, then removes the staged copy; a crash between the writes leaves no witness.
+  the copy to an exclusive temporary sibling, then `pharn/.run/pharn-loop/<name>/fix-witness.json`
+  `{schema: "fix-witness/1", incident, sha256}` by exclusive create, then renames the copy to `fix-task.json` and removes
+  the staged copy. A witness that an overlapping run created first (`witness-exists`), or that cannot be written (it is
+  removed again: `write-refused`), leaves the copy unchanged and the staged copy in place. A crash between the witness
+  and the rename leaves a witness that `--render` refuses (`witness-mismatch` or `copy-unreadable`). Every file it writes
+  is owner-only (mode 0o600).
 - `--render --feature <name>` — over the witnessed copy (shape, sha256 and slug re-checked), prints the two fragments
   below between fixed marker lines. Exit 3 with no witness.
 - `--check-spec --feature <name>` — the SPEC's `incident:` is the witnessed id (`incident-missing`, `incident-invalid`,

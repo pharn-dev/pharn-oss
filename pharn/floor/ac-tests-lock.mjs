@@ -148,6 +148,8 @@ export const LOCK_KEYS_V1 = Object.freeze(["feature", "files", "mapping", "red_r
 /** `red_run`'s closed key set: these four under every schema, plus `fix` under /7 for a SPEC carrying `incident:`. */
 export const RED_RUN_KEYS = Object.freeze(["acs", "files_sha256", "gates", "stamp_sha256"]);
 export const RED_RUN_KEYS_FIX = Object.freeze(["acs", "files_sha256", "fix", "gates", "stamp_sha256"]);
+/** The one AC the fix reason is about (red-run-core.mjs, THE FIX REASON): `red_run.fix.ac` must be exactly this. */
+export const FIX_AC = "AC-1";
 /** `red_run.fix`'s closed key set (7.29.0). */
 export const FIX_KEYS = Object.freeze(["ac", "incident", "messages_sha256", "task_sha256"]);
 
@@ -370,14 +372,13 @@ function redRunShapeError(r, schema) {
     const x = r.fix;
     if (
       !exactKeys(x, FIX_KEYS) ||
-      typeof x.ac !== "string" ||
-      !AC_ID_RE.test(x.ac) ||
+      x.ac !== FIX_AC ||
       typeof x.incident !== "string" ||
       !INCIDENT_ID_RE.test(x.incident) ||
       !HEX64_RE.test(x.task_sha256 ?? "") ||
       !HEX64_RE.test(x.messages_sha256 ?? "")
     )
-      return `red_run.fix is not exactly {${FIX_KEYS.join(", ")}} (an AC id, an incident id, two sha256)`;
+      return `red_run.fix is not exactly {${FIX_KEYS.join(", ")}} (ac ${JSON.stringify(FIX_AC)}, an incident id, two sha256)`;
   }
   for (const k of ["stamp_sha256", "files_sha256"]) if (!HEX64_RE.test(r[k] ?? "")) return `red_run.${k} is not a sha256`;
   if (!Array.isArray(r.gates) || r.gates.length === 0) return "red_run.gates is not a non-empty array";

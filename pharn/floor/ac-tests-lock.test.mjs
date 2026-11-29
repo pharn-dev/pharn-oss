@@ -327,6 +327,7 @@ test("/2 shape: each red_run / mode / bootstrap violation is unusable (exit 2), 
       ["fix ac outside AC-<n>", { ...rr, fix: { ac: "AC-0", incident: "inc_1", task_sha256: H, messages_sha256: H } }],
       ["fix task digest not hex", { ...rr, fix: { ac: "AC-1", incident: "inc_1", task_sha256: "x", messages_sha256: H } }],
       ["fix messages digest not hex", { ...rr, fix: { ac: "AC-1", incident: "inc_1", task_sha256: H, messages_sha256: "x" } }],
+      ["fix ac other than AC-1", { ...rr, fix: { ac: "AC-2", incident: "inc_1", task_sha256: H, messages_sha256: H } }],
       ["an ac id outside AC-<n>", { ...rr, acs: [{ id: "AC-0", tests: ["t"] }] }],
       ["an ac with no tests", { ...rr, acs: [{ id: "AC-1", tests: [] }] }],
       ["a test id with a control char", { ...rr, acs: [{ id: "AC-1", tests: ["a\u0007b"] }] }],
@@ -1286,6 +1287,20 @@ test("✧ 7.29.0 the fix rule — a SPEC carrying `incident:` needs red_run.fix 
       // the RED never echoes the SPEC's or the lock's incident value (P2)
       if (re) assert.doesNotMatch(r.out, /inc_2|inc 1/, why);
     }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("✧ 7.29.0 (PR #512 review) red_run.fix.ac must be exactly AC-1, and the refusal names that value", () => {
+  const root = world();
+  try {
+    cli(root, ["--write", NAME]);
+    const lock = lockOf(root);
+    const rr = redRunFor(lock);
+    const bad = { ...lock, red_run: { ...rr, fix: { ac: "AC-2", incident: "inc_1", task_sha256: H, messages_sha256: H } } };
+    assert.match(lockShapeError(bad, NAME), /\(ac "AC-1", an incident id, two sha256\)/);
+    assert.equal(lockShapeError({ ...bad, red_run: { ...rr, fix: { ...bad.red_run.fix, ac: "AC-1" } } }, NAME), null, "control: AC-1");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
