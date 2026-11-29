@@ -23,6 +23,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
      `npm run check:changelog` holds this file's shape; the CI step "CHANGELOG per-PR entry check" holds
      each PR's diff. Details and known costs: CONTRIBUTING.md, "CHANGELOG entries". -->
 
+### Added
+
+- 2026-11-29: **A decision record for how a production error enters `/pharn-loop` as a fix task (CORE-533, epic
+  CORE-492).** `.dev/features/fix-entry-decision/DECISION.md` sets out the decisions, each checked against the code at
+  7.27.1. A fix run is a `--quick` loop whose SPEC is written from a checked task. The floor writes its first criterion.
+  A run without a red regression test stops blocked. Only the checked incident id reaches the commit. The record also
+  names where the code disagrees with the plan, for example that a quick run writes no `RUN-REPORT.md` and that the
+  isolation check does not count `GITHUB_TOKEN` inside GitHub Actions. `PROTECTED-FOLLOWUPS.md` beside it holds draft
+  text for `pharn/THREAT-MODEL.md` and `pharn/LIMITS.md`, which CORE-534 and CORE-535 apply when they build what it
+  describes. Nothing is built and no shipped file changes, so `SKILLS_VERSION` stays 7.27.1.
+
 ## [7.27.1] - 2026-11-29
 
 ### Fixed
