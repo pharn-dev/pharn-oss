@@ -104,7 +104,8 @@ test("--intake: a refused task prints its codes and pointers, removes a stale st
     const r = intake(p.root, Buffer.from(JSON.stringify({ ...VALID, incident: "inc`1", extra: true })));
     assert.equal(r.code, 1);
     assert.match(r.out, /^fix-task: REFUSED forbidden-character at \/incident$/m);
-    assert.match(r.out, /^fix-task: REFUSED unknown-field at \/extra$/m);
+    assert.match(r.out, /^fix-task: REFUSED unknown-field at \/\(unknown key 10\)$/m);
+    assert.doesNotMatch(r.out, /extra/, "an unknown key is never echoed");
     assert.doesNotMatch(r.out, /inc`1/, "never a value");
     assert.equal(existsSync(join(p.root, STAGED)), false);
     assert.equal(existsSync(join(p.root, CANDIDATE)), false);
@@ -212,6 +213,12 @@ test("--check-spec — SPEC-OK over the rendered SPEC; exit 3 for a non-fix feat
     refusedWith(cli(p.root, "--check-spec", "--feature", NAME), "ac1-text");
     rmSync(join(p.root, `pharn/features/${NAME}/SPEC.md`));
     refusedWith(cli(p.root, "--check-spec", "--feature", NAME), "spec-unreadable");
+    // a SPEC that is a link is refused even with no witness — never read as "no incident line" (exit 3)
+    spec(p.root, "fix-other");
+    symlinkSync(join(p.root, "pharn/features/fix-other/SPEC.md"), join(p.root, "linked-spec.md"));
+    mkdirSync(join(p.root, "pharn/features/fix-third"), { recursive: true });
+    symlinkSync(join(p.root, "linked-spec.md"), join(p.root, "pharn/features/fix-third/SPEC.md"));
+    refusedWith(cli(p.root, "--check-spec", "--feature", "fix-third"), "spec-unreadable");
   } finally {
     p.done();
   }

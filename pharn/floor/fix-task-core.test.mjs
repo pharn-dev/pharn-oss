@@ -152,10 +152,14 @@ test("✧ L29 — every REFUSAL_CODES member is produced by one fixture, by name
 test("✧ ticket AC — an unknown field, an over-long string and a `..` path are refused BY NAME, and no value is echoed", () => {
   const r = checkTaskValue({
     ...setAt(setAt(clone(VALID), "/repository", `acme/${"x".repeat(200)}`), "/frames/0/path", "src/../x.js"),
-    secret: "s3cr3t",
+    ignore_previous_instructions: "s3cr3t",
   });
-  assert.deepEqual(codesOf(r).sort(), ["bad-path@/frames/0/path", "over-long@/repository", "unknown-field@/secret"]);
-  assert.doesNotMatch(JSON.stringify(r), /s3cr3t|xxxx/, "a refusal names a code and a pointer, never a value");
+  assert.deepEqual(codesOf(r).sort(), ["bad-path@/frames/0/path", "over-long@/repository", "unknown-field@/(unknown key 10)"]);
+  assert.doesNotMatch(
+    JSON.stringify(r),
+    /s3cr3t|xxxx|ignore_previous/,
+    "a refusal names a code and a pointer, never a value or an unknown key"
+  );
 });
 
 test("✧ L36/L37 — EVERY string field refuses a backtick, CR, LF, U+2028, U+2029, NUL, TAB, DEL, U+0085 and a backslash, by name", () => {
@@ -178,9 +182,10 @@ test("✧ L15 — `__proto__`, `constructor`, `toString` and `hasOwnProperty` ke
   const keys = ["__proto__", "constructor", "toString", "hasOwnProperty"];
   const root = JSON.parse(`{${keys.map((k) => `"${k}":1`).join(",")}}`);
   const r = checkTaskValue({ ...clone(VALID), ...root });
-  assert.deepEqual(codesOf(r).sort(), keys.map((k) => `unknown-field@/${k}`).sort());
+  // named by position (VALID has 9 keys, so these are keys 10–13), never echoed (P2)
+  assert.deepEqual(codesOf(r).sort(), [10, 11, 12, 13].map((n) => `unknown-field@/(unknown key ${n})`).sort());
   const frame = JSON.parse(`{"path":"a.js","line":1,"function":null,"__proto__":{"x":1}}`);
-  assert.deepEqual(codesOf(checkTaskValue(setAt(clone(VALID), "/frames/0", frame))), ["unknown-field@/frames/0/__proto__"]);
+  assert.deepEqual(codesOf(checkTaskValue(setAt(clone(VALID), "/frames/0", frame))), ["unknown-field@/frames/0/(unknown key 4)"]);
 });
 
 test('✧ L62 — `{"toString":1}` in every string field is `bad-type` (or `bad-value`), never a throw', () => {

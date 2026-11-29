@@ -28,8 +28,9 @@
 //     (inside `## Intent`), and AC-1 the fixed line at `unit` or `integration` (checkSpecText)?
 //
 // Exit: 0 ok · 1 refused (each `fix-task: REFUSED <code>[ at <pointer>]`) · 2 unusable (usage, or PHARN's own state path
-// is not a safe location) · 3 not a fix feature (--render: no witness; --check-spec: no witness AND no `incident:` line —
-// an `incident:` line without a witness is 1, `no-witness`).
+// is not a safe location) · 3 not a fix feature (--render: no witness; --check-spec: no witness AND no SPEC or a SPEC with
+// no `incident:` line — an `incident:` line without a witness is 1, `no-witness`, and a SPEC that exists but is a link,
+// not a regular file or over 4 MiB is 1, `spec-unreadable`).
 //
 // WRITES. Every write goes through a containment walk (stage-runtime.mjs containmentWalk: no symlink component under the
 // project root), refuses an existing leaf that is not a regular file, and opens with O_NOFOLLOW, so a link planted at a
@@ -221,6 +222,9 @@ function checkSpec(root, name) {
   const rel = join("pharn", "features", name, "SPEC.md");
   const sp = readRegular(join(root, rel), MAX_SPEC_BYTES);
   const w = readWitnessed(root, name);
+  // A SPEC that exists but cannot be read safely (a link, not a regular file, over 4 MiB) is refused, never read as
+  // "no incident line": the other readers of the line follow links and have no cap (GATE-2 review finding 5).
+  if (sp.state !== "ok" && sp.state !== "absent") return refused(["spec-unreadable"]);
   const text = sp.state === "ok" ? sp.buf.toString("utf8") : null;
   const incident = text === null ? { present: false, valid: true, id: null } : specIncident(text);
   if (w.state === "absent") {

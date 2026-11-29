@@ -762,8 +762,8 @@ export function checkTemplate({ fm, raw, body, firstLine, baseRequired }) {
     }
   }
 
-  // Rule 10 (`incident`, 7.29.0): at most one `incident:` line, its value an incident id (fix-task-core.mjs
-  // INCIDENT_ID_RE). Read the SAME way the pin reads it (incidentLines over the raw frontmatter). The value is never
+  // Rule 10 (`incident`, 7.29.0): at most one `incident:` line, its value an incident id (INCIDENT_ID_RE, owned by this
+  // module). Read the SAME way the pin reads it (incidentLines over the raw frontmatter). The value is never
   // echoed (P2).
   const incLines = incidentLines(raw);
   if (incLines.length > 1) {

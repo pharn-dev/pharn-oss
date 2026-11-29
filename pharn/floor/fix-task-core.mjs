@@ -3,9 +3,11 @@
 // the two SPEC fragments the floor renders from a checked task, the check that a SPEC holds them, the run's witnessed
 // copy, and the literal match a red run makes over AC-1's failure messages. Contract: pharn/pharn-contracts/fix-task.md.
 //
-// NO COMMAND INVOKES THIS YET. `/pharn-loop --fix` (the wiring) is CORE-534b; until it lands, fix-task.mjs and the red
-// run's reason check (red-run-core.mjs, for a SPEC carrying `incident:`) are shipped and tested, and reached only by a
-// person who runs them.
+// WHAT RUNS IT TODAY. No command writes a fix task or an `incident:` line yet, and fix-task.mjs has no caller:
+// `/pharn-loop --fix` (the wiring) is CORE-534b. The readers of an `incident:` line DO run today, inside the commands
+// that already call them — check-spec.mjs's pin and rule 10 (/pharn-spec and every chain check), the red run's fix reason
+// (/pharn-test), and the lock's fix rule (/pharn-test, check-test-stage.mjs, /pharn-verify's AC gate) — so they apply to
+// any SPEC that carries the line, whoever wrote it.
 //
 // ── THE SCHEMA HAS ONE OWNER (L35) ─────────────────────────────────────────────────────────────────────────────
 // `fix-task.v1.json` is the document pharn-app emits to. This module READS it and interprets exactly the keywords it
@@ -18,7 +20,7 @@
 //
 // ── REFUSALS ARE NAMED, AND NEVER ECHO A VALUE (P2, L62) ────────────────────────────────────────────────────────────
 // A refusal is `{code, pointer}`: a REFUSAL_CODES member and the JSON pointer of the field. No task value is copied into
-// a refusal. Keys are compared with Object.hasOwn against the schema's own `properties` (L15), so `__proto__`,
+// a refusal, and neither is an unknown key (it is named by position: `/(unknown key 2)`). Keys are compared with Object.hasOwn against the schema's own `properties` (L15), so `__proto__`,
 // `constructor` and `toString` keys are `unknown-field`. A string holding a backtick, a backslash, a C0 or C1 control
 // character (NUL, CR and LF included), DEL, U+2028 or U+2029 is `forbidden-character` before its grammar is read: no
 // value can close the SPEC's fence or start a line there (DECISION.md D3).
@@ -147,7 +149,7 @@ export function loadSchema(path = SCHEMA_PATH) {
   const root = compileNode(doc, "$");
   const inc = root.props && root.props.incident;
   if (!inc || inc.pattern !== INCIDENT_ID_RE.source)
-    throw new Error("fix-task schema: properties.incident.pattern differs from fix-task-core.mjs INCIDENT_ID_RE");
+    throw new Error("fix-task schema: properties.incident.pattern differs from spec-template-core.mjs INCIDENT_ID_RE");
   const ver = root.props.schema;
   if (!ver || ver.const !== FIX_TASK_SCHEMA) throw new Error(`fix-task schema: properties.schema.const is not ${FIX_TASK_SCHEMA}`);
   cached = { path, root };
@@ -205,21 +207,16 @@ function walk(node, value, pointer, out) {
     return;
   }
   if (isPlainObject(value) && node.props) {
-    for (const k of Object.keys(value)) {
-      if (!Object.hasOwn(node.props, k)) out.push({ code: "unknown-field", pointer: `${pointer}/${escapePointer(k)}` });
-    }
+    // An unknown key is task text too, so it never reaches the pointer: it is named by its 1-based position among the
+    // object's keys (`/(unknown key 2)`), which identifies it without echoing it (P2; GATE-2 review finding 1).
+    Object.keys(value).forEach((k, i) => {
+      if (!Object.hasOwn(node.props, k)) out.push({ code: "unknown-field", pointer: `${pointer}/(unknown key ${i + 1})` });
+    });
     for (const k of Object.keys(node.props)) {
       if (!Object.hasOwn(value, k)) out.push({ code: "missing-field", pointer: `${pointer}/${k}` });
       else walk(node.props[k], value[k], `${pointer}/${k}`, out);
     }
   }
-}
-
-/** A JSON pointer segment (RFC 6901), the key's characters bounded so a long key cannot ride out in a refusal. */
-function escapePointer(k) {
-  const s = String(k).replace(/~/g, "~0").replace(/\//g, "~1");
-  const safe = s.replace(/[^\x20-\x7e]/g, "?");
-  return safe.length > 64 ? `${safe.slice(0, 64)}…` : safe;
 }
 
 /** Check a parsed value. `{ok: true, task}` or `{ok: false, refusals: [{code, pointer}]}` (sorted by pointer, then code). */

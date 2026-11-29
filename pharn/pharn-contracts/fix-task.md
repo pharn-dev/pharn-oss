@@ -11,13 +11,16 @@ purpose: "Single source of truth for a fix task as PHARN reads it: the closed sc
 > **conform** to it; they do not restate its semantics (P4). The principles (P0, P2, P5) live in
 > `pharn/CONSTITUTION.md`; the floor primitives in `pharn/ARCHITECTURE.md §2`.
 
-## Status: shipped, and invoked by no command yet
+## Status: shipped; no command writes a fix task or an `incident:` line yet
 
 7.29.0 ships the floor layer of `/pharn-loop --fix <task-file>` (CORE-534, split into 534a and 534b): the schema, the
-checker, the CLI, the SPEC pin over `incident:` and the red run's reason check. **No PHARN command runs any of it yet.**
-The wiring (the loop's `--fix` entry, the spec stage's use of the fragments, the commit trailer, the run report) is the
-follow-up 534b. Until then a person can run `fix-task.mjs` by hand, and the red run's reason check applies to any SPEC
-that carries an `incident:` line. No live, model-driven fix run has happened; how often a model finds an input that
+checker, the CLI, the SPEC pin over `incident:` and the red run's reason check. **No PHARN command runs `fix-task.mjs`
+or writes an `incident:` line yet.** The wiring (the loop's `--fix` entry, the spec stage's use of the fragments, the
+commit trailer, the run report) is the follow-up 534b. Until then a person can run `fix-task.mjs` by hand. The readers
+of an `incident:` line do run today, inside the commands that already call them: `check-spec.mjs` (its pin and rule 10)
+in `/pharn-spec` and every chain check, the red run's reason check in `/pharn-test`, and the lock's fix rule in
+`/pharn-test`, `check-test-stage.mjs` and `/pharn-verify`'s AC gate — so they apply to any SPEC that carries the line,
+whoever wrote it. No live, model-driven fix run has happened; how often a model finds an input that
 reaches the reported frame is measured by CORE-536.
 
 ## Why it exists (the decision record)
@@ -60,7 +63,8 @@ request). `regression-test-fails-first` is what the red run already requires of 
 **A mismatch with the producer is a new schema version, never a looser reader** (D0). CORE-508's phase-5 allowed-paths
 list is not a v1 field: v1 is closed, so it arrives as `fix-task/2` (CORE-533 C7).
 
-**Refusals** are named: each is a code and the JSON pointer of the field, never the value. The codes
+**Refusals** are named: each is a code and the JSON pointer of the field, never the value; an unknown key is task text
+too, so it is named by its position among the object's keys (`/(unknown key 10)`), never echoed. The codes
 (`fix-task-core.mjs` REFUSAL_CODES): `not-utf8`, `not-json`, `too-large`, `bad-type`, `missing-field`, `unknown-field`,
 `bad-value`, `forbidden-character`, `over-long`, `bad-grammar`, `bad-path`, `out-of-range`, `bad-count`, `not-unique`.
 Keys are compared as own properties, so `__proto__` or `constructor` is an `unknown-field`. A duplicated JSON key is read
@@ -143,3 +147,5 @@ task strings; nothing is compiled into a RegExp. The lock records `red_run.fix` 
   between files under `pharn/.run/`, never provenance; a Bash write reaches them.
 - **Not claimed:** that the facts are true, that the task came from pharn.dev, that a fix is correct, or that any command
   runs a fix (not until 534b).
+- **Compatibility cost:** a SPEC that already uses `incident:` as a frontmatter key of its own pins differently from
+  7.29.0 on (`spec-template.md`, "`incident`").

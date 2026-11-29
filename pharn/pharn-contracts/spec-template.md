@@ -232,13 +232,17 @@ template change that adds the key like any change to the template.
 
 A **fix SPEC** — one written from a checked fix task (`fix-task.md`) — carries the task's incident id in its frontmatter:
 `incident: <id>`, the id grammar `^[A-Za-z0-9_-]{1,64}$` (`spec-template-core.mjs` `INCIDENT_ID_RE`, the one owner). No
-command writes it yet: `/pharn-loop --fix` is the follow-up CORE-534b. Its readers decide from the SAME raw lines the pin
+command writes it yet (`/pharn-loop --fix` is the follow-up CORE-534b), but its readers run today inside the commands
+that call them, so they apply to any SPEC that carries the line. Its readers decide from the SAME raw lines the pin
 hashes (`incidentLines` / `incidentOf`, the G9 rule): the red run's reason check for AC-1 (`ac-tests.md`, "The fix
 reason"), the lock's fix rule, and `fix-task.mjs --check-spec`.
 
 **The pin covers it, after the kind lines.** The id names what the fix is for, so it is approved intent (CORE-533 C4).
 `check-spec.mjs` hashes the raw `spec_kind:` lines, then the raw `incident:` lines, each plus `\n`, then the body. A SPEC
-without an `incident:` line pins exactly as before, so no existing pin moves. Adding, changing or removing the line
+without an `incident:` line pins exactly as before. **Compatibility cost, stated:** a SPEC that already uses `incident:`
+as a frontmatter key of its own now hashes differently, so an Approved one reads `pin` RED until it is re-approved; if
+it is templated, rule 10 also refuses a value outside the grammar, and its lock then needs `red_run.fix`
+(`ac-tests.md`). Adding, changing or removing the line
 after approval is drift. **The body may not open with `incident:` either:** such a body pins exactly like the same line
 in the frontmatter, so `check-spec.mjs` REDs it under the existing kind `kind-in-body` — the same remedy (move the line
 into the frontmatter, or change the body's first line) and the same Draft route for `/pharn-spec`. Reading the hashed text

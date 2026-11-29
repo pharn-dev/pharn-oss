@@ -242,7 +242,8 @@ function bodyHash(body) {
 // string is K + I + B. Reading it from its start: while it opens with `spec_kind:` the text up to "\n" is a kind line;
 // then while it opens with `incident:` it is an incident line (no kind line starts `incident:`); then the body, which
 // validate() forbids from opening with either prefix (`kind-in-body`, one kind for both: the same remedy and the same
-// Draft route). So the split stays unique. A SPEC with no `incident:` line hashes exactly as before: no pin moves.
+// Draft route). So the split stays unique. A SPEC with no `incident:` line hashes exactly as before; one that already
+// used `incident:` as a key of its own hashes differently from 7.29.0 on (the stated compatibility cost).
 function pinHash(raw, body) {
   const kind = specKindLines(raw)
     .map((l) => `${l}\n`)

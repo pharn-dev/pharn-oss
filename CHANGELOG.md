@@ -29,9 +29,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - 2026-11-29: **The floor layer of the fix entry (CORE-534a): a closed fix-task schema and its checker, an `incident:`
   line the SPEC pin covers, and a red-run check that a fix's regression test fails for the reported reason. No
-  command invokes any of it yet.** `/pharn-loop --fix <task-file>`, which will run these pieces, is a follow-up pull
-  request (CORE-534b, 7.30.0). Until it lands, `pharn/floor/fix-task.mjs` is run only by a person, and the reason check
-  applies to any SPEC that carries an `incident:` line. No live, model-driven fix run has happened. How often a model
+  command invokes the fix-task CLI yet, and no command writes an `incident:` line.** `/pharn-loop --fix <task-file>`,
+  which will run these pieces, is a follow-up pull request (CORE-534b, 7.30.0). Until it lands, `pharn/floor/fix-task.mjs`
+  is run only by a person. The checks that read an `incident:` line run today inside the commands that already call
+  them (`check-spec.mjs` in `/pharn-spec` and every chain check, the red run in `/pharn-test`, the lock's fix rule in
+  `/pharn-test`, `check-test-stage.mjs` and `/pharn-verify`'s AC gate), so they apply to any SPEC that carries the line. No live, model-driven fix run has happened. How often a model
   finds an input that reaches the reported frame is unmeasured until CORE-536. Decisions: CORE-533 (D0–D6).
   - `pharn/pharn-contracts/fix-task.v1.json` is the shared schema, closed at every level: every object is
     `additionalProperties: false` and requires every field (a field is `null`, never absent). `pharn/floor/fix-task-core.mjs`
@@ -50,7 +52,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
     that names the frame and the class only by reference to that block. `--check-spec` checks that a SPEC holds both
     and names the witnessed id. Every write refuses a link or a non-regular file instead of following it.
   - **The SPEC pin covers an `incident:` frontmatter line**, hashed after any `spec_kind:` line. A SPEC without the line
-    pins exactly as before, so no existing pin moves. Template rule 10 refuses two lines or a malformed id. A body that
+    pins exactly as before. **Compatibility cost, stated:** a SPEC that already uses `incident:` as a frontmatter key of
+    its own now hashes differently, so an Approved one reads pin RED until re-approved (and, if templated, rule 10
+    refuses a value outside the id grammar, and its lock then needs `red_run.fix`). Template rule 10 refuses two lines
+    or a malformed id. A body that
     opens with `incident:` is the existing `kind-in-body` RED. `/pharn-spec`'s RED-kind list names `incident`.
   - **The red run's fix reason applies to AC-1 of a SPEC carrying `incident:`.** It must fail with one failure message
     that names the task's error class as a whole token and a stack frame in its frame-1 file. A literal search over
@@ -63,6 +68,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
     present only for an incident SPEC, so any other lock differs from `/6` in its schema line alone. `/6` and older are
     still read. `--check` REDs an incident SPEC whose lock lacks the field or names another id, so the test-stage gate
     and the AC gate hold it too. A floor older than 7.29.0 reads a `/7` lock as unusable, never as green.
+  - A refusal never echoes a task value or an unknown key: an unknown key is named by its position
+    (`/(unknown key 10)`).
   - The instruction-like task case is a floor test fixture (`pharn/floor/test-fixtures/fix-task/instruction-like.json`):
     the slug, the AC-1 line and the text outside the fence are unchanged, and the text appears only inside the fence. It
     is not a capability eval: no `role:` capability is involved, so P1's `evals/` does not apply.
