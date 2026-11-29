@@ -102,6 +102,15 @@ memory, is an agent operating on hostile input. The concrete surface:
     `/pharn-verify`, by the test-infrastructure pin of a run that carries an AC lock, never prevented
     (`pharn/LIMITS.md §9`). The bounds of the refusals — lexical, run through `Bash`, and reading only the git config files
     the setter names — are in `pharn/LIMITS.md §6`.
+11. **the publish step's input** (`pharn/floor/loop-publish.mjs`, 7.28.0) — a step that runs no model, uses its
+    own credentials to push a branch and open a pull request, and acts only on a finished run's closeout document
+    (`pharn/.run/pharn-loop/<name>/closeout.json`). That document and the branch are run-writable state: a
+    compromised run can leave a branch whose content it chose and a closeout that names it, and the step's checks
+    are agreement between them, never provenance. What bounds the step is what it refuses and what it never does:
+    it pushes only the one commit a green closeout names, to the `pharn-loop/` branch the operator names byte for
+    byte, opens the pull request as a draft with no option to turn that off, never merges, never force-pushes,
+    never creates a label, and refuses while any PHARN run marker is present. Its refusal inside a Claude Code
+    session (`CLAUDECODE` set) catches accidents only. The person who reviews the draft is the gate.
 
 ---
 
