@@ -6,11 +6,22 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CANDIDATE, CLI_CODES, PATH_FILE, REPO_PATH_RE, STAGED } from "./fix-task.mjs";
+import { CANDIDATE, CLI_CODES, PATH_FILE, REPO_PATH_RE, STAGED, main } from "./fix-task.mjs";
 import { AC1_LINE, MAX_TASK_BYTES, renderFragments, slugOf } from "./fix-task-core.mjs";
 import { CANDIDATE_REL } from "./feature-name.mjs";
 
@@ -79,6 +90,8 @@ test("--intake refusals: the path file missing / a link / an unsafe path / the t
       put(p.root, PATH_FILE, `${bad}\n`);
       refusedWith(cli(p.root, "--intake"), "bad-task-path");
     }
+    put(p.root, PATH_FILE, Buffer.from([0x61, 0xff, 0x62, 0x0a])); // not UTF-8
+    refusedWith(cli(p.root, "--intake"), "bad-task-path");
     put(p.root, PATH_FILE, "nope/task.json\n");
     refusedWith(cli(p.root, "--intake"), "task-missing");
     put(p.root, "outside.json", VALID_BYTES);
@@ -223,6 +236,39 @@ test("--check-spec — SPEC-OK over the rendered SPEC; exit 3 for a non-fix feat
     p.done();
   }
 });
+
+test("UNUSABLE (exit 2) — a project root that cannot be resolved, and PHARN's own state path traversing a symlink", () => {
+  assert.equal(main(["node", "fix-task.mjs", "--intake"], join(tmpdir(), "fix-task-no-such-root-0b7e")), 2);
+  const p = project();
+  try {
+    mkdirSync(join(p.root, "elsewhere"), { recursive: true });
+    mkdirSync(join(p.root, "pharn"), { recursive: true });
+    symlinkSync(join(p.root, "elsewhere"), join(p.root, "pharn", ".run"));
+    const r = cli(p.root, "--intake");
+    assert.equal(r.code, 2, r.out);
+    assert.match(r.out, /^fix-task: UNUSABLE unsafe-path — /m);
+  } finally {
+    p.done();
+  }
+});
+
+test(
+  "--intake: a candidate directory it cannot write into is write-refused (the open fails; nothing followed)",
+  { skip: process.getuid?.() === 0 },
+  () => {
+    const p = project();
+    const dir = join(p.root, dirname(CANDIDATE));
+    try {
+      mkdirSync(dir, { recursive: true });
+      chmodSync(dir, 0o555);
+      refusedWith(intake(p.root), "write-refused");
+      assert.equal(existsSync(join(p.root, STAGED)), false, "the staged copy is removed");
+    } finally {
+      chmodSync(dir, 0o755);
+      p.done();
+    }
+  }
+);
 
 test("usage — a mode without --feature, an extra argument, or a --feature outside FEATURE_SLUG_RE exits 2", () => {
   const p = project();

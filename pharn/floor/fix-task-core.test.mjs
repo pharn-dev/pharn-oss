@@ -102,6 +102,7 @@ test("✧ the loader THROWS on a keyword outside the subset, an open object, an 
       ["optional field", (s) => (s.properties.error.required = ["class"]), /must require every property/],
       ["incident grammar differs", (s) => (s.properties.incident.pattern = "^[a-z]{1,64}$"), /differs from/],
       ["version differs", (s) => (s.properties.schema.const = "fix-task/2"), /is not fix-task\/1/],
+      ["required without properties", (s) => (s.properties.line_untested.required = []), /without properties/],
     ];
     cases.forEach(([why, mutate, re], i) => {
       const s = clone(base);
@@ -138,6 +139,8 @@ test("✧ L29 — every REFUSAL_CODES member is produced by one fixture, by name
     "bad-count": setAt(t(), "/frames", []),
     "not-unique": setAt(t(), "/fix_must", ["regression-test-fails-first", "regression-test-fails-first"]),
   };
+  // an enum member is refused by its own branch too (bad-value at the item)
+  assert.deepEqual(codesOf(checkTaskValue(setAt(t(), "/fix_must", ["fix-it-somehow"]))), ["bad-value@/fix_must/0"]);
   assert.deepEqual(Object.keys(cases).sort(), [...REFUSAL_CODES].sort(), "the case table is the code set (closure)");
   for (const [code, input] of Object.entries(cases)) {
     const r = Buffer.isBuffer(input) ? checkTaskBytes(input) : checkTaskBytes(Buffer.from(JSON.stringify(input)));
@@ -344,6 +347,8 @@ test("readWitnessed — absent, OK, and each bad state by name: a link, a bad sh
     assert.deepEqual(readWitnessed(root, "fix-other"), { state: "absent" });
     writeFileSync(join(dir, "fix-witness.json"), JSON.stringify({ ...good, extra: 1 }));
     assert.deepEqual(readWitnessed(root, feature), { state: "bad", code: "witness-unreadable" });
+    writeFileSync(join(dir, "fix-witness.json"), "{ not json");
+    assert.deepEqual(readWitnessed(root, feature), { state: "bad", code: "witness-unreadable" }, "a witness that is not JSON");
     writeFileSync(join(dir, "fix-witness.json"), JSON.stringify({ ...good, sha256: "0".repeat(64) }));
     assert.deepEqual(readWitnessed(root, feature), { state: "bad", code: "witness-mismatch" });
     writeFileSync(join(dir, "fix-witness.json"), JSON.stringify(good));

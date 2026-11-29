@@ -25,6 +25,13 @@ Verifiers: no verifiers registered — floor gates only (`count-verifiers.mjs`: 
   `pharn/LIMITS.md` (`denied_by: protect-trusted-paths.cjs`): the human patch inside the build's open window (L68,
   L88). Expected and accepted by the orchestrator under the user's delegation; not reverted and re-applied. The verdict
   above is over the tree before the patch.
+- After this PASS, PR #512's `check` job failed pharn-ci's diff-coverage gate (97.93% against a 100% threshold): 21
+  added lines no test reached. The follow-up commit adds tests inside the plan's files and makes two small changes in
+  the code. `readRegular` (`fix-task-core.mjs`) reads through `fstat` + `readFileSync`, so an I/O error while reading an
+  open file now propagates as a crash instead of reading `unsafe`. `fix-task.mjs`'s top-level catch was flattened. A
+  targeted coverage run over the seven touched suites reports 0 uncovered added lines (1009 instrumented). This stage
+  was not re-run: the accepted `LIMITS.md` escape above would read reconcile red. CI's full `check` job is the gate over
+  that commit.
 
 - Run 1 (stamp over the build commit `cc08eb51`) was abandoned after its `test` gate: the GATE-2 review findings were
   fixed before the remaining gates ran, which changed the tree, so that stamp was never finalized or read. This run

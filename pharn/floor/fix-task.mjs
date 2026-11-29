@@ -271,11 +271,9 @@ export function main(argv, root = process.cwd()) {
     out(`fix-task: ${USAGE}`);
     return 2;
   } catch (e) {
-    if (e instanceof Unusable) {
-      out(`fix-task: UNUSABLE ${e.message}`);
-      return 2;
-    }
-    throw e;
+    if (!(e instanceof Unusable)) throw e;
+    out(`fix-task: UNUSABLE ${e.message}`);
+    return 2;
   }
 }
 

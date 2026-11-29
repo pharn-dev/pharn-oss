@@ -61,6 +61,9 @@ anchor→reconcile window (L68, L88). It was not reverted and re-applied; the re
   key named by position, never echoed; the CHANGELOG's precise "no command invokes the fix-task CLI or writes an
   `incident:` line" with the stated pin-compatibility cost.
 - The `check-test-stage.mjs` header fix (`REVIEW.md`, the deferred finding) moves to 534b.
+- PR #512's pharn-ci diff-coverage gate (100%) read 97.93%. The orchestrator's instruction was to add tests inside the
+  plan's files, and the follow-up commit does that, with two small code changes recorded in `VERIFY.md` ("History").
+  `/pharn-dev-verify` was not re-run over it. CI's full `check` job judges that commit.
 
 _chain ran; the named floor verdicts are as shown — this is NOT a judgment that the increment is good or wise; that is
 the human's call at the post-review gate._

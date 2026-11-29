@@ -35,7 +35,7 @@
 //
 // NON-LLM. Node stdlib + floor cores. Nothing here is executed from the task, compiled from task text, or spawned.
 
-import { closeSync, constants, fstatSync, openSync, readFileSync, readSync } from "node:fs";
+import { closeSync, constants, fstatSync, openSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -363,18 +363,14 @@ export function readRegular(path, cap = MAX_TASK_BYTES) {
   } catch (e) {
     return e && e.code === "ENOENT" ? { state: "absent" } : { state: "unsafe" };
   }
+  // An I/O error while reading the open descriptor propagates (a crash, never a pass): every caller reads it as no
+  // verdict — fix-task.mjs exits non-zero with no OK line, and the red run is not GREEN.
   try {
-    if (!fstatSync(fd).isFile()) return { state: "unsafe" };
-    const buf = Buffer.alloc(cap + 1);
-    let n = 0;
-    for (;;) {
-      const got = readSync(fd, buf, n, buf.length - n, null);
-      n += got;
-      if (got === 0 || n >= buf.length) break;
-    }
-    return n > cap ? { state: "too-large" } : { state: "ok", buf: buf.subarray(0, n) };
-  } catch {
-    return { state: "unsafe" };
+    const st = fstatSync(fd);
+    if (!st.isFile()) return { state: "unsafe" };
+    if (st.size > cap) return { state: "too-large" };
+    const buf = readFileSync(fd);
+    return buf.length > cap ? { state: "too-large" } : { state: "ok", buf };
   } finally {
     closeSync(fd);
   }
