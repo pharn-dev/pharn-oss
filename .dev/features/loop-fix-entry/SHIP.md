@@ -47,5 +47,20 @@ Block T5 (`pharn/LIMITS.md` §9, reworded to what 534a ships) goes to the orches
 `patch-CORE-534-1.py`, handed over only after this verify PASS (L88). It refuses unless `verify-report.json` reads
 `PASS`. T1–T4 and T6 describe the fix run and wait for 534b.
 
+**Applied (2026-11-29):** the user ran `patch-CORE-534-1.py` after verify PASS; the orchestrator checked the post-image
+(`pharn/LIMITS.md` sha256 `b97933ff45dbae98e9e12827bad6b6d3bacba9c1d13b026fbaea194b4bba05cd`) and deleted the script.
+The doc and the regenerated `pharn-install.json` are committed after the verify-report. **Expected, and accepted by the
+orchestrator under the user's delegation:** a local `npm run check:reconcile` re-run now reads `ESCAPE` on
+`pharn/LIMITS.md` (`denied_by: protect-trusted-paths.cjs`) — the human's patch landing inside this build's open
+anchor→reconcile window (L68, L88). It was not reverted and re-applied; the recorded verify PASS predates the patch.
+
+## Decisions after GATE 2 (model decisions by the orchestrator under the user's delegation — not human approvals)
+
+- The five deviations from CORE-533's `DECISION.md` are accepted: `red_run.fix` optional under `ac-tests-lock/7`; a
+  body opening with `incident:` reuses `kind-in-body`; `INCIDENT_ID_RE` owned by `spec-template-core.mjs`; an unknown
+  key named by position, never echoed; the CHANGELOG's precise "no command invokes the fix-task CLI or writes an
+  `incident:` line" with the stated pin-compatibility cost.
+- The `check-test-stage.mjs` header fix (`REVIEW.md`, the deferred finding) moves to 534b.
+
 _chain ran; the named floor verdicts are as shown — this is NOT a judgment that the increment is good or wise; that is
 the human's call at the post-review gate._

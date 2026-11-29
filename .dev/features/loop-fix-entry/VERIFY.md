@@ -20,6 +20,12 @@ Verifiers: no verifiers registered — floor gates only (`count-verifiers.mjs`: 
 
 ## History
 
+- After this PASS, the user applied the human-only `patch-CORE-534-1.py` to `pharn/LIMITS.md` (block T5; post-image
+  sha256 `b97933ff…05cd`, checked by the orchestrator). A local `npm run check:reconcile` re-run then reads `ESCAPE` on
+  `pharn/LIMITS.md` (`denied_by: protect-trusted-paths.cjs`): the human patch inside the build's open window (L68,
+  L88). Expected and accepted by the orchestrator under the user's delegation; not reverted and re-applied. The verdict
+  above is over the tree before the patch.
+
 - Run 1 (stamp over the build commit `cc08eb51`) was abandoned after its `test` gate: the GATE-2 review findings were
   fixed before the remaining gates ran, which changed the tree, so that stamp was never finalized or read. This run
   re-initialized the stage from `init` over the fixed tree.

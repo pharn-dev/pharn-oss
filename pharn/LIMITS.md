@@ -808,6 +808,13 @@ discipline, as everywhere (§1d). What the verdicts certify is narrower than "th
   `/pharn-verify` can record that run as reused instead of running `test` again. The AC gate then reads the per-test
   results file copied from the regress run and bound to its `results_sha256`. Verify has no independent second sample
   of `test` in that case: a flaky test that passed once reads as passed. `VERIFY.md` says when it happened.
+- **"Failed for the reported reason" is a text match (7.29.0, a SPEC carrying `incident:` only).** For such a
+  SPEC's AC-1, the red run also requires that one of that test's own failure messages name the fix task's error class
+  and a stack frame in its frame-1 file, and the lock records the sha256 of that message (`ac-tests-lock/7`,
+  `pharn/pharn-contracts/fix-task.md`). The match is literal, over the messages the project's reporter wrote, so it
+  inherits this section's bound: the test's code can print the class and a frame itself, and then the match passes.
+  It catches a test that fails by accident, never one written to pass the check. A results format with no per-test
+  messages (`pharn-json`) cannot answer, and the red run is RED (`fix-messages-unavailable`) rather than passing.
 - **Those commands run with your environment.** The project's gate scripts and `/pharn-regress`'s base install
   (`npm ci` or the lockfile's equivalent, unless `--no-install`) run with your full process environment
   (`pharn/floor/run-gates.mjs` passes `process.env` through), so any secret in it reaches the project's scripts.
