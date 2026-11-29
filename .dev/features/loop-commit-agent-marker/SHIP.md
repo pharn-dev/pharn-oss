@@ -34,6 +34,14 @@ existing remedy and was caught by the build's own test run; no new failure mode.
 
 deferred: none
 
+## After GATE 2: a second merge of origin/main
+
+After the PR opened, origin/main moved to `74860cf1` (#507, CORE-532: `ci.yml`, `pharn-ci-comment.yml` and one
+`[Unreleased]` CHANGELOG entry, no `SKILLS_VERSION` change). It was merged as `55e4dc7a` with no force-push. The one
+conflict was `CHANGELOG.md`. Because this PR bumps, #507's entry moved, byte for byte, into `## [7.27.0]` under
+`### Changed`, as CONTRIBUTING "CHANGELOG entries" requires. The verdicts above were taken before this merge. The
+gates re-run after it are listed in the PR.
+
 ## Pointers
 
 - Review: `.dev/features/loop-commit-agent-marker/REVIEW.md` (advisory). Grill: `GRILL.md` (advisory).
