@@ -23,6 +23,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
      `npm run check:changelog` holds this file's shape; the CI step "CHANGELOG per-PR entry check" holds
      each PR's diff. Details and known costs: CONTRIBUTING.md, "CHANGELOG entries". -->
 
+### Changed
+
+- 2026-11-29: **pharn-oss's own pull requests and pushes to `main` can now be uploaded to pharn.dev (CORE-532).**
+  Neither pharn-ci leg held `id-token: write`, so pharn-ci v0.12.0 skipped the upload, and nothing ran pharn-ci on a
+  push to `main`. This follows pharn-app's pattern B (`docs/DOGFOOD.md` section 7). A pull request's run is uploaded
+  from `pharn-ci-comment.yml` alone: its comment job now has `id-token: write`, and its pharn-ci step sets
+  `upload: auto` and `policy: auto` and keeps `fail-on-verdict: false`. That workflow runs in the base repository's
+  context, so a fork pull request is uploaded too. The gating step in `ci.yml` is unchanged and has no `id-token`, so
+  it still skips the upload: a run uploaded from both legs would be recorded twice. A push to `main` gets a new
+  `pharn-ci-push` job in `ci.yml`. It runs after `check` and reads the coverage `check` uploads on a push, as a new
+  artifact. GitHub permissions cannot differ by event inside one job, and `check` runs a pull request's code, so
+  `id-token: write` is granted to `pharn-ci-push` only. That job runs on pushes only and runs no npm script or test. It
+  records and never gates (`fail-on-verdict: false`), and `release.yml` does not wait for it. Neither workflow has a
+  `concurrency` block, so no run on `main` is cancelled. Not covered: until the Pharn GitHub App is installed for this
+  repository, pharn.dev records nothing and both uploads fail open with one log line. On a push there is no accept
+  label, so a test-integrity finding that a reviewer signed off on the pull request shows as `fail` in `main`'s record.
+  Apparatus only (`.github/**`), no `SKILLS_VERSION` bump.
+
 ## [7.26.1] - 2026-11-26
 
 ### Changed
