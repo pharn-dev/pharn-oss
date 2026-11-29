@@ -9,6 +9,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import fsModule from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,6 +26,7 @@ import {
   hasAgentLabel,
   inSession,
   labelArgs,
+  main,
   openRuns,
   originRepo,
   parseArgs,
@@ -34,6 +37,7 @@ import {
   pushArgs,
   readCloseoutDoc,
   titleOf,
+  toolRunner,
 } from "./loop-publish.mjs";
 import { SCHEMA as CLOSEOUT_SCHEMA } from "./loop-closeout.mjs";
 
@@ -242,6 +246,97 @@ test("openRuns: any marker of the three commands, a dangling link included; a st
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+/** Run `fn` with one node:fs call throwing for paths ending in `suffix` (the loop-closeout suite's method:
+ *  syncBuiltinESMExports makes the named imports see the patched function). readSync faults on an fd opened for a hit. */
+function withFsFault(call, suffix, fn) {
+  const real = {
+    lstatSync: fsModule.lstatSync,
+    openSync: fsModule.openSync,
+    readSync: fsModule.readSync,
+    readdirSync: fsModule.readdirSync,
+  };
+  const hit = (p) => typeof p === "string" && p.endsWith(suffix);
+  const fault = (code) => Object.assign(new Error(`${code}: injected ${call} fault`), { code });
+  const fds = new Set();
+  fsModule.lstatSync = (p, ...rest) => {
+    if (call === "lstatSync" && hit(p)) throw fault("EIO");
+    return real.lstatSync(p, ...rest);
+  };
+  fsModule.openSync = (p, ...rest) => {
+    if (call === "openSync" && hit(p)) throw fault("EACCES");
+    const fd = real.openSync(p, ...rest);
+    if (hit(p)) fds.add(fd);
+    return fd;
+  };
+  fsModule.readSync = (fd, ...rest) => {
+    if (call === "readSync" && fds.has(fd)) throw fault("EIO");
+    return real.readSync(fd, ...rest);
+  };
+  fsModule.readdirSync = (p, ...rest) => {
+    if (call === "readdirSync" && hit(p)) throw fault("EACCES");
+    return real.readdirSync(p, ...rest);
+  };
+  syncBuiltinESMExports();
+  try {
+    return fn();
+  } finally {
+    Object.assign(fsModule, real);
+    syncBuiltinESMExports();
+  }
+}
+
+test("fault paths: an unreadable state directory counts as a run open; an unopenable or unreadable document is malformed", () => {
+  const root = tmpRoot();
+  try {
+    mkdirSync(join(root, "pharn", ".run", "pharn-review"), { recursive: true });
+    assert.deepEqual(
+      withFsFault("lstatSync", join("pharn", ".run", "pharn-ship"), () => openRuns(root)),
+      [join("pharn", ".run", "pharn-ship")],
+      "an lstat error other than ENOENT is a run open (fail-closed)"
+    );
+    assert.deepEqual(
+      withFsFault("readdirSync", join("pharn", ".run", "pharn-review"), () => openRuns(root)),
+      [join("pharn", ".run", "pharn-review")],
+      "a state directory that cannot be listed is a run open (fail-closed)"
+    );
+    const dir = join(root, "pharn", ".run", "pharn-loop", FEATURE);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "closeout.json"), JSON.stringify(greenDoc()));
+    assert.equal(withFsFault("openSync", "closeout.json", () => readCloseoutDoc(root, FEATURE)).state, "malformed");
+    assert.equal(withFsFault("readSync", "closeout.json", () => readCloseoutDoc(root, FEATURE)).state, "malformed");
+    assert.equal(readCloseoutDoc(root, FEATURE).state, "ok", "control: the same file reads ok without a fault");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("toolRunner never throws: a spawn that cannot start reads status null; main turns a crash into exit 1, no closing line", () => {
+  const r = toolRunner("git", process.env)(["bad\0arg"]);
+  assert.equal(r.status, null);
+  assert.equal(typeof r.error, "string");
+  const out = [];
+  const err = [];
+  const realOut = process.stdout.write;
+  const realErr = process.stderr.write;
+  const prevExit = process.exitCode;
+  process.stdout.write = (s) => (out.push(String(s)), true);
+  process.stderr.write = (s) => (err.push(String(s)), true);
+  try {
+    main(["--feature", FEATURE, "--branch", BRANCH], {
+      run: () => {
+        throw new Error("injected crash");
+      },
+    });
+    assert.equal(process.exitCode, 1);
+  } finally {
+    process.stdout.write = realOut;
+    process.stderr.write = realErr;
+    process.exitCode = prevExit;
+  }
+  assert.deepEqual(out, [], "a crash prints no closing document");
+  assert.match(err.join(""), /loop-publish: crashed: injected crash/);
 });
 
 test("readCloseoutDoc: absent, a symlink, a symlinked parent, oversized, not JSON, not an object, ok", () => {

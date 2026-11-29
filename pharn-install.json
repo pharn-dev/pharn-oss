@@ -168,7 +168,7 @@
     {"path":"pharn/floor/loop-closeout.mjs","dest":"pharn/floor/loop-closeout.mjs","surface":"floor","policy":"managed","sha256":"1485364216646c6797fec63add24d9d4019742be0998d1e1107a5d9952502a61"},
     {"path":"pharn/floor/loop-fresh-core.mjs","dest":"pharn/floor/loop-fresh-core.mjs","surface":"floor","policy":"managed","sha256":"4463eb61f1b6b30ea31b5575f0e1e2e311e11adc051ac0364efe596a2047f3b8"},
     {"path":"pharn/floor/loop-mode-core.mjs","dest":"pharn/floor/loop-mode-core.mjs","surface":"floor","policy":"managed","sha256":"f4f0946fa271a48682ffabc5685a8b019de2e178539627e4be3b073fd33acc4d"},
-    {"path":"pharn/floor/loop-publish.mjs","dest":"pharn/floor/loop-publish.mjs","surface":"floor","policy":"managed","sha256":"b32f045888adf730c09276dbfeb73aabd44905be0000bf9e6e81181cb164f265"},
+    {"path":"pharn/floor/loop-publish.mjs","dest":"pharn/floor/loop-publish.mjs","surface":"floor","policy":"managed","sha256":"3d84a630a1c64faeef598f8169db3982fb689b1927700fdb0cf4dec24da13d2c"},
     {"path":"pharn/floor/loop-record-core.mjs","dest":"pharn/floor/loop-record-core.mjs","surface":"floor","policy":"managed","sha256":"4253df30ed2f6085f32ac46710e9ba621da911e7cfd005f3067087e5380d5a77"},
     {"path":"pharn/floor/mark-phase.mjs","dest":"pharn/floor/mark-phase.mjs","surface":"floor","policy":"managed","sha256":"06b8392e3a6b08c6b169d7936d6f619de5038e9fc7f305478aa28041836b1ef6"},
     {"path":"pharn/floor/merge-findings.mjs","dest":"pharn/floor/merge-findings.mjs","surface":"floor","policy":"managed","sha256":"34455d45cae40341ead2f6827ef39b0a4d756cec6db63c0540cb09261c586ee2"},

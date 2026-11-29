@@ -490,7 +490,8 @@ export function publish({ feature, branch, root = process.cwd(), env = process.e
   return doc;
 }
 
-function main(argv) {
+/** The CLI. `run` is the publish function, a parameter so the suite can drive the crash path in-process. */
+export function main(argv, { run = publish } = {}) {
   const log = (s) => process.stdout.write(s);
   const p = parseArgs(argv);
   if (!p.ok) {
@@ -503,7 +504,7 @@ function main(argv) {
     return;
   }
   try {
-    const doc = publish({ feature: p.feature, branch: p.branch, log });
+    const doc = run({ feature: p.feature, branch: p.branch, log });
     log(closingLine(doc));
     process.exitCode = doc.exit;
   } catch (e) {

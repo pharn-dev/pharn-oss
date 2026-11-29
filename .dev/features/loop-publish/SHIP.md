@@ -43,6 +43,15 @@ These landed after the regress base side ran and before its head side; all are i
 - The user ran `patch-CORE-535-1.py`; the orchestrator checked both post-images (`pharn/LIMITS.md` `1b1db3ee…092d0`,
   `pharn/THREAT-MODEL.md` `1e3eaad0…552b`). Committed, then `npm run docs:generate` rewrote `pharn-install.json`
   (committed); `npm run docs:check` exit 0.
+- PR #511's first CI run failed the pharn-ci diff-coverage gate (97.02% < 100%). Fix, inside `## Files`: tests for the
+  uncovered fault paths (an unreadable state directory, an unopenable/unreadable closeout document, a spawn that
+  cannot start, the CLI's crash path, the stale-document removal refusing a symlink) and `main` exported with an
+  injectable `run` parameter; `pharn-install.json` regenerated. Locally, every added line of the two changed modules is
+  covered.
+- Verify run 3 on that tree: every gate exit 0 except `reconcile`, which reads `ESCAPE` on the two trusted docs only —
+  the human patch inside the anchor→verify window (L68/L88; reconcile has no attribution). Not re-anchored. The verdict
+  block below stays run 2's (`verify-report.json` unchanged); revert-and-reapply for a run-3 PASS is the orchestrator's
+  call (`VERIFY.md`, history).
 
 ## Verdict block
 

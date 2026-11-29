@@ -42,6 +42,7 @@ import {
   closeLoop,
   closeoutDocPath,
   recordDoc,
+  removeStaleDoc,
   commitArgs,
   isolationWitness,
   commitGateArgs,
@@ -1771,6 +1772,14 @@ test("CORE-535 — recordDoc refuses a symlinked state directory and reports it;
     );
     assert.match(lines.join(""), /closeout\.json not written: refuses a path that traverses a symlink/);
     assert.equal(existsSync(join(fx.dir, "elsewhere", FEATURE, "closeout.json")), false, "nothing written through the link");
+    // The stale-document removal refuses the same link and leaves the target's file in place.
+    writeFileSync(join(fx.dir, "elsewhere", FEATURE, "closeout.json"), "{}\n");
+    assert.equal(
+      inDir(fx.dir, () => removeStaleDoc(FEATURE, (s) => lines.push(s))),
+      false
+    );
+    assert.match(lines.join(""), /closeout\.json not removed: refuses a path that traverses a symlink/);
+    assert.equal(existsSync(join(fx.dir, "elsewhere", FEATURE, "closeout.json")), true, "nothing removed through the link");
   } finally {
     fx.done();
   }
