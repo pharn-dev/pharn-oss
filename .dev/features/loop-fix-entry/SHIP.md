@@ -64,6 +64,21 @@ anchor→reconcile window (L68, L88). It was not reverted and re-applied; the re
 - PR #512's pharn-ci diff-coverage gate (100%) read 97.93%. The orchestrator's instruction was to add tests inside the
   plan's files, and the follow-up commit does that, with two small code changes recorded in `VERIFY.md` ("History").
   `/pharn-dev-verify` was not re-run over it. CI's full `check` job judges that commit.
+- The orchestrator directed four follow-ups, all applied in the PR #512 review commit with a test for each.
+  - CodeQL alerts #33, #34 and #35 are fixed in the code, not dismissed. Reads go through one descriptor
+    (open, then fstat and read that descriptor), every write is owner-only (mode 0o600), and exclusive writes use `wx`.
+  - CodeRabbit asked that `red_run.fix.ac` be exactly `AC-1`, with the refusal naming that value.
+  - CodeRabbit asked that a witness which cannot be written be removed, keeping STAGED.
+  - CodeRabbit asked that overlapping `--witness` runs never half-land. The copy is now an exclusive temporary file,
+    renamed only after the witness exists.
+- **Rebased twice onto a moving `main`** (as directed): first onto `23944364` (#510, CORE-533), then onto `e1386100`
+  (#511, CORE-535, 7.28.0). On the second rebase:
+  - the CORE-533 entry stays under main's `7.28.0`, and this PR's `7.29.0` section holds only its own entry, above it;
+  - `pharn-install.json` and the README's generated block were regenerated;
+  - git merged `pharn/LIMITS.md` itself, with main's CORE-535 human patch in §1d and §6 and this PR's T5 in §9. The
+    post-image sha256 is `76951fe018b96bae2741863adc27451fff9e46831ee0b833d79770c063e28f0c`.
+    The commit SHAs named above are from before the rebases. The stage verdicts were measured on base `455f9d9b`. Over
+    the rebased tree, the gates that ran are the local gates and CI.
 
 _chain ran; the named floor verdicts are as shown — this is NOT a judgment that the increment is good or wise; that is
 the human's call at the post-review gate._
