@@ -38,7 +38,10 @@ import {
   STAGE_ARTIFACTS,
   addArgs,
   buildStageList,
+  closeAndRecord,
   closeLoop,
+  closeoutDocPath,
+  recordDoc,
   commitArgs,
   isolationWitness,
   commitGateArgs,
@@ -57,6 +60,7 @@ import {
 } from "./loop-closeout.mjs";
 import { commandFamilyText } from "../../.dev/floor/command-family.mjs";
 import { captureSnapshot } from "./pre-run-snapshot.mjs";
+import { closingLine } from "./closeout-core.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, "..", "..");
@@ -1200,6 +1204,8 @@ test("★ END-TO-END — a blocked stop, real children: ledger and report writte
     const lines = r.stdout.trimEnd().split("\n");
     const doc = JSON.parse(lines.at(-1));
     assertDoc(doc);
+    // 7.28.0 (CORE-535): the CLI keeps its closing document, byte-equal to the closing line.
+    assert.equal(readFileSync(join(fx.dir, closeoutDocPath(FEATURE)), "utf8"), `${lines.at(-1)}\n`, "closeout.json is the closing line");
     assert.equal(doc.outcome, "not committed: INCONCLUSIVE");
     assert.equal(doc.record_check, "GREEN");
     assert.equal(doc.ledger, "emitted");
@@ -1696,5 +1702,76 @@ test("CORE-531 — the trailer is one literal: the last argv element for every i
   } finally {
     if (prev === undefined) delete process.env.GIT_AUTHOR_EMAIL;
     else process.env.GIT_AUTHOR_EMAIL = prev;
+  }
+});
+
+// ── 7.28.0 (CORE-535): the close keeps its closing document for loop-publish.mjs ───────────────────────────────────
+
+/** closeAndRecord in the fixture: the document and the kept file's bytes (null when absent). */
+function closeKept(fx, opts = {}) {
+  const lines = [];
+  const doc = inDir(fx.dir, () => closeAndRecord({ feature: FEATURE, base: fx.base, log: (s) => lines.push(s), ...opts }));
+  const p = join(fx.dir, closeoutDocPath(FEATURE));
+  return { doc, out: lines.join(""), kept: existsSync(p) ? readFileSync(p, "utf8") : null };
+}
+
+test("★ CORE-535 — every document past the preflight is kept, byte-equal to the closing line: exit 0, 3, 4 and 5", () => {
+  const cases = [
+    [{}, {}, EXIT.COMMITTED],
+    [{ record: loopRecord({ decision: "STOP_CAP" }) }, {}, EXIT.NOT_COMMITTED],
+    [{}, { exits: { "check-loop-fresh.mjs --commit-gate --front": 1 } }, EXIT.OWED],
+    [{}, { exits: { "check-loop-record.mjs": 1 } }, EXIT.REPAIR],
+  ];
+  for (const [fxOpts, stubOpts, exit] of cases) {
+    const fx = fixture(fxOpts);
+    try {
+      const { doc, out, kept } = closeKept(fx, { run: stub(stubOpts).run });
+      assert.equal(doc.exit, exit, out);
+      assert.equal(kept, closingLine(doc), `exit ${exit}: closeout.json is the closing line`);
+      if (exit === EXIT.COMMITTED) assert.equal(JSON.parse(kept).outcome, "committed pharn-loop/demo");
+    } finally {
+      fx.done();
+    }
+  }
+});
+
+test("★ CORE-535 — an earlier document is removed once the preflight passes, so a crash leaves none; a refused re-run keeps it", () => {
+  const fx = fixture();
+  try {
+    const p = join(fx.dir, closeoutDocPath(FEATURE));
+    writeFileSync(p, '{"stale":true}\n');
+    const crashing = (s) => {
+      if (s.id === "check-loop-decision.mjs") throw new Error("injected crash");
+      return stub().run(s);
+    };
+    assert.throws(() => closeKept(fx, { run: crashing }), /injected crash/);
+    assert.equal(existsSync(p), false, "the stale document is gone before the crash");
+    // A committed run, then a refused re-run on its own branch: the committed run's document is untouched.
+    const first = closeKept(fx, { run: stub().run });
+    assert.equal(first.doc.exit, EXIT.COMMITTED);
+    const again = closeKept(fx, { run: stub().run });
+    assert.equal(again.doc.refusal, "on-loop-branch");
+    assert.equal(again.kept, first.kept, "a refused re-run leaves the committed run's document byte-identical");
+  } finally {
+    fx.done();
+  }
+});
+
+test("CORE-535 — recordDoc refuses a symlinked state directory and reports it; the exit is unchanged", () => {
+  const fx = fixture();
+  try {
+    const run = join(fx.dir, "pharn", ".run", "pharn-loop");
+    rmSync(run, { recursive: true });
+    mkdirSync(join(fx.dir, "elsewhere", FEATURE), { recursive: true });
+    symlinkSync(join(fx.dir, "elsewhere"), run);
+    const lines = [];
+    assert.equal(
+      inDir(fx.dir, () => recordDoc(FEATURE, { exit: 0 }, (s) => lines.push(s))),
+      false
+    );
+    assert.match(lines.join(""), /closeout\.json not written: refuses a path that traverses a symlink/);
+    assert.equal(existsSync(join(fx.dir, "elsewhere", FEATURE, "closeout.json")), false, "nothing written through the link");
+  } finally {
+    fx.done();
   }
 });

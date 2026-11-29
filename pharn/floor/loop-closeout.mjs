@@ -91,6 +91,14 @@
 // anything ran · ANY OTHER (1 included) a crash: no closing line, the phase reached on stderr — never a commit
 // decision. Every child and git call returns a status object; the one top-level catch sets exit 1.
 //
+// THE KEPT DOCUMENT (7.28.0, CORE-535 loop-publish). Once the preflight passes (so a refused re-run touches nothing),
+// the close removes pharn/.run/pharn-loop/<name>/closeout.json if present; a crash from then on leaves none. Every
+// closing document returned past that point (exit 0, 3, 4, 5) is also written there by `recordDoc`, byte-equal to the
+// closing line, before that line is printed. It is the input `loop-publish.mjs` reads: a decision re-derivation cannot
+// run after the close, whose `--close` removes the Stop-guard marker it needs. A write that fails is reported and never
+// changes the exit. Bash-side state outside fix #7 (L19); protect-trusted-paths.cjs denies the write tools
+// pharn/.run/pharn-loop/** (7.3.0).
+//
 // ================================ BOUNDS (P0) ================================
 // • FLOOR (tested code over floor verdicts): the commit happens only on a green token that agrees with the record's
 //   mode, a GREEN decision re-derivation and an exit-0 commit-gate freshness check; the order above; what the list
@@ -120,7 +128,7 @@ import { FEATURE_SLUG_RE, SHA_RE, ALLOWLIST, excludedFacts } from "./gate-run-co
 import { FM_RE, frontmatterEntries, stripBom, readField } from "./frontmatter-core.mjs";
 import { LOOP_MODES } from "./loop-mode-core.mjs";
 import { cleanScalar } from "./mark-phase.mjs";
-import { containmentWalk, lstatSafe } from "./stage-runtime.mjs";
+import { atomicWrite, containmentWalk, lstatSafe, removeIfPresent } from "./stage-runtime.mjs";
 import { closingLine, echo, floorScript, indent, ledgerSteps, runLedgerTail, runStep, runStop, step } from "./closeout-core.mjs";
 import { isolationLine, parseIsolationLine } from "./check-run-isolation-core.mjs";
 import { preRunUnchanged } from "./pre-run-snapshot.mjs";
@@ -244,6 +252,8 @@ const recordPath = (f) => `pharn/features/${f}/LOOP.md`;
 const specPath = (f) => `pharn/features/${f}/SPEC.md`;
 const lockPath = (f) => `pharn/features/${f}/AC-TESTS.lock.json`;
 export const stageListPath = (f) => `pharn/.run/pharn-loop/${f}/stage.list`;
+/** The kept closing document (7.28.0) — the one input loop-publish.mjs reads. */
+export const closeoutDocPath = (f) => `pharn/.run/pharn-loop/${f}/closeout.json`;
 export const phasePath = (f) => `pharn/.run/pharn-loop/${f}/closeout-phase`;
 
 /** The closed set of phases written to `phasePath` (review R1). */
@@ -712,6 +722,9 @@ export function closeLoop({ feature, base, afterRepair = false, run = runStep, g
     return doc;
   }
 
+  trace.phase = "stale-document";
+  removeStaleDoc(feature, log);
+
   trace.phase = "record-check";
   const rc = run(steps.recordCheck);
   echo(log, steps.recordCheck, rc);
@@ -886,6 +899,46 @@ export function closeLoop({ feature, base, afterRepair = false, run = runStep, g
   return finish();
 }
 
+// ── the kept document (7.28.0) ───────────────────────────────────────────────────────────────────────────────
+
+/** Remove an earlier close's document, so a crash after the preflight leaves none. Only ENOENT is absence; any other
+ *  unlink error propagates (a crash before anything is committed). A path that traverses a symlink is left in place and
+ *  reported: loop-publish.mjs refuses such a document by its own containment walk. */
+export function removeStaleDoc(feature, log = () => {}) {
+  const root = process.cwd();
+  const rel = closeoutDocPath(feature);
+  const walk = containmentWalk(root, join(root, rel));
+  if (!walk.ok) {
+    log(`── closeout.json not removed: ${walk.reason}\n`);
+    return false;
+  }
+  removeIfPresent(rel);
+  return true;
+}
+
+/** Write `doc` to closeoutDocPath, byte-equal to its closing line: containment first, then a temporary sibling and a
+ *  rename. true when written; a failure is logged and returns false — never thrown, never an exit change. */
+export function recordDoc(feature, doc, log = () => {}) {
+  const root = process.cwd();
+  const rel = closeoutDocPath(feature);
+  const walk = containmentWalk(root, join(root, rel));
+  try {
+    if (!walk.ok) throw new Error(walk.reason);
+    atomicWrite(join("pharn", ".run", "pharn-loop", feature), rel, closingLine(doc));
+    return true;
+  } catch (e) {
+    log(`── closeout.json not written: ${e && typeof e.message === "string" ? e.message : "write failed"}\n`);
+    return false;
+  }
+}
+
+/** The CLI's close: `closeLoop`, then `recordDoc` for every document returned past the preflight (no `refusal`). */
+export function closeAndRecord(opts) {
+  const doc = closeLoop(opts);
+  if (doc.refusal === null) recordDoc(opts.feature, doc, opts.log);
+  return doc;
+}
+
 // ── argv ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** `{ok: true, feature, base, afterRepair}` or `{ok: false, detail}`. */
@@ -929,7 +982,7 @@ function main(argv) {
   }
   const trace = { phase: "start" };
   try {
-    const doc = closeLoop({ feature: p.feature, base: p.base, afterRepair: p.afterRepair, log, trace });
+    const doc = closeAndRecord({ feature: p.feature, base: p.base, afterRepair: p.afterRepair, log, trace });
     log(closingLine(doc));
     process.exitCode = doc.exit;
   } catch (e) {

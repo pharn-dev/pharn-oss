@@ -24,7 +24,7 @@ model or human judgment remains advisory.
 npx @pharn-dev/pharn@latest init
 ```
 
-[![pharn](https://img.shields.io/badge/pharn-7.27.1-blue)](./CHANGELOG.md)
+[![pharn](https://img.shields.io/badge/pharn-7.28.0-blue)](./CHANGELOG.md)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-green)](./LICENSE)
 [![CI](https://github.com/pharn-dev/pharn-oss/actions/workflows/ci.yml/badge.svg)](https://github.com/pharn-dev/pharn-oss/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/pharn-dev/pharn-oss/actions/workflows/codeql.yml/badge.svg)](https://github.com/pharn-dev/pharn-oss/actions/workflows/codeql.yml)
@@ -143,7 +143,9 @@ change gets up to two re-plan rounds, and one that needs a spec change goes to a
 proceeds with it as a known risk or amends the spec once), writes each acceptance criterion's test and shows it fails before any code exists, repeats build →
 regress → verify until a deterministic stop — green, the `--max-iter` cap, or a
 result it must not retry — commits a green result to a new local branch (never pushed or merged), and
-ends with a summary of what was done. While the spec, plan and grill stages work, it runs your project's gates once
+ends with a summary of what was done. To publish that branch, run `pharn/floor/loop-publish.mjs` yourself after the
+session ends (7.28.0). It runs no model, pushes the one branch the run committed and opens a draft pull request
+([Publishing a green branch](./docs/pipeline.md#publishing-a-green-branch)). While the spec, plan and grill stages work, it runs your project's gates once
 in the background on the tree it started from (6.42.0). If one is already red, the run stops before `/pharn-test`
 writes anything (`blocked: gates-red-at-entry`) — since 7.5.0 already after the spec or the plan stage when that gate
 has finished by then. If none is red but one did not finish inside the per-gate timeout or
@@ -413,7 +415,7 @@ byte-for-byte by `npm run docs:check`, so it cannot quietly drift from what is a
 - **Product commands — 13** (`.claude/commands/`): `/pharn-build`, `/pharn-grill`, `/pharn-loop`, `/pharn-memory-promote`, `/pharn-plan`, `/pharn-regress`, `/pharn-review`, `/pharn-ship`, `/pharn-spec`, `/pharn-supervise`, `/pharn-test`, `/pharn-triage`, `/pharn-verify`.
 - **Dev-apparatus commands — 9** (`.claude/commands/`): `/pharn-dev-build`, `/pharn-dev-eval`, `/pharn-dev-grill`, `/pharn-dev-memory-promote`, `/pharn-dev-plan`, `/pharn-dev-regress`, `/pharn-dev-review`, `/pharn-dev-ship`, `/pharn-dev-verify`.
 - **Hook scripts — 4** (`.claude/hooks/`): `enforce-writes-scope.cjs`, `protect-trusted-paths.cjs`, `require-loop-record.cjs`, `set-writes-scope.cjs`.
-- **Floor checkers — 167** `.mjs` files under `pharn/floor/` (tests excluded).
+- **Floor checkers — 168** `.mjs` files under `pharn/floor/` (tests excluded).
 
 <!-- CURRENT-STATE:END -->
 

@@ -6032,6 +6032,8 @@ const SHELL_VALUES = Object.freeze({
   "<stage>": "a closed choice: the --stage of the orchestrator's own pinned start line that crashed (R3's fallback)",
   "<heading>":
     "a heading of the command's own file, single-quoted (6.70.0); command-section.mjs refuses one with a control character and matches it as text only",
+  "<branch>":
+    "code-produced: the closeout document's `branch` (pharn-loop/<name> or -<n>), single-quoted, in the operator's publish line the summary names (7.28.0); loop-publish.mjs refuses any value outside isLoopBranchOf",
 });
 
 /** placeholder -> ["file:line", …] over [file, body] pairs. */

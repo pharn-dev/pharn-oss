@@ -221,8 +221,32 @@ node pharn/floor/check-loop-decision.mjs <LOOP.md>
 # 7.27.0 (CORE-531): the commit message's LAST paragraph is always AGENT_TRAILER, a constant
 # `Co-Authored-By: Claude <noreply@anthropic.com>` (why it is name-less and last: the constant's header), so pharn-ci
 # judges a PR from the branch an agent's. Add any new paragraph BEFORE it, or git stops reading it as a trailer.
+# 7.28.0 (CORE-535): loop-closeout KEEPS its closing document in pharn/.run/pharn-loop/<name>/closeout.json (recordDoc,
+# byte-equal to the closing line, on exit 0/3/4/5), after removing an earlier one once the preflight passes — so a crash
+# leaves none and a refused re-run touches none. It is loop-publish.mjs's one input (below).
 node pharn/floor/loop-closeout.mjs --feature <name> --base <40-hex> [--after-repair]
 node pharn/floor/ship-closeout.mjs --feature <name>
+```
+
+## `loop-publish.mjs` — publish a green loop branch as a draft pull request
+
+```bash
+# THE PUBLISH STEP (7.28.0, CORE-535 loop-publish) — no model; the OPERATOR runs it after the loop's session ended.
+# Reads closeout.json (above) and acts only on exit 0 + `committed <branch>` + the green token of the record's mode +
+# decision_check GREEN + freshness FRESH + record_check GREEN, with --branch byte-equal to the document's (refused before
+# any git call otherwise). Refuses with CLAUDECODE set (accidental-only), with any pharn/.run/{pharn-loop,pharn-review,
+# pharn-ship}/<name>/active.json present (any age), when refs/heads/<branch> is not the document's commit (`stale`),
+# when the worktree LOOP.md differs from the committed one, or when check-loop-record.mjs is not GREEN. check-loop-
+# decision.mjs is NOT re-run: the close removed the Stop-guard marker it reads (CAP_UNWITNESSED by construction). Then
+# exactly three network spawns, in this order: `gh label list` (a read; doubles as the gh check — a deliberate deviation
+# from the issue's "push + PR only", GATE 1), `git push --porcelain origin <sha>:refs/heads/<branch>` (no force), and
+# `gh pr create --repo <origin's host/owner/repo> --draft --head <branch> --title "pharn-loop: <name>" --body-file -`
+# (+ `--label agent` only when the repo has it; the body is the committed RUN-REPORT.md on stdin). Never merges, never
+# creates a label, no option drops --draft. Exit 0 published · 2 refused, nothing pushed · 3 push failed · 4 PR failed
+# after the push (re-running is safe) · else a crash. FLOOR: tested code over equality/enum checks, the argv pinned by
+# a stub-gh + logging-git suite against a local bare remote. AGREEMENT, NEVER PROVENANCE: closeout.json is git-ignored
+# state Bash reaches. ADVISORY: no model session runs it; the token's scope (contents + pull-requests write only).
+node pharn/floor/loop-publish.mjs --feature <name> --branch <branch>
 ```
 
 ## `mark-phase.mjs` / `render-cost-ledger.mjs` / `check-cost-ledger.mjs` — the cost ledger

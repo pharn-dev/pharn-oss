@@ -269,6 +269,9 @@ Report, plainly and without asking anything:
   `not committed: <decision>` | `not committed: decision unverifiable` | `not committed: evidence stale` |
   `not committed: nothing staged` |
   `not committed: branch failed` | `not committed: stage failed` | `not committed: commit failed`;
+- **publishing** (7.28.0), on `committed <branch>` only: the loop pushed nothing; name, inline, the operator's line
+  `node pharn/floor/loop-publish.mjs --feature '<name>' --branch '<branch>'` — no model; it pushes that branch and opens
+  a draft pull request, after this session, with a token limited to contents and pull requests. Never run it yourself;
 - where the checkout is (the document's `checkout`): on the new branch (naming `<original branch>` to return to), or
   unchanged — after a closeout crash, the `git status --short --branch` output and the sentence that a person must
   check the commit state;
