@@ -5,6 +5,8 @@
     ".claude/commands/pharn-test.md",
     ".dev/features/loop-fix-entry/GRILL.md",
     ".dev/features/loop-fix-entry/PLAN.md",
+    ".dev/features/loop-fix-entry/REGRESSION.md",
+    ".dev/features/loop-fix-entry/regression-report.json",
     ".dev/floor/command-hygiene.test.mjs",
     ".dev/guides/floor-ac-tests.md",
     ".dev/guides/floor-checks.md",

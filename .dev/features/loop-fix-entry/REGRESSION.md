@@ -1,8 +1,10 @@
 # REGRESSION — loop-fix-entry (CORE-534a)
 
-- Base: `455f9d9b480bdbfdafc347bf7c19aaed7c65f372` (`git merge-base HEAD origin/main`; the working tree was clean, the
-  build committed as `cc08eb51`).
-- Inside: 34 changed or untracked paths (`regression-report.json` `.inside`), all inside the plan's declared `## Files`
+**Run 2** (after the GATE-2 review fixes, commit `06ec37f7`). Run 1 (build commit `cc08eb51`) read the same verdict over
+34 inside paths; run 2's inside set adds this file and `regression-report.json` (36). The figures below are run 2's.
+
+- Base: `455f9d9b480bdbfdafc347bf7c19aaed7c65f372` (`git merge-base HEAD origin/main`; the working tree was clean).
+- Inside: 36 changed or untracked paths (`regression-report.json` `.inside`), all inside the plan's declared `## Files`
   or this feature's own artifacts. `check-regress.mjs scope` exit 0, `escaped: []`.
 - Outside gates: 203 outside test files, `validate`, and the one committed eval pair
   (`structural:pharn/pharn-review/trust-fence/evals/expected/expected-injection-comment.json`). No style gate ran: the
