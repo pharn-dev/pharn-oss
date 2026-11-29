@@ -428,7 +428,54 @@ headless with `claude -p --permission-mode auto`. Both forms are measured, outsi
 completed a `--quick` loop with its stage agents in the background (PHARN 7.1.1, Claude Code 2.1.310), and the headless
 one ran its stage agents in the foreground but stopped at the entry check (6.73.2, which sent `run_in_background:
 false`; 7.1.1 sends no such parameter, and headless under it is not measured). The green branch it commits lives
-in the mounted repository; nothing is pushed.
+in the mounted repository. The loop pushes nothing; the optional publish step below does, when you run it.
+
+### Publishing a green branch
+
+Since 7.28.0, `pharn/floor/loop-publish.mjs` pushes the branch a green `/pharn-loop` run committed and opens a **draft**
+pull request against the repository's default branch. It runs no model. You run it yourself, after the loop's session
+has ended, from the project root. The run's summary prints the line with the real branch name:
+
+```bash
+node pharn/floor/loop-publish.mjs --feature <name> --branch pharn-loop/<name>
+```
+
+It reads the document the loop's closeout keeps (`pharn/.run/pharn-loop/<name>/closeout.json`) and does nothing unless
+that document says `committed <branch>` with a green decision, a GREEN decision check, fresh evidence and a GREEN
+record check. The branch you name must be the one it names, byte for byte. Before anything goes over the network it
+also checks, on your machine, that the branch still points at the commit the closeout made, that `LOOP.md` is the
+committed one and that `check-loop-record.mjs` passes. It refuses inside a Claude Code session (when `CLAUDECODE` is set)
+and while any PHARN run marker is present under `pharn/.run/`. The session check catches an accidental run from the
+session that just closed the loop. A session that unsets the variable gets past it.
+
+When every check passes it makes three network calls, in this order:
+
+1. It lists the repository's labels (a read, before anything is pushed). This also checks that `gh` works.
+2. It pushes that one commit to `refs/heads/<branch>` on `origin`, without force.
+3. It runs `gh pr create --draft`, with `--repo` set to `origin`'s repository and the `agent` label only when the
+   repository already has it.
+
+It never merges, never pushes another ref, never creates a label, and has no option that turns the draft off. The
+title is always `pharn-loop: <name>`, built from the checked slug and nothing else. The body is a fixed header
+followed by the committed `RUN-REPORT.md`. A `--quick` run renders no report, so the body is then the header and the
+line "No RUN-REPORT.md: a quick run renders none." and the summary's `report` reads `absent`. Exit `0` means published, `2` means refused with nothing pushed, `3` means the push
+failed, and `4` means the branch was pushed but the pull request failed. After a `4`, running the same line again is
+safe.
+
+**The token.** `loop-publish.mjs` never reads a token. `git` and `gh` use whatever you have configured, for example
+`GH_TOKEN` with `gh auth setup-git` as git's credential helper. That token needs **Contents: read and write** and
+**Pull requests: read and write** on the one repository, and nothing else. A fine-grained token can be scoped that way.
+The publish step's own credentials do the push. Never put them in the loop's environment. Outside GitHub Actions the
+loop's entry check counts `GH_TOKEN`, `GITHUB_TOKEN` and gh's own credentials. Inside GitHub Actions it does not count
+`GITHUB_TOKEN` (7.3.0), and it does not see a token a checkout step stored in git's config. So in CI, keeping the
+model's job free of a push token is the workflow's job, not the floor's. Use `permissions:` that grant no write, a
+checkout with `persist-credentials: false`, and no token in that step's environment. Then run the publish step as a
+separate job. With only those permissions, a branch that changes `.github/workflows/` cannot be pushed, because GitHub requires the
+workflows permission for that. This is intended.
+
+What it checks is agreement, not provenance. The closeout document is git-ignored state that a shell command can
+rewrite, so a forged document that agrees with the branch and the record passes. A repository pre-push hook runs during
+the push. The pull request is a draft so that a person reviews it before it is marked ready.
 
 ## Capability coverage
 

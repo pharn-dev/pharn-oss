@@ -23,7 +23,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
      `npm run check:changelog` holds this file's shape; the CI step "CHANGELOG per-PR entry check" holds
      each PR's diff. Details and known costs: CONTRIBUTING.md, "CHANGELOG entries". -->
 
+## [7.28.0] - 2026-11-29
+
 ### Added
+
+- 2026-11-29: **A separate step with no model publishes a green `/pharn-loop` branch:
+  `node pharn/floor/loop-publish.mjs --feature <name> --branch <branch>` pushes the one branch the run committed and
+  opens a draft pull request against the default branch (CORE-535, epic CORE-492).** The loop still pushes nothing, so
+  the push comes from a step the operator runs after the session ends, with the step's own credentials.
+  The step reads the closing document the closeout now keeps in `pharn/.run/pharn-loop/<name>/closeout.json`. Before
+  this release that document was printed to stdout and not saved, and the decision check cannot be re-run after the
+  close, because the close removes the Stop-guard marker that check reads. The step acts only when the document records
+  `committed <branch>` with a green decision, GREEN decision and record checks and fresh evidence. It also checks that
+  the branch named on the command line is that one byte for byte, that the branch still points at the closeout's commit,
+  that `LOOP.md` is the committed one and that `check-loop-record.mjs` passes. It refuses while any PHARN run marker is
+  present, and inside a Claude Code session (`CLAUDECODE` set). That check catches an accidental run only.
+  It then makes three network calls in a fixed order:
+  - a read of the repository's labels;
+  - a push of that one commit to that one ref, without force;
+  - `gh pr create --draft`, pinned with `--repo` to `origin`'s repository, with the `agent` label only when the
+    repository already has it.
+
+  It never merges and never creates a label, and no option turns the draft off. The label read is a deliberate
+  deviation from the issue's "only the push and the pull request": it runs before anything is pushed and doubles as the
+  check that `gh` works. The title is fixed text plus the checked slug. When no `RUN-REPORT.md` was committed (a quick
+  run), the step does not refuse: the body is the fixed header plus the line "No RUN-REPORT.md: a quick run renders
+  none.", and the summary's `report` reads `absent`. The token it uses needs only contents and pull-requests write. Inside
+  GitHub Actions the loop's entry check does not count `GITHUB_TOKEN`, so there the workflow keeps the model's job free
+  of a push token (`permissions:`, `persist-credentials: false`), not the floor (`docs/pipeline.md`, "Publishing a
+  green branch"). The checks show agreement, never provenance: the closeout document is git-ignored state a shell
+  command can rewrite. The run summary names the line on a committed result.
 
 - 2026-11-29: **A decision record for how a production error enters `/pharn-loop` as a fix task (CORE-533, epic
   CORE-492).** `.dev/features/fix-entry-decision/DECISION.md` sets out the decisions, each checked against the code at

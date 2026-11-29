@@ -90,7 +90,9 @@ but the gate's integrity here rests on _who may write the enum field_, and in pu
   not a safety property: the floor checks its shape, coverage and binding, never that carrying a finding was
   right. It extends this section's residual — the run that carries the risk was also approved by a model — and
   creates no new trust level; what bounds it is that every carried finding is named in the commit message and
-  `RUN-REPORT.md`, and that nothing is merged or pushed.
+  `RUN-REPORT.md`, and that the loop itself merges and pushes nothing. Since 7.28.0 a separate step the operator
+  runs, `pharn/floor/loop-publish.mjs`, may push the branch, and it opens the pull request only as a draft: the
+  draft is where a person reviews a model-approved run before it can merge (§6).
 - **`amend-spec` (7.10.0)** lets a model change the approved SPEC it is building against, once per run (while
   the run's `SPEC.a1.md` stays on disk: a Bash `rm` of every `.a1` file the amend left is neither prevented nor detected; removing `SPEC.a1.md` alone reads as `partial-archive`) and append-only: the
   floor holds the intent, the scope and every earlier criterion line for line equal to the archived SPEC (the `##`
@@ -495,6 +497,16 @@ either hook. Probed rather than read off the wiring — §1d's quantifier is pre
   - **The agent's own model credential is always present.** `ANTHROPIC_API_KEY` (or the session's `~/.claude/` login)
     is how the agent runs at all, so a compromised run can still send data out through it. That exfiltration residual
     is untouched by this stop.
+  - **The model never holds a push token; the publish step does (7.28.0).** `/pharn-loop` pushes nothing, and the
+    optional publish step (`pharn/floor/loop-publish.mjs`) runs after the model has stopped, with its own
+    credentials, which need only contents and pull-requests write. Outside GitHub Actions this check counts
+    `GITHUB_TOKEN`; it counts `GH_TOKEN` and gh's own credentials everywhere. Inside GitHub Actions it does not
+    enforce the split: `GITHUB_TOKEN` is not counted there (7.3.0, so that `env:GITHUB_ACTIONS` stays usable), and
+    the git probe reads only `credential.*helper`, not a token a checkout step stored as an
+    `http.<url>.extraheader`. So in CI the model's job holding no push token is the workflow's property — its
+    `permissions:`, a checkout with `persist-credentials: false`, and no token in the step's environment — and
+    not a PHARN floor check. The publish step's own refusal inside a Claude Code session (`CLAUDECODE` set)
+    catches an accidental run only.
   - `/pharn-ship` runs no such check: a person approves its SPEC and decides at its end.
 
 **Why this is not one of §1's four irreducible limits.** It _is_ reducible — the sandbox above reduces
