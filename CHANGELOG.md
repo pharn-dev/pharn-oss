@@ -23,6 +23,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
      `npm run check:changelog` holds this file's shape; the CI step "CHANGELOG per-PR entry check" holds
      each PR's diff. Details and known costs: CONTRIBUTING.md, "CHANGELOG entries". -->
 
+### Added
+
+- 2026-11-29: **A proposed `pharn/LIMITS.md` patch for what `pharn status` reports from pharn-cli 0.23.0 on: a
+  project settings file that sets `"disableAllHooks": true`, and a write guard wired without `"onFailure": "block"`
+  (CORE-594).** `.dev/features/hook-wiring-flags/proposed/` holds the patch and its `APPLY.md`, which maps each new
+  claim to the pharn-cli source line behind it. The patch rewrites §6's "nothing PHARN ships checks either file" and
+  adds a passage to §7's `onFailure` bullet, stating the report's bounds there. Nothing is applied: pharn-cli 0.23.0
+  is not published yet, and `APPLY.md` says to wait for it. No shipped file changes, so `SKILLS_VERSION` stays
+  7.29.0.
+
 ## [7.29.0] - 2026-11-29
 
 ### Added
