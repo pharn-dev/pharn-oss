@@ -905,7 +905,7 @@ test("★ WIRING 6.36.0 — /pharn-test's pinned lines run GREEN over a project 
       assert.equal(r.status, 0, `${k}: ${lines[k]}\n${r.stdout}${r.stderr}`);
     }
     const lock = JSON.parse(readFileSync(join(dir, "pharn", "features", "demo", "AC-TESTS.lock.json"), "utf8"));
-    assert.equal(lock.schema, "ac-tests-lock/6");
+    assert.equal(lock.schema, "ac-tests-lock/7");
     assert.deepEqual(lock.test_infra.exclude, ["typecheck", "e2e"], "the WHOLE declared list is pinned");
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -962,11 +962,173 @@ test("★ WIRING — /pharn-test's pinned bootstrap lines: --spec exits 4; appro
   }
 });
 
+// ── 7.29.0 (CORE-534a): THE FIX REASON — AC-1 of a SPEC carrying `incident:` fails for the reported reason ─────────
+
+/** A checked task (the shape fix-task-core.mjs accepts); its frame 1 is `src/cart/total.js`, its class `TypeError`. */
+const TASK = {
+  schema: "fix-task/1",
+  incident: "inc_1",
+  repository: "acme/shop",
+  production_commit: "b".repeat(40),
+  error: { class: "TypeError", code: null },
+  frames: [{ path: "src/cart/total.js", line: 12, function: "cartTotal" }],
+  introduced_by: null,
+  line_untested: true,
+  fix_must: ["regression-test-fails-first"],
+};
+const FIX_OK = { ok: true, incident: "inc_1", task: TASK, task_sha256: A };
+/** A realistic vitest failure: the raised TypeError's own stack, through the source file, then the test file. */
+const STACK = (root, cls = "TypeError", file = "src/cart/total.js") =>
+  `${cls}: Cannot read properties of undefined (reading 'price')\n    at cartTotal (${root}/${file}:12:18)\n    at ${root}/${UNIT}:7:5`;
+/** The captured report with AC-1's failureMessages replaced. */
+function reportWithMessages(root, messages) {
+  const doc = JSON.parse(reportFor(root));
+  const ac1 = doc.testResults.find((t) => t.name.endsWith(UNIT)).assertionResults.find((a) => a.title.startsWith("AC-1:"));
+  ac1.failureMessages = messages;
+  return JSON.stringify(doc);
+}
+/** verdict() over one `test` gate whose report carries `messages` for AC-1, with `fix` as fixContext would give it. */
+function fixVerdict(messages, fix = FIX_OK, rows = [row("AC-1", UNIT)]) {
+  const s = scratch();
+  try {
+    const results =
+      typeof messages === "function"
+        ? messages(s.root)
+        : reportWithMessages(
+            s.root,
+            messages.map((m) => m(s.root))
+          );
+    const stamp = makeStamp(s.outDir, [{ id: "test", files: [UNIT], results }]);
+    return verdict({ rows, stamp, outDir: s.outDir, root: s.root, fix });
+  } finally {
+    s.done();
+  }
+}
+
+test("✧ 7.29.0 THE FIX REASON — a realistic TypeError stack through the frame-1 file matches: GREEN, with the fix evidence", () => {
+  const s = scratch();
+  try {
+    const msg = STACK(s.root);
+    const stamp = makeStamp(s.outDir, [{ id: "test", files: [UNIT], results: reportWithMessages(s.root, [msg]) }]);
+    const v = verdict({ rows: [row("AC-1", UNIT)], stamp, outDir: s.outDir, root: s.root, fix: FIX_OK });
+    assert.equal(v.green, true, JSON.stringify(v.acs));
+    assert.deepEqual(v.fix, { ac: "AC-1", incident: "inc_1", task_sha256: A, messages_sha256: sha256(JSON.stringify(msg)) });
+  } finally {
+    s.done();
+  }
+});
+
+test("✧ 7.29.0 fix-reason-unmatched — each half missing, the halves in different messages, and a class only as a substring (L36: every way)", () => {
+  const cases = [
+    ["another class", [(r) => STACK(r, "RangeError")]],
+    ["no frame in the frame-1 file", [(r) => STACK(r, "TypeError", "src/other.js")]],
+    ["class and frame in different messages", [(r) => STACK(r, "RangeError"), (r) => `TypeError: x\n    at ${r}/${UNIT}:3:1`]],
+    ["the class only inside a longer identifier", [(r) => STACK(r, "MyTypeError")]],
+    ["the path without a line number", [(r) => `TypeError: x\n    at cartTotal (${r}/src/cart/total.js)`]],
+    ["no messages at all (vitest gives [])", []],
+  ];
+  for (const [why, messages] of cases) {
+    const v = fixVerdict(messages);
+    onlyReason(v, "fix-reason-unmatched");
+    assert.equal(v.fix, null, why);
+    assert.doesNotMatch(v.acs[0].detail, /TypeError|cart\/total/, `${why}: the detail never echoes a task value (P2)`);
+  }
+});
+
+test("✧ 7.29.0 fix-task-unavailable — an incident SPEC whose run holds no checked task for it", () => {
+  onlyReason(fixVerdict([(r) => STACK(r)], { ok: false }), "fix-task-unavailable");
+});
+
+test("✧ 7.29.0 fix-messages-unavailable — a pharn-json results format carries no per-test messages", () => {
+  const s = scratch({ [CONFIG_KEY]: { test: "pharn-json" } });
+  try {
+    const doc = {
+      schema: "pharn-test-results/1",
+      suite_errors: 0,
+      tests: [{ file: UNIT, path: ["AC-1: resets the password"], status: "failed" }],
+    };
+    const stamp = makeStamp(s.outDir, [{ id: "test", files: [UNIT], results: JSON.stringify(doc) }]);
+    const v = verdict({ rows: [row("AC-1", UNIT)], stamp, outDir: s.outDir, root: s.root, fix: FIX_OK });
+    onlyReason(v, "fix-messages-unavailable");
+    // CONTROL: the same run over a SPEC without `incident:` (fix null) is GREEN — the format alone refuses nothing
+    assert.equal(verdict({ rows: [row("AC-1", UNIT)], stamp, outDir: s.outDir, root: s.root, fix: null }).green, true);
+  } finally {
+    s.done();
+  }
+});
+
+test("✧ 7.29.0 an incident SPEC's AC-1 that passes before the build is still `ac-test-passes-before-build` (the existing stop, first)", () => {
+  // AC-2 of the captured report passes; mapped as AC-1 of an incident SPEC it is a pass-before-build, never a fix reason.
+  const s = scratch();
+  try {
+    const doc = JSON.parse(reportFor(s.root));
+    for (const a of doc.testResults.find((t) => t.name.endsWith(UNIT)).assertionResults)
+      if (a.title.startsWith("AC-1:")) a.status = "passed";
+    const stamp = makeStamp(s.outDir, [{ id: "test", files: [UNIT], results: JSON.stringify(doc) }]);
+    onlyReason(verdict({ rows: [row("AC-1", UNIT)], stamp, outDir: s.outDir, root: s.root, fix: FIX_OK }), "ac-test-passes-before-build");
+  } finally {
+    s.done();
+  }
+});
+
+test("✧ 7.29.0 a SPEC without `incident:` keeps its verdict: GREEN on the captured report, `fix: null`; only AC-1 is ever fix-checked", () => {
+  const plain = verdictOf([row("AC-1", UNIT)]);
+  assert.equal(plain.green, true);
+  assert.equal(plain.fix, null);
+  // an incident SPEC whose AC-1 matches, beside an AC-2 that passes: AC-2 keeps its own reason, never a fix reason
+  const v = fixVerdict([(r) => STACK(r)], FIX_OK, [row("AC-1", UNIT), row("AC-2", UNIT)]);
+  assert.deepEqual(
+    v.acs.map((a) => a.reason),
+    [null, "ac-test-passes-before-build"]
+  );
+  assert.equal(v.fix, null, "fix evidence is carried only on a GREEN verdict");
+});
+
+test("✧ 7.29.0 fixContext — reads the SPEC's `incident:` line and the run's witnessed task (fix-task-core.mjs readWitnessed)", async () => {
+  const { slugOf, WITNESS_SCHEMA } = await import("./fix-task-core.mjs");
+  const { fixContext } = await import("./red-run-core.mjs");
+  const root = mkdtempSync(join(tmpdir(), "rrfix-"));
+  try {
+    const feature = slugOf("inc_1");
+    const fdir = join(root, "pharn", "features", feature);
+    mkdirSync(fdir, { recursive: true });
+    const acTestsPath = join(fdir, "AC-TESTS.md");
+    const spec = (line) =>
+      writeFileSync(join(fdir, "SPEC.md"), ["---", `spec_id: ${feature}`, ...(line ? [line] : []), "---", ""].join("\n"));
+    const bytes = Buffer.from(JSON.stringify(TASK));
+    const run = join(root, "pharn", ".run", "pharn-loop", feature);
+    const witness = (w) => {
+      mkdirSync(run, { recursive: true });
+      writeFileSync(join(run, "fix-task.json"), bytes);
+      writeFileSync(join(run, "fix-witness.json"), JSON.stringify(w));
+    };
+    spec(null);
+    assert.equal(fixContext({ acTestsPath, root, feature }), null, "no incident line: not a fix SPEC");
+    spec("incident: inc_1");
+    assert.deepEqual(fixContext({ acTestsPath, root, feature }), { ok: false }, "an incident line with no witness");
+    witness({ schema: WITNESS_SCHEMA, incident: "inc_1", sha256: sha256(bytes) });
+    const ok = fixContext({ acTestsPath, root, feature });
+    assert.equal(ok.ok, true);
+    assert.equal(ok.incident, "inc_1");
+    assert.equal(ok.task_sha256, sha256(bytes));
+    spec("incident: inc_2");
+    assert.deepEqual(fixContext({ acTestsPath, root, feature }), { ok: false }, "the SPEC names another incident");
+    spec("incident: inc 1");
+    assert.deepEqual(fixContext({ acTestsPath, root, feature }), { ok: false }, "a malformed incident line");
+    spec("incident: inc_1");
+    witness({ schema: WITNESS_SCHEMA, incident: "inc_1", sha256: A });
+    assert.deepEqual(fixContext({ acTestsPath, root, feature }), { ok: false }, "a witness whose sha256 is not the copy's");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 // ── closure (L36) ───────────────────────────────────────────────────────────────────────────────────────────
 
 test("✧ L36 CLOSURE — every reason literal red-run-core.mjs assigns is a RED_RUN_REASONS member; the set is sorted", () => {
   const src = readFileSync(join(HERE, "red-run-core.mjs"), "utf8");
-  const assigned = [...src.matchAll(/ac\.reason = "([a-z-]+)"/g)].map((m) => m[1]);
+  // 7.29.0: the fix reasons are returned by fixReason() as `reason: "…"` and assigned through `ac.reason = r.reason`.
+  const assigned = [...src.matchAll(/(?:ac\.reason = |\breason: )"([a-z-]+)"/g)].map((m) => m[1]);
   assert.ok(assigned.length >= 4, "the scan found the assignments");
   for (const r of assigned) assert.ok(RED_RUN_REASONS.includes(r), r);
   assert.deepEqual([...RED_RUN_REASONS], [...RED_RUN_REASONS].sort());

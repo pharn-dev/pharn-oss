@@ -1,0 +1,14 @@
+{
+  "schema": "fix-task/1",
+  "incident": "inc_7Hq2",
+  "repository": "acme/shop",
+  "production_commit": "3f9c2a1b4d5e6f708192a3b4c5d6e7f809a1b2c3",
+  "error": { "class": "TypeError", "code": null },
+  "frames": [
+    { "path": "src/cart/total.js", "line": 12, "function": "cartTotal" },
+    { "path": "src/routes/[id]/page.js", "line": 40, "function": "Object.<anonymous>" }
+  ],
+  "introduced_by": { "pull_request": 418, "merge_commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678" },
+  "line_untested": true,
+  "fix_must": ["regression-test-fails-first", "test-exercises-changed-lines"]
+}

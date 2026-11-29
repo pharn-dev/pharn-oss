@@ -126,6 +126,7 @@ a per-feature template choice, and more than one project template.
 | `spec_content_hash` | `""` in a Draft; the body's digest once Approved (unchanged — the pin, fix #4)                 |
 | `spec_template`     | `<id>@sha256:<64 lowercase hex>`, copied verbatim from `check-spec.mjs --resolve-template-ref` |
 | `spec_kind`         | optional: `test-infra`, `quick` (6.25.0), or `feature` — absent means `feature`. See below     |
+| `incident`          | optional (7.29.0): a fix task's checked incident id — a fix SPEC only. See below               |
 
 `spec_template` is **provenance only**. It records which template a SPEC was filled from and that
 template's digest at the time. No check compares the digest with the template file, by design, so editing
@@ -227,6 +228,30 @@ model that approves it anyway ends on an uncommitted `STOP_GREEN_QUICK`, because
 `STOP_GREEN`. With `--quick`, the kind is the one the invoker asked for, and rule 9 still bounds the SPEC. Review a
 template change that adds the key like any change to the template.
 
+### `incident` (7.29.0, CORE-534a)
+
+A **fix SPEC** — one written from a checked fix task (`fix-task.md`) — carries the task's incident id in its frontmatter:
+`incident: <id>`, the id grammar `^[A-Za-z0-9_-]{1,64}$` (`spec-template-core.mjs` `INCIDENT_ID_RE`, the one owner). No
+command writes it yet (`/pharn-loop --fix` is the follow-up CORE-534b), but its readers run today inside the commands
+that call them, so they apply to any SPEC that carries the line. Its readers decide from the SAME raw lines the pin
+hashes (`incidentLines` / `incidentOf`, the G9 rule): the red run's reason check for AC-1 (`ac-tests.md`, "The fix
+reason"), the lock's fix rule, and `fix-task.mjs --check-spec`.
+
+**The pin covers it, after the kind lines.** The id names what the fix is for, so it is approved intent (CORE-533 C4).
+`check-spec.mjs` hashes the raw `spec_kind:` lines, then the raw `incident:` lines, each plus `\n`, then the body. A SPEC
+without an `incident:` line pins exactly as before. **Compatibility cost, stated:** a SPEC that already uses `incident:`
+as a frontmatter key of its own now hashes differently, so an Approved one reads `pin` RED until it is re-approved; if
+it is templated, rule 10 also refuses a value outside the grammar, and its lock then needs `red_run.fix`
+(`ac-tests.md`). Adding, changing or removing the line
+after approval is drift. **The body may not open with `incident:` either:** such a body pins exactly like the same line
+in the frontmatter, so `check-spec.mjs` REDs it under the existing kind `kind-in-body` — the same remedy (move the line
+into the frontmatter, or change the body's first line) and the same Draft route for `/pharn-spec`. Reading the hashed text
+from its start: lines that open `spec_kind:` are kind lines, then lines that open `incident:` are incident lines (no kind
+line starts `incident:`), and the body begins where neither prefix does; forbidding a body that opens with either keeps
+that split unique. **Rule 10** refuses two `incident:` lines or a value outside the grammar (spaces and tabs trimmed). A
+legacy SPEC's line is not validated, but it is still pinned. **Bound:** a self-consistent rewrite of the SPEC and its pin
+passes, as for `spec_kind`.
+
 ## Sections
 
 Headings are bare `##` headings, matched case-insensitively. Each template section appears **at most
@@ -317,6 +342,7 @@ outside the criteria. An edge case that matters **is** a criterion.
 | 7   | `spec_template` is control-character-free, matches `<id>@sha256:<64-hex>`, and names a known id | `template`         | regex + membership        |
 | 8   | at most one `spec_kind:` line, naming `feature`, `test-infra` or `quick`                        | `spec-kind`        | count + membership        |
 | 9   | (6.25.0) a `quick` SPEC: at most 3 criteria, each verified at `unit` or `integration`           | `quick`            | membership + count        |
+| 10  | (7.29.0) at most one `incident:` line, its value an incident id (`^[A-Za-z0-9_-]{1,64}$`)       | `incident`         | count + regex             |
 
 Rules 2 and 4 are skipped when their section is missing, hidden or duplicated, because rule 1 (or the
 legacy section check) already reports it. Rule 9 is skipped for the same reason when the AC section is

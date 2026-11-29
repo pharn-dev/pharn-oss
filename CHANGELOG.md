@@ -23,6 +23,61 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
      `npm run check:changelog` holds this file's shape; the CI step "CHANGELOG per-PR entry check" holds
      each PR's diff. Details and known costs: CONTRIBUTING.md, "CHANGELOG entries". -->
 
+## [7.29.0] - 2026-11-29
+
+### Added
+
+- 2026-11-29: **The floor layer of the fix entry (CORE-534a): a closed fix-task schema and its checker, an `incident:`
+  line the SPEC pin covers, and a red-run check that a fix's regression test fails for the reported reason. No
+  command invokes the fix-task CLI yet, and no command writes an `incident:` line.** `/pharn-loop --fix <task-file>`,
+  which will run these pieces, is a follow-up pull request (CORE-534b, 7.30.0). Until it lands, `pharn/floor/fix-task.mjs`
+  is run only by a person. The checks that read an `incident:` line run today inside the commands that already call
+  them (`check-spec.mjs` in `/pharn-spec` and every chain check, the red run in `/pharn-test`, the lock's fix rule in
+  `/pharn-test`, `check-test-stage.mjs` and `/pharn-verify`'s AC gate), so they apply to any SPEC that carries the line. No live, model-driven fix run has happened. How often a model
+  finds an input that reaches the reported frame is unmeasured until CORE-536. Decisions: CORE-533 (D0–D6).
+  - `pharn/pharn-contracts/fix-task.v1.json` is the shared schema, closed at every level: every object is
+    `additionalProperties: false` and requires every field (a field is `null`, never absent). `pharn/floor/fix-task-core.mjs`
+    reads that file and interprets only the keywords it uses; any other keyword throws, so the schema has one owner. A
+    task is refused by name with a code and a JSON pointer, never a value. The codes are `unknown-field`, `over-long`,
+    `bad-path` (a frame path that is absolute or holds a `.` or `..` segment), `forbidden-character` (a backtick, a
+    backslash, a control character, CR or LF, U+2028 or U+2029 in any string), and the other members of `REFUSAL_CODES`.
+    A mismatch with the producer is a new schema version, never a looser reader, so CORE-508's phase-5 field arrives as
+    `fix-task/2`. The contract is `pharn/pharn-contracts/fix-task.md`.
+  - `pharn/floor/fix-task.mjs` has four modes. `--intake` reads the task's path from `pharn/.run/fix-task/path.txt`,
+    which the Write tool writes, so no path is typed into a shell. Both write guards admit that path in a dev checkout
+    and in an installed project while PHARN works (measured, and pinned by `fix-task.test.mjs`). `--intake` stages the
+    checked task and writes the feature slug `fix-<id>`. `--witness` binds the task to a run under
+    `pharn/.run/pharn-loop/<name>/` with its sha256. `--render` prints the two fragments a fix SPEC holds verbatim: an
+    Intent sentence followed by ONE fenced block of the task's values tagged as untrusted data, and a fixed AC-1 line
+    that names the frame and the class only by reference to that block. `--check-spec` checks that a SPEC holds both
+    and names the witnessed id. Every write refuses a link or a non-regular file instead of following it.
+  - **The SPEC pin covers an `incident:` frontmatter line**, hashed after any `spec_kind:` line. A SPEC without the line
+    pins exactly as before. **Compatibility cost, stated:** a SPEC that already uses `incident:` as a frontmatter key of
+    its own now hashes differently, so an Approved one reads pin RED until re-approved (and, if templated, rule 10
+    refuses a value outside the id grammar, and its lock then needs `red_run.fix`). Template rule 10 refuses two lines
+    or a malformed id. A body that
+    opens with `incident:` is the existing `kind-in-body` RED. `/pharn-spec`'s RED-kind list names `incident`.
+  - **The red run's fix reason applies to AC-1 of a SPEC carrying `incident:`.** It must fail with one failure message
+    that names the task's error class as a whole token and a stack frame in its frame-1 file. A literal search over
+    grammar-checked strings, never a RegExp. Otherwise AC-1 is RED with `fix-reason-unmatched`, with
+    `fix-messages-unavailable` for a `pharn-json` results format, which carries no per-test messages, or with
+    `fix-task-unavailable` when the run holds no checked task naming the SPEC's id. `/pharn-test` revises the first once
+    and stops on the other two. The test's own code can print the class and a frame itself, so a match catches a test
+    that fails by accident, never one written to pass. The match is a heuristic: an unrelated failure of the same
+    class in the same file matches too, so it never establishes that the failure is the reported incident. Reporter
+    text can only add a RED.
+  - **`ac-tests-lock/7`** records that match as `red_run.fix` `{ac, incident, task_sha256, messages_sha256}`. The field is
+    present only for an incident SPEC, so any other lock differs from `/6` in its schema line alone. `/6` and older are
+    still read. `--check` REDs an incident SPEC whose lock lacks the field or names another id, so the test-stage gate
+    and the AC gate hold it too. A floor older than 7.29.0 reads a `/7` lock as unusable, never as green.
+  - A refusal never echoes a task value or an unknown key: an unknown key is named by its position
+    (`/(unknown key 10)`).
+  - The instruction-like task case is a floor test fixture (`pharn/floor/test-fixtures/fix-task/instruction-like.json`):
+    the slug, the AC-1 line and the text outside the fence are unchanged, and the text appears only inside the fence. It
+    is not a capability eval: no `role:` capability is involved, so P1's `evals/` does not apply.
+  - `test-results-record.md` and the `per-test-results-formats.mjs` header now name the red run's fix reason as the
+    second reader of per-test messages. It keeps only a sha256 of the message it matched.
+
 ## [7.28.0] - 2026-11-29
 
 ### Added

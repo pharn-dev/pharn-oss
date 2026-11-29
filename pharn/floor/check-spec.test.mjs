@@ -2000,3 +2000,57 @@ test("templates validate WITH or WITHOUT a spec_kind line: a project template ca
     assert.equal(r.stdout, `project@sha256:${sha(own)}\n`);
   });
 });
+
+// ── 7.29.0 (CORE-534a): the `incident:` line — pinned like `spec_kind:`, rule 10, and the `kind-in-body` layout ─────────
+
+/** makeT with an `incident:` line (or lines) appended to the frontmatter. */
+const withIncident = (text, ...lines) => text.replace(/\n---\n/, `\n${lines.map((l) => `incident: ${l}`).join("\n")}\n---\n`);
+
+test("✧ 7.29.0 the pin covers an `incident:` line: K + I + B; a SPEC without the line pins exactly as before (no pin moves)", () => {
+  const plain = makeT();
+  assert.equal(runWith(plain, { hashMode: true }).stdout.trim(), bodyHash(T_BODY), "no incident line: the body hash, unchanged");
+  const fix = withIncident(plain, "inc_1");
+  assert.equal(runWith(fix, { hashMode: true }).stdout.trim(), bodyHash(`incident: inc_1\n${T_BODY}`), "the incident line hashed in front");
+  const both = withIncident(makeT({ kind: "quick" }), "inc_1");
+  assert.equal(
+    runWith(both, { hashMode: true }).stdout.trim(),
+    bodyHash(`spec_kind: quick\nincident: inc_1\n${T_BODY}`),
+    "kind lines first, then incident lines, then the body"
+  );
+});
+
+test("✧ 7.29.0 changing, adding or removing the `incident:` line after approval is drift (RED pin)", () => {
+  const draft = withIncident(makeT({ state: "Approved", hash: "0".repeat(64) }), "inc_1");
+  const ok = draft.replace("0".repeat(64), runWith(draft, { hashMode: true }).stdout.trim());
+  assert.equal(runWith(ok).status, 0, runWith(ok).stdout);
+  assert.deepEqual(redKinds(runWith(ok.replace("incident: inc_1", "incident: inc_2")).stdout), ["pin"], "changed");
+  assert.deepEqual(redKinds(runWith(ok.replace("incident: inc_1\n", "")).stdout), ["pin"], "removed");
+  assert.deepEqual(redKinds(runWith(withIncident(approvedT(T_BODY), "inc_1")).stdout), ["pin"], "added");
+});
+
+test("✧ 7.29.0 rule 10 — two `incident:` lines, or a value outside the id grammar, is RED `incident`; the value is never echoed", () => {
+  assert.deepEqual(redKinds(runWith(withIncident(makeT(), "inc_1")).stdout), [], "control: one valid line");
+  const tick = String.fromCharCode(96);
+  for (const [why, lines] of [
+    ["two lines", ["inc_1", "inc_2"]],
+    ["a space", ["inc 1"]],
+    ["a backtick", [`inc${tick}1`]],
+    ["over 64", ["a".repeat(65)]],
+    ["empty", [""]],
+  ]) {
+    const r = runWith(withIncident(makeT(), ...lines));
+    assert.deepEqual(redKinds(r.stdout), ["incident"], `${why}: ${r.stdout}`);
+    assert.ok(
+      !r.stdout.includes("inc 1") && !r.stdout.includes(`inc${tick}1`) && !r.stdout.includes("a".repeat(20)),
+      `${why}: never the value`
+    );
+  }
+});
+
+test("✧ 7.29.0 a body that opens with `incident:` is `kind-in-body` (one kind for both layouts, so /pharn-spec routes it to Draft)", () => {
+  const r = runWith(makeT({ body: `incident: inc_1\n${T_BODY}` }));
+  assert.deepEqual(redKinds(r.stdout), ["kind-in-body"], r.stdout);
+  assert.match(r.stdout, /first line starts `incident:`/);
+  // control: a leading blank line is not ambiguous (the reading stops at its first character)
+  assert.deepEqual(redKinds(runWith(makeT({ body: `\nincident: inc_1\n${T_BODY}` })).stdout), []);
+});

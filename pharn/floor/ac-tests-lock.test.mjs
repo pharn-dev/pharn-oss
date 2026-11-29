@@ -232,7 +232,7 @@ test("--write resets red_run / test_infra to null: a rewrite means the tests cha
 
 const lockPathOf = (root) => join(root, "pharn", "features", NAME, "AC-TESTS.lock.json");
 const writeLockJson = (root, lock) => writeFileSync(lockPathOf(root), JSON.stringify(lock));
-/** A well-formed red_run for the world's lock, bound to its files. */
+/** A well-formed red_run for the world's lock, bound to its files (no `fix`: the world's SPEC carries no incident). */
 const redRunFor = (lock) => ({
   stamp_sha256: H,
   files_sha256: filesDigest(lock.files),
@@ -240,12 +240,12 @@ const redRunFor = (lock) => ({
   acs: [{ id: "AC-1", tests: ["tests/ac/one.test.js::AC-1: t"] }],
 });
 
-test("/6: --write writes mode test-first with bootstrap null; a well-formed red_run bound to the files checks GREEN", () => {
+test("/7: --write writes mode test-first with bootstrap null; a well-formed red_run bound to the files checks GREEN", () => {
   const root = world();
   try {
     cli(root, ["--write", NAME]);
     const lock = lockOf(root);
-    assert.equal(lock.schema, "ac-tests-lock/6");
+    assert.equal(lock.schema, "ac-tests-lock/7");
     assert.equal(lock.mode, "test-first");
     assert.equal(lock.bootstrap, null);
     writeLockJson(root, { ...lock, red_run: redRunFor(lock) });
@@ -320,6 +320,17 @@ test("/2 shape: each red_run / mode / bootstrap violation is unusable (exit 2), 
         },
       ],
       ["acs empty", { ...rr, acs: [] }],
+      // 7.29.0 (/7): `fix`, when present, is exactly {ac, incident, task_sha256, messages_sha256}
+      ["a /7 red_run with fix: null", { ...rr, fix: null }],
+      ["fix with an extra key", { ...rr, fix: { ac: "AC-1", incident: "inc_1", task_sha256: H, messages_sha256: H, x: 1 } }],
+      ["fix incident outside the grammar", { ...rr, fix: { ac: "AC-1", incident: "inc 1", task_sha256: H, messages_sha256: H } }],
+      ["fix ac outside AC-<n>", { ...rr, fix: { ac: "AC-0", incident: "inc_1", task_sha256: H, messages_sha256: H } }],
+      ["fix task digest not hex", { ...rr, fix: { ac: "AC-1", incident: "inc_1", task_sha256: "x", messages_sha256: H } }],
+      ["fix messages digest not hex", { ...rr, fix: { ac: "AC-1", incident: "inc_1", task_sha256: H, messages_sha256: "x" } }],
+      ["fix ac other than AC-1", { ...rr, fix: { ac: "AC-2", incident: "inc_1", task_sha256: H, messages_sha256: H } }],
+      // a one-element array stringifies to the digest and would pass the regex alone (CodeRabbit, PR #512)
+      ["fix task digest an array", { ...rr, fix: { ac: "AC-1", incident: "inc_1", task_sha256: [H], messages_sha256: H } }],
+      ["fix messages digest an array", { ...rr, fix: { ac: "AC-1", incident: "inc_1", task_sha256: H, messages_sha256: [H] } }],
       ["an ac id outside AC-<n>", { ...rr, acs: [{ id: "AC-0", tests: ["t"] }] }],
       ["an ac with no tests", { ...rr, acs: [{ id: "AC-1", tests: [] }] }],
       ["a test id with a control char", { ...rr, acs: [{ id: "AC-1", tests: ["a\u0007b"] }] }],
@@ -419,7 +430,7 @@ test("bootstrap: --write-bootstrap records mode bootstrap, no mapping, no files,
     assert.match(w.out, /BOOTSTRAP .* WEAKER than test-first/);
     const lock = lockOf(root);
     assert.deepEqual(lock, {
-      schema: "ac-tests-lock/6",
+      schema: "ac-tests-lock/7",
       feature: NAME,
       mode: "bootstrap",
       spec: { spec_id: NAME, spec_content_hash: pinOf(spec) },
@@ -627,14 +638,19 @@ test("/2 is still read: GREEN with --require-red-run, saying it has no pin; a re
   try {
     cli(root, ["--write", NAME]);
     const lock = lockOf(root);
-    writeLockJson(root, { ...lock, schema: "ac-tests-lock/2", test_infra: null, red_run: redRunFor(lock) });
+    writeLockJson(root, {
+      ...lock,
+      schema: "ac-tests-lock/2",
+      test_infra: null,
+      red_run: redRunFor({ ...lock, schema: "ac-tests-lock/2" }),
+    });
     const r = cli(root, ["--check", NAME, "--require-red-run"]);
     assert.equal(r.code, 0, r.out);
     assert.match(r.out, /no test-infrastructure pin \(ac-tests-lock\/2\)/);
     writeLockJson(root, { ...lock, schema: "ac-tests-lock/2", test_infra: null });
     const rec = cli(root, ["--record-red-run", NAME, "--out", "pharn/.run/x"]);
     assert.equal(rec.code, 2, rec.out);
-    assert.match(rec.out, /ac-tests-lock\/2 test-first; a red run is recorded on an ac-tests-lock\/6 test-first lock/);
+    assert.match(rec.out, /ac-tests-lock\/2 test-first; a red run is recorded on an ac-tests-lock\/7 test-first lock/);
     writeLockJson(root, { ...lock, test_infra: null });
     const u = cli(root, ["--check", NAME]);
     assert.equal(u.code, 2, u.out);
@@ -760,7 +776,7 @@ test("6.31.0 MIGRATION — a /3 lock is still read: GREEN over a tree with nothi
   try {
     cli(root, ["--write", NAME]);
     const lock = lockOf(root);
-    const v3 = { ...toV3(lock), red_run: redRunFor(lock) };
+    const v3 = { ...toV3(lock), red_run: redRunFor(toV3(lock)) };
     writeLockJson(root, v3);
     dropOtherGates(root); // no other allowlisted gate either (6.68.0 reads one as unpinned — its own test)
     const g = cli(root, ["--check", NAME, "--require-red-run"]);
@@ -769,7 +785,7 @@ test("6.31.0 MIGRATION — a /3 lock is still read: GREEN over a tree with nothi
     // a red run is recorded on a current-schema lock only (re-running --write is cheap there)
     const rec = cli(root, ["--record-red-run", NAME, "--out", "pharn/.run/x"]);
     assert.equal(rec.code, 2, rec.out);
-    assert.match(rec.out, /ac-tests-lock\/3 test-first; a red run is recorded on an ac-tests-lock\/6 test-first lock — re-run --write/);
+    assert.match(rec.out, /ac-tests-lock\/3 test-first; a red run is recorded on an ac-tests-lock\/7 test-first lock — re-run --write/);
     // closed per schema: a /4-shaped pin under /3, and a /3-shaped one under /4, are unusable, never a verdict
     writeLockJson(root, { ...v3, test_infra: lock.test_infra });
     const u3 = cli(root, ["--check", NAME]);
@@ -787,7 +803,7 @@ test("6.31.0 MIGRATION — a /3 lock is still read: GREEN over a tree with nothi
   try {
     cli(root, ["--write", NAME]);
     const lock = lockOf(root);
-    writeLockJson(root, { ...toV3(lock), red_run: redRunFor(lock) });
+    writeLockJson(root, { ...toV3(lock), red_run: redRunFor(toV3(lock)) });
     const r = cli(root, ["--check", NAME, "--require-red-run"]);
     assert.equal(r.code, 1, r.out);
     const reds = r.out.split("\n").filter((l) => l.startsWith("RED — test infrastructure"));
@@ -842,7 +858,7 @@ test("6.36.0 MIGRATION — a /4 lock is still read: GREEN with no declaration, R
   try {
     cli(root, ["--write", NAME]);
     const lock = lockOf(root);
-    const v4 = { ...toV4(lock), red_run: redRunFor(lock) };
+    const v4 = { ...toV4(lock), red_run: redRunFor(toV4(lock)) };
     writeLockJson(root, v4);
     dropOtherGates(root); // no other allowlisted gate either (6.68.0 reads one as unpinned — its own test)
     const g = cli(root, ["--check", NAME, "--require-red-run"]);
@@ -860,7 +876,7 @@ test("6.36.0 MIGRATION — a /4 lock is still read: GREEN with no declaration, R
     );
     const rec = cli(root, ["--record-red-run", NAME, "--out", "pharn/.run/x"]);
     assert.equal(rec.code, 2, rec.out);
-    assert.match(rec.out, /ac-tests-lock\/4 test-first; a red run is recorded on an ac-tests-lock\/6 test-first lock — re-run --write/);
+    assert.match(rec.out, /ac-tests-lock\/4 test-first; a red run is recorded on an ac-tests-lock\/7 test-first lock — re-run --write/);
     // closed per schema: a /5-shaped pin under /4, and a /4-shaped one under /5, are unusable, never a verdict
     writeLockJson(root, { ...v4, test_infra: lock.test_infra });
     assert.match(cli(root, ["--check", NAME]).out, /test_infra is not exactly \{chained, configs, gates, jest, levels, script_files\}/);
@@ -913,7 +929,7 @@ test("6.68.0 MIGRATION — a /5 lock is still read: GREEN with no other gate, RE
   try {
     cli(root, ["--write", NAME]);
     const lock = lockOf(root);
-    const v5 = { ...toV5(lock), red_run: redRunFor(lock) };
+    const v5 = { ...toV5(lock), red_run: redRunFor(toV5(lock)) };
     writeLockJson(root, v5);
     // infraWorld has `lint`: what an in-flight /5 lock reads after the update — RED, the remedy is re-running /pharn-test
     const r = cli(root, ["--check", NAME, "--require-red-run"]);
@@ -929,7 +945,7 @@ test("6.68.0 MIGRATION — a /5 lock is still read: GREEN with no other gate, RE
     assert.equal(g.code, 0, `no other gate: exactly as before — ${g.out}`);
     const rec = cli(root, ["--record-red-run", NAME, "--out", "pharn/.run/x"]);
     assert.equal(rec.code, 2, rec.out);
-    assert.match(rec.out, /ac-tests-lock\/5 test-first; a red run is recorded on an ac-tests-lock\/6 test-first lock — re-run --write/);
+    assert.match(rec.out, /ac-tests-lock\/5 test-first; a red run is recorded on an ac-tests-lock\/7 test-first lock — re-run --write/);
     // closed per schema: a /6-shaped pin under /5, and a /5-shaped one under /6, are unusable, never a verdict
     writeLockJson(root, { ...v5, test_infra: lock.test_infra });
     const u5 = cli(root, ["--check", NAME]);
@@ -1222,6 +1238,72 @@ test("6.21.1: --record-red-run over a lock that checks RED exits 1 and records n
     assert.equal(r.code, 1, r.out);
     assert.match(r.out, /^RED — tests\/ac\/one\.test\.js changed since the lock was written$/m);
     assert.equal(lockOf(root).red_run, null, "nothing recorded");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// ── 7.29.0 (CORE-534a): ac-tests-lock/7's `red_run.fix` and the fix rule over a SPEC carrying `incident:` ─────────────
+
+/** A SPEC.md beside the world's lock; only its frontmatter is read here (the fix rule's `incident:` line). */
+const writeSpec = (root, incidentLine) =>
+  writeFileSync(
+    join(root, "pharn", "features", NAME, "SPEC.md"),
+    [
+      "---",
+      `spec_id: ${NAME}`,
+      "state: Approved",
+      `spec_content_hash: ${H}`,
+      ...(incidentLine ? [incidentLine] : []),
+      "---",
+      "",
+      "## Intent",
+      "",
+    ].join("\n")
+  );
+const FIX = { ac: "AC-1", incident: "inc_1", task_sha256: H, messages_sha256: H };
+
+test("✧ 7.29.0 the fix rule — a SPEC carrying `incident:` needs red_run.fix naming its id; one without needs none (L29: every branch)", () => {
+  const root = world();
+  try {
+    cli(root, ["--write", NAME]);
+    const lock = lockOf(root);
+    assert.equal(lock.schema, "ac-tests-lock/7");
+    const cases = [
+      // [why, incident line, fix, schema, expected exit, expected RED pattern]
+      ["control: an incident SPEC whose red_run.fix names its id", "incident: inc_1", FIX, SCHEMA, 0, null],
+      ["control: a SPEC without the line, no fix", null, undefined, SCHEMA, 0, null],
+      ["an incident SPEC, no fix", "incident: inc_1", undefined, SCHEMA, 1, /records no fix-reason match/],
+      ["an incident SPEC, fix for another id", "incident: inc_2", FIX, SCHEMA, 1, /names an incident other than the SPEC's/],
+      ["a malformed incident line, fix present", "incident: inc 1", FIX, SCHEMA, 1, /names an incident other than the SPEC's/],
+      ["no incident line, fix present", null, FIX, SCHEMA, 1, /the SPEC has no `incident:` line/],
+      ["a /6 lock (no fix key) over an incident SPEC", "incident: inc_1", undefined, "ac-tests-lock/6", 1, /records no fix-reason match/],
+    ];
+    for (const [why, line, fix, schema, code, re] of cases) {
+      writeSpec(root, line);
+      const rr = { ...redRunFor({ ...lock, schema }) };
+      if (fix !== undefined) rr.fix = fix;
+      writeLockJson(root, { ...lock, schema, red_run: rr });
+      const r = cli(root, ["--check", NAME, "--require-red-run"]);
+      assert.equal(r.code, code, `${why}: ${r.out}`);
+      if (re) assert.match(r.out, re, why);
+      // the RED never echoes the SPEC's or the lock's incident value (P2)
+      if (re) assert.doesNotMatch(r.out, /inc_2|inc 1/, why);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("✧ 7.29.0 (PR #512 review) red_run.fix.ac must be exactly AC-1, and the refusal names that value", () => {
+  const root = world();
+  try {
+    cli(root, ["--write", NAME]);
+    const lock = lockOf(root);
+    const rr = redRunFor(lock);
+    const bad = { ...lock, red_run: { ...rr, fix: { ac: "AC-2", incident: "inc_1", task_sha256: H, messages_sha256: H } } };
+    assert.match(lockShapeError(bad, NAME), /\(ac "AC-1", an incident id, two sha256\)/);
+    assert.equal(lockShapeError({ ...bad, red_run: { ...rr, fix: { ...bad.red_run.fix, ac: "AC-1" } } }, NAME), null, "control: AC-1");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

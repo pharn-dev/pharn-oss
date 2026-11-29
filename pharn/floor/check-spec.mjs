@@ -13,7 +13,7 @@
 //
 // Honest scope (P0): it guarantees a SPEC.md carries the REQUIRED SECTIONS, a VALID state enum, a present
 // spec_id, and — when Approved — a spec_content_hash that EQUALS sha256(body), taken with line endings folded
-// to LF (see bodyHash), with a `spec_kind:` line hashed in front when the frontmatter carries one (see pinHash).
+// to LF (see bodyHash), with a `spec_kind:` line and (7.29.0) an `incident:` line hashed in front when the frontmatter carries them (see pinHash).
 // Since 7.3.0 also: neither `state` nor `approved_by` appears twice, and `approved_by`, when present, reads `model` — which says what a model claimed about its own approval, never who approved.
 // It does NOT — cannot — judge
 // whether the INTENT is clear, complete, or wise: that is the human's advisory call, owned by the approval
@@ -48,8 +48,9 @@
 //                                                      with no spec_id prints an EMPTY line at exit 0; the
 //                                                      caller REDs on the empty value.
 //   node pharn/floor/check-spec.mjs --hash <SPEC.md>    print sha256(body) to stdout (line endings folded to
-//                                                      LF — see bodyHash; a `spec_kind:` line is hashed in
-//                                                      front of the body — see pinHash) — the value /pharn-spec pins
+//                                                      LF — see bodyHash; a `spec_kind:` line, then an
+//                                                      `incident:` line, is hashed in front of the body —
+//                                                      see pinHash) — the value /pharn-spec pins
 //                                                      into spec_content_hash on approval. SINGLE source of
 //                                                      body-extraction AND of the fold, so the pin and the
 //                                                      validate-time recompute can never disagree.
@@ -128,6 +129,8 @@ import {
   PROJECT_TEMPLATE_ID,
   specKindLines,
   kindLineOpensBody,
+  incidentLines,
+  incidentLineOpensBody,
   specAcceptanceCriteria,
 } from "./spec-template-core.mjs";
 
@@ -232,12 +235,24 @@ function bodyHash(body) {
 // and kindLineOpensBody() — the same regex specKindLines uses — is the one test for it. A body that opens with a
 // blank line, or with ` spec_kind:` (a leading space), is not ambiguous: the reading stops at its first character.
 // No pin moves: this function is unchanged, and no SPEC in the forbidden layout can pass validation.
+//
+// THE INCIDENT LINE (7.29.0, CORE-534a). A fix SPEC's `incident:` frontmatter line names the fix task's checked id, so
+// it is approved intent too (CORE-533 C4): the pin hashes the raw `incident:` lines (spec-template-core.mjs
+// incidentLines, the reading incidentOf decides from), each plus "\n", AFTER the kind lines and before the body. The
+// string is K + I + B. Reading it from its start: while it opens with `spec_kind:` the text up to "\n" is a kind line;
+// then while it opens with `incident:` it is an incident line (no kind line starts `incident:`); then the body, which
+// validate() forbids from opening with either prefix (`kind-in-body`, one kind for both: the same remedy and the same
+// Draft route). So the split stays unique. A SPEC with no `incident:` line hashes exactly as before; one that already
+// used `incident:` as a key of its own hashes differently from 7.29.0 on (the stated compatibility cost).
 function pinHash(raw, body) {
   const kind = specKindLines(raw)
     .map((l) => `${l}\n`)
     .join("");
+  const incident = incidentLines(raw)
+    .map((l) => `${l}\n`)
+    .join("");
   return createHash("sha256")
-    .update(kind + body.replace(/\r\n/g, "\n"))
+    .update(kind + incident + body.replace(/\r\n/g, "\n"))
     .digest("hex");
 }
 
@@ -427,9 +442,18 @@ function validate(specPath) {
         "an Approved SPEC must then be re-approved"
     );
   }
+  // (3c) 7.29.0: the same layout for an `incident:` line (see pinHash, THE INCIDENT LINE) — the same kind, so
+  //      /pharn-spec routes it exactly as it routes (3b).
+  if (incidentLineOpensBody(body)) {
+    red(
+      "kind-in-body",
+      "the body's first line starts `incident:`, so the approval pin cannot tell it from the frontmatter key — " +
+        "move the line into the frontmatter or change the body's first line; an Approved SPEC must then be re-approved"
+    );
+  }
 
   // (4) when Approved: spec_content_hash present, well-formed, AND equals pinHash (sha256(body), with a `spec_kind:`
-  //     line in front when present) — the content-hash pin
+  //     line and an `incident:` line in front when present) — the content-hash pin
   //     (fix #4). A Draft is not yet pinned, so its hash is not checked. A post-approval body edit that does
   //     not re-pin makes the recompute diverge → a deterministic RED (drift is loud, not silent).
   if (fm.state === "Approved") {

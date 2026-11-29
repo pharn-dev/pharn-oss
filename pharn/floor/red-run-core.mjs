@@ -41,13 +41,30 @@
 //
 // TRUST (P2): test ids and titles are untrusted DATA from the project's reporter. They are compared as strings, copied
 // into the lock as data, and never interpreted.
+//
+// THE FIX REASON (7.29.0, CORE-534a — CORE-533 D6, C3, C8). For a SPEC whose frontmatter carries `incident:`
+// (spec-template-core.mjs specIncident, the reading the approval pin hashes), AC-1 is the regression test of a fix, and
+// "red" also means "red for the reported reason": once AC-1's other checks pass, the run's witnessed fix task
+// (fix-task-core.mjs readWitnessed, `pharn/.run/pharn-loop/<feature>/`) must check and name the SPEC's id, else
+// `fix-task-unavailable`; AC-1's matched FAILED entries must carry per-test messages (a `pharn-json` results format
+// carries none: `fix-messages-unavailable`); and one of those messages must name both the task's error class as a whole
+// token and a stack frame in its frame-1 file (`<path>:<digit>`), else `fix-reason-unmatched`. A literal `indexOf`
+// search over grammar-checked task strings (fix-task-core.mjs matchingMessage) — no RegExp is built from task or report
+// text. On a match the verdict carries `fix: {ac, incident, task_sha256, messages_sha256}` (the sha256 of the JSON of
+// the one matching message), which `--record-red-run` writes into the lock; the message text itself is stored nowhere.
+// BOUND (P0): the messages are untrusted reporter text, so the check can only ADD a RED, never grant anything (C8); and
+// the test's own code can print the class and a frame itself, so a match catches a test that fails by accident, never
+// one written to pass the check (R1) — advisory beyond the match. A SPEC without `incident:` is untouched: same
+// verdict, `fix: null`.
 
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { acRowsOf } from "./ac-tests-core.mjs";
 import { LEVEL_GATES, acFilesFor, discoverGates, levelExcludedGates, resolveSet, validateStamp } from "./gate-run-core.mjs";
-import { RECORD_REASONS, formatFor, loadResultsConfig, testRecord } from "./per-test-results-core.mjs";
+import { RECORD_REASONS, formatFor, gateResults, loadResultsConfig, testRecord } from "./per-test-results-core.mjs";
+import { specIncident } from "./spec-template-core.mjs";
+import { matchingMessage, readWitnessed } from "./fix-task-core.mjs";
 import { loadGateExclusion } from "./gate-exclusion-core.mjs";
 import { fingerprint } from "./worktree-fingerprint.mjs";
 
@@ -57,9 +74,39 @@ export const OWN_REASONS = Object.freeze([
   "ac-test-not-collected",
   "ac-test-passes-before-build",
   "ac-test-skipped",
+  // 7.29.0 — AC-1 of a SPEC carrying `incident:` (THE FIX REASON, above):
+  "fix-messages-unavailable",
+  "fix-reason-unmatched",
+  "fix-task-unavailable",
 ]);
 
-/** Every reason an AC can carry: the four above plus item 01's refusals, passed through by name. Sorted, closed. */
+/** The three fix reasons, the subset of OWN_REASONS only AC-1 of a SPEC carrying `incident:` can carry. */
+export const FIX_REASONS = Object.freeze(["fix-messages-unavailable", "fix-reason-unmatched", "fix-task-unavailable"]);
+
+/** The results formats whose entries carry no per-test messages (per-test-results-formats.mjs: `pharn-json`'s schema has
+ *  no message field), so a fix reason cannot be answered from them. */
+export const NO_MESSAGE_FORMATS = Object.freeze(["pharn-json"]);
+
+/** The fix context of a red run: `null` when the SPEC beside AC-TESTS.md carries no `incident:` line (or cannot be read
+ *  — the run's other checks own that), `{ok: false}` when it carries one that is malformed or that the run's witnessed
+ *  task does not check or name, else `{ok: true, incident, task, task_sha256}`. */
+export function fixContext({ acTestsPath, root, feature }) {
+  let text;
+  try {
+    text = readFileSync(join(dirname(resolve(acTestsPath)), "SPEC.md"), "utf8");
+  } catch {
+    return null;
+  }
+  const inc = specIncident(text);
+  if (!inc.present) return null;
+  if (!inc.valid) return { ok: false };
+  const w = readWitnessed(root, feature);
+  if (w.state !== "ok" || w.incident !== inc.id) return { ok: false };
+  return { ok: true, incident: inc.id, task: w.task, task_sha256: w.sha256 };
+}
+
+/** Every reason an AC can carry: OWN_REASONS (four, plus the three fix reasons since 7.29.0) plus item 01's refusals,
+ *  passed through by name. Sorted, closed. */
 export const RED_RUN_REASONS = Object.freeze([...OWN_REASONS, ...RECORD_REASONS].sort());
 
 /** The file name run-gates.mjs writes a finished stamp to, under `<out>`. */
@@ -270,10 +317,13 @@ export function unmappedAnomalies({ records, rows }) {
 
 /**
  * THE VERDICT over a bound stamp. Each AC gets `reason: null` (red, as required) or one RED_RUN_REASONS member, and
- * the matched test ids (untrusted data, sorted, unique). `unmapped_anomalies` reports, never decides (6.31.0).
+ * the matched test ids (untrusted data, sorted, unique). `unmapped_anomalies` reports, never decides (6.31.0). `fix`
+ * (7.29.0) is AC-1's fix evidence on a GREEN verdict over a SPEC carrying `incident:`, else null; `fix` (the input) is
+ * fixContext()'s value, null for every other SPEC.
  * @returns {{green: boolean, acs: {id: string, level: string, file: string, reason: string|null, detail: string, tests: string[]}[], gates: {gate: string, results_sha256: string}[], unmapped_anomalies: {gate: string, reason: string, count: number, examples: string[]}[]}}
  */
-export function verdict({ rows, stamp, outDir, root }) {
+export function verdict({ rows, stamp, outDir, root, fix = null }) {
+  let fixEvidence = null;
   const records = new Map();
   const recordOf = (gateId) => {
     if (!records.has(gateId)) records.set(gateId, testRecord({ stamp, outDir, gateId, root }));
@@ -308,6 +358,12 @@ export function verdict({ rows, stamp, outDir, root }) {
     } else if (count("skipped")) {
       ac.reason = "ac-test-skipped";
       ac.detail = `${count("skipped")} of ${statuses.length} matched result(s) are skipped`;
+    } else if (fix !== null && row.id === "AC-1") {
+      const r = fixReason({ fix, row, gateIds, stamp, outDir, root });
+      if (r.reason) {
+        ac.reason = r.reason;
+        ac.detail = r.detail;
+      } else fixEvidence = r.evidence;
     }
   }
   for (const ac of acs) {
@@ -319,7 +375,50 @@ export function verdict({ rows, stamp, outDir, root }) {
     .map(([gate, rec]) => ({ gate, results_sha256: rec.results_sha256 }))
     .sort((a, b) => (a.gate < b.gate ? -1 : 1));
   const unmapped_anomalies = unmappedAnomalies({ records, rows });
-  return { green: acs.every((a) => a.reason === null), acs, gates, unmapped_anomalies };
+  const green = acs.every((a) => a.reason === null);
+  return { green, acs, gates, unmapped_anomalies, fix: green ? fixEvidence : null };
+}
+
+/** AC-1's fix reason (THE FIX REASON, header), over the matched FAILED entries of every gate its level maps to. Returns
+ *  `{reason, detail}` or `{evidence}`. The details name codes and fixed text only — never a task value or a message. */
+function fixReason({ fix, row, gateIds, stamp, outDir, root }) {
+  if (!fix.ok) {
+    return {
+      reason: "fix-task-unavailable",
+      detail: "the SPEC carries an `incident:` line, but this run holds no checked fix task naming it (fix-task.mjs --witness)",
+    };
+  }
+  const messages = [];
+  let capable = 0;
+  for (const gateId of gateIds) {
+    const g = gateResults({ stamp, outDir, gateId, root });
+    if (!g.ok) continue;
+    const matched = g.parsed.entries.filter((e) => e.file === row.file && e.status === "failed" && e.title.startsWith(`${row.id}:`));
+    if (matched.length === 0 || NO_MESSAGE_FORMATS.includes(g.format)) continue;
+    capable += matched.length;
+    for (const e of matched) for (const m of Array.isArray(e.messages) ? e.messages : []) messages.push(m);
+  }
+  if (capable === 0) {
+    return {
+      reason: "fix-messages-unavailable",
+      detail: `the results format of ${row.id}'s gate carries no per-test failure messages (${NO_MESSAGE_FORMATS.join(", ")}), so the reported reason cannot be checked`,
+    };
+  }
+  const m = matchingMessage(messages, fix.task);
+  if (m === null) {
+    return {
+      reason: "fix-reason-unmatched",
+      detail: `no failure message of ${row.id}'s test names both the fix task's error class and a stack frame in its frame-1 file`,
+    };
+  }
+  return {
+    evidence: {
+      ac: row.id,
+      incident: fix.incident,
+      task_sha256: fix.task_sha256,
+      messages_sha256: createHash("sha256").update(JSON.stringify(m)).digest("hex"),
+    },
+  };
 }
 
 /** Read `<out>/stamp.json`: the parsed stamp and the sha256 of its bytes, or a refusal. */
@@ -347,5 +446,12 @@ export function evaluateRedRun({ acTestsPath, outDir, root }) {
   const feature = featureOf(acTestsPath);
   const bound = bindStamp({ stamp: st.stamp, rows: rows.rows, feature, root });
   if (!bound.ok) return bound;
-  return { ok: true, feature, rows: rows.rows, stamp_sha256: st.sha256, ...verdict({ rows: rows.rows, stamp: st.stamp, outDir, root }) };
+  const fix = fixContext({ acTestsPath, root, feature });
+  return {
+    ok: true,
+    feature,
+    rows: rows.rows,
+    stamp_sha256: st.sha256,
+    ...verdict({ rows: rows.rows, stamp: st.stamp, outDir, root, fix }),
+  };
 }

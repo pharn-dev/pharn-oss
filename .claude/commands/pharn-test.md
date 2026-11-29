@@ -242,7 +242,7 @@ node pharn/floor/ac-tests-lock.mjs --check <name>
 
 `--write` records every test file's sha256, AC-TESTS.md's digest and the SPEC pin (`pharn/pharn-contracts/ac-tests.md`,
 "The lock"), with `red_run: null` — and, since 6.20.0, the **test-infrastructure pin** (`test_infra`, lock schema
-`ac-tests-lock/6` since 6.68.0): the `package.json` scripts of the gates your levels map to (with their `pre`/`post`
+`ac-tests-lock/7` since 7.29.0): the `package.json` scripts of the gates your levels map to (with their `pre`/`post`
 scripts) and the scripts they chain to, their `testResults` formats, the files those scripts name (a `pharn-json`
 reporter, a runner script), `package.json`'s `jest` key, the root runner and package-manager configs in a closed
 name set, `pharn.config.json`'s `gates.exclude` list, and every other allowlisted gate's script (`lint`,
@@ -283,7 +283,9 @@ node pharn/floor/check-red-run.mjs --verdict --ac-tests pharn/features/<name>/AC
   `ac-test-not-collected` and `ac-test-skipped` are **test defects** you may revise **once** — re-run Step 0's scope
   line, fix the tests, then Steps 3b, 3c, 4 and 5 again (Step 2c's record stands; never re-run `--before`). `ac-test-passes-before-build` has **no escape hatch**: never weaken
   or delete a test to make it go away. It, a per-test record reason, or a second `red-run-red` is a **stop**: report
-  it for the human and run the Final step.
+  it for the human and run the Final step. For a SPEC carrying `incident:` (7.29.0), `fix-reason-unmatched` is a test
+  defect revised once too (call the code at frame 1 directly, so the raised error's own stack is the failure);
+  `fix-messages-unavailable` and `fix-task-unavailable` are stops.
 
 ## Step 6 — Record the evidence (FLOOR — re-derived by the script, never typed)
 

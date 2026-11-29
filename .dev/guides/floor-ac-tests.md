@@ -29,7 +29,7 @@ come from the single code block this text was moved from, so the entry they name
 # `NOTE —` line and never change the exit code — every part of package.json the pin READS is still compared at verify
 # and cannot be re-pinned through the build's scope, a composition a ★ HOOK test executes; the parts it does not read
 # stay changeable, as the NOT-caught list states); exit 0/1/2. ac-tests-lock.mjs --write/--check pins the tests
-# in AC-TESTS.lock.json (schema ac-tests-lock/6 since 6.68.0 — /5, /4, /3, /2 and /1 still read; closed keys per mode; test_infra
+# in AC-TESTS.lock.json (schema ac-tests-lock/7 since 7.29.0 — /6, /5, /4, /3, /2 and /1 still read; closed keys per mode; test_infra
 # is the test-infrastructure pin, see THE AC GATE below); --check names a PATH, never content. Since 6.49.3 every file a
 # mapping cell names must be in the lock's files (byte-equal, unlisted-file's comparison): --write refuses such a cell,
 # and --check REDs a lock that holds one (lock-red at check-test-stage, ac-tests-modified at the AC gate; audit P3-K). The mapping grammar lives in ac-tests-core.mjs. AC-TESTS.md and the lock are PIPELINE_ARTIFACTS (regress-exempt); for reconcile
@@ -75,6 +75,16 @@ come from the single code block this text was moved from, so the entry they name
 # the lock says so. BOUNDS: "failed" is the record's status (a test failing on its own typo reads the same —
 # advisory); agreement, not provenance (a self-consistent forged results file + stamp over the live tree passes);
 # stamp/results digests are recorded, not re-checkable after the next init wipes <out>.
+# THE FIX REASON (7.29.0, CORE-534a): for a SPEC carrying `incident:` (spec-template-core.mjs specIncident — the reading
+# the pin hashes), AC-1 must also fail for the reported reason: the run's witnessed fix task must check and name the id
+# (fix-task-unavailable), AC-1's matched failed entries must carry per-test messages (fix-messages-unavailable for
+# pharn-json), and ONE message must name the task's error class as a whole token and `<frame-1 path>:<digit>` after a
+# boundary (fix-reason-unmatched) — indexOf over grammar-checked strings, read through per-test-results-core.mjs
+# gateResults (the stamp-bound parse testRecord uses). On GREEN the lock records red_run.fix {ac, incident, task_sha256,
+# messages_sha256} (/7; absent for every other SPEC); --check REDs an incident SPEC without it or naming another id, and
+# a fix on a SPEC without the line, so check-test-stage (lock-red) and the AC gate (ac-never-red) hold it. BOUND: R1 —
+# the test can print the class and a frame itself; reporter text can only add a RED (CORE-533 C8). No command writes
+# an incident SPEC until CORE-534b.
 node pharn/floor/check-ac-tests.mjs <AC-TESTS.md> <SPEC.md> <PLAN.md> [--features-dir <dir>]
 node pharn/floor/check-ac-tests.mjs --spec <SPEC.md>
 node pharn/floor/ac-tests-lock.mjs (--write | --write-bootstrap) <name> [--base <features-dir>]

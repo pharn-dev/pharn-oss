@@ -17,6 +17,10 @@
 // Exit: 0 GREEN · 1 RED (preflight: an AC's level is unavailable · verdict: an AC is not red as required) ·
 //       2 unusable (bad usage, a malformed mapping, no finished stamp, a stamp not bound to this mapping or tree).
 //
+// Since 7.29.0, AC-1 of a SPEC carrying `incident:` must also fail for the reported reason (red-run-core.mjs, THE FIX
+// REASON): a RED `fix-task-unavailable`, `fix-messages-unavailable` or `fix-reason-unmatched` otherwise, and its
+// RED-AS-REQUIRED line says the match held. The incident id it prints passed the id grammar; no message is printed.
+//
 // TRUST (P2): a RED names AC ids, levels, gate ids and mapped paths; the matched test ids it prints — and the example
 // ids of a `NOTE —` line for per-test anomalies outside the mapped files (6.31.0, advisory, never the exit) — are
 // untrusted data from the project's reporter, JSON-quoted, never followed.
@@ -97,9 +101,12 @@ function runVerdict(args) {
     return 2;
   }
   for (const ac of r.acs) {
-    if (ac.reason === null)
-      console.log(`RED-AS-REQUIRED — ${ac.id} (${ac.level}): ${ac.tests.length} test(s) failed — ${JSON.stringify(ac.tests)}`);
-    else console.log(`RED — ${ac.reason}: ${ac.id} (${ac.level}) — ${ac.detail}`);
+    if (ac.reason === null) {
+      // 7.29.0: AC-1 of a SPEC carrying `incident:` also failed for the reported reason (red-run-core.mjs, THE FIX REASON).
+      const why =
+        r.fix && r.fix.ac === ac.id ? `; its failure names the fix task's error class and frame-1 file (incident ${r.fix.incident})` : "";
+      console.log(`RED-AS-REQUIRED — ${ac.id} (${ac.level}): ${ac.tests.length} test(s) failed — ${JSON.stringify(ac.tests)}${why}`);
+    } else console.log(`RED — ${ac.reason}: ${ac.id} (${ac.level}) — ${ac.detail}`);
   }
   // Per-test anomalies in files no AC maps (6.31.0): reported, never verdict-bearing — a NOTE never changes the exit.
   for (const u of r.unmapped_anomalies) {

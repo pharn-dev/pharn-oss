@@ -1,0 +1,23 @@
+{
+  "feature": "loop-fix-entry",
+  "gates": {
+    "format:check": 0,
+    "instruction-growth": 0,
+    "lint": 0,
+    "lint:md": 0,
+    "reconcile": 0,
+    "test": 0,
+    "validate": 0
+  },
+  "verdict": "PASS",
+  "failing_gates": [],
+  "gate_run": {
+    "stamp_sha256": "8befd1a8133148167072e9c3c9ecb8b088accc83f3e74276e70f3aed6f9ad36d",
+    "source": "explicit",
+    "fingerprint": {
+      "algo": "worktree-fingerprint/3+sha256",
+      "final": "acd3ea2d221bfacf9e769dd1867e53ccdd665ef5431f1d6f1625bca90847e9b1"
+    }
+  },
+  "verifiers": { "registered": 0, "findings": [] }
+}

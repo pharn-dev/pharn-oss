@@ -5,15 +5,15 @@
 // Every digest in the lock is computed HERE, never typed by a model (PHARN's own build-loop lesson L22). One lock per
 // feature, with NAMED sections, so later stages extend this record instead of adding a second one (L35).
 //
-// SCHEMA `ac-tests-lock/6` (6.68.0) is what `--write` and `--write-bootstrap` write; `ac-tests-lock/5` (6.36.0),
+// SCHEMA `ac-tests-lock/7` (7.29.0) is what `--write` and `--write-bootstrap` write; `ac-tests-lock/6` (6.68.0), `ac-tests-lock/5` (6.36.0),
 // `ac-tests-lock/4` (6.31.0), `ac-tests-lock/3` (6.20.0), `ac-tests-lock/2` (6.18.0) and `ac-tests-lock/1` (6.17.0) are
 // still READ and checked — a /1 lock never passes `--require-red-run`, /2 and /1 carry no test-infrastructure pin (the
 // AC gate reads that as `test-infra-unpinned`), a /5 pin is judged by what it pinned plus every other allowlisted gate
 // (and the scripts those chain to) only /6 pins, a /4 pin by that plus a non-empty declared gate exclusion, and a /3
 // pin by all of that plus whatever the live tree has that only /4 pins (a chained script, a file a script names, a
-// package-manager config, a `jest` key — `--check` RED, the AC gate `test-infra-unpinned`). /2 to /6 share one closed
-// key set; they differ only in `test_infra`:
-//   schema     "ac-tests-lock/6"
+// package-manager config, a `jest` key — `--check` RED, the AC gate `test-infra-unpinned`). /2 to /7 share one closed
+// key set; they differ only in `test_infra`, and /7 only in `red_run`'s `fix` key (/7 shares /6's pin shape):
+//   schema     "ac-tests-lock/7"
 //   feature    the slug
 //   mode       "test-first" (the AC tests were written before the build and must fail first) | "bootstrap" (a
 //              `spec_kind: test-infra` SPEC: no tests before the build — WEAKER, and the record says so)
@@ -24,7 +24,13 @@
 //   bootstrap  test-first null · bootstrap { spec_kind: "test-infra", levels: [...] } — the SPEC's AC levels, sorted,
 //              which a later stage's post-build evidence is judged against
 //   red_run    null, or (test-first only) the red-run evidence `--record-red-run` writes:
-//              { stamp_sha256, files_sha256, gates: [{ gate, results_sha256 }], acs: [{ id, tests: [...] }] }
+//              { stamp_sha256, files_sha256, gates: [{ gate, results_sha256 }], acs: [{ id, tests: [...] }] }, and under
+//              /7, ONLY for a SPEC carrying `incident:` (7.29.0, red-run-core.mjs THE FIX REASON), also `fix`: exactly
+//              { ac, incident, task_sha256, messages_sha256 } — AC-1 failed naming the fix task's error class and
+//              frame-1 file. Absent for every other SPEC, so a non-fix /7 lock differs from /6 in its schema line
+//              alone. Both digests are RECORDED, not re-checkable (the next init wipes <out>; the task copy is
+//              gitignored run state); `--check` holds only that a SPEC carrying `incident:` has a `fix` naming its id,
+//              and that a SPEC without one has none
 //   test_infra test-first (/6) { levels, gates, chained, configs, script_files, jest, exclude, other_gates,
 //              other_chained } — the TEST-INFRASTRUCTURE PIN ac-test-infra-core.mjs computes: the mapped levels, the
 //              package.json scripts and testResults formats of their gates, the scripts those chain to, the root runner
@@ -36,7 +42,8 @@
 // `--write` always resets `red_run` to null and re-takes the pin: a rewrite means the tests changed, so evidence about
 // the old ones is stale by construction. The pin is taken at `--write`, BEFORE the red run, so the red run runs under
 // the pinned infrastructure and `--record-red-run` (which requires `--check` GREEN) refuses a pin that no longer holds.
-// ROLLING BACK (6.31.0, again at 6.36.0 and 6.68.0): a floor older than 6.68.0 reads a /6 lock as unusable (one older
+// ROLLING BACK (6.31.0, again at 6.36.0, 6.68.0 and 7.29.0): a floor older than 7.29.0 reads a /7 lock as unusable, one
+// older than 6.68.0 a /6 lock (one older
 // than 6.36.0 a /5 lock, one older than 6.31.0 a /4 lock) — `lock-unusable` at the test-stage gate,
 // `ac-tests-modified` at the AC gate, verify FAIL — never as GREEN; a feature pinned under /6 returns to an older floor
 // only by re-running /pharn-test there, which writes its own schema.
@@ -105,7 +112,7 @@ import { fileURLToPath } from "node:url";
 import { matchFrontmatter, readField } from "./frontmatter-core.mjs";
 import { pathsFromPlanFiles } from "./plan-files-core.mjs";
 import { LEVELS, acRowsOf, scopedPath } from "./ac-tests-core.mjs";
-import { specAcceptanceCriteria } from "./spec-template-core.mjs";
+import { INCIDENT_ID_RE, specAcceptanceCriteria, specIncident } from "./spec-template-core.mjs";
 import { RESULTS_GATES } from "./per-test-results-core.mjs";
 import { evaluateRedRun } from "./red-run-core.mjs";
 import { computeTestInfra, pinShapeError, sha256RegularFile, testInfraReds } from "./ac-test-infra-core.mjs";
@@ -114,8 +121,10 @@ import { FEATURE_SLUG_RE } from "./gate-run-core.mjs";
 
 export { sha256RegularFile };
 
-/** The schema `--write` / `--write-bootstrap` write. */
-export const SCHEMA = "ac-tests-lock/6";
+/** The schema `--write` / `--write-bootstrap` write (7.29.0: `red_run.fix`). */
+export const SCHEMA = "ac-tests-lock/7";
+/** The 6.68.0 schema: /7's keys and pin shape, a `red_run` without `fix`. Still read and checked. */
+export const SCHEMA_V6 = "ac-tests-lock/6";
 /** The 6.36.0 schema: /6's keys, a test-infrastructure pin without `other_gates` / `other_chained`. Still read and
  *  checked — and every other allowlisted gate the live tree has reads `unpinned` against it (6.68.0). */
 export const SCHEMA_V5 = "ac-tests-lock/5";
@@ -136,8 +145,13 @@ const CHECK_SPEC_APPROVED = join(dirname(fileURLToPath(import.meta.url)), "check
 /** The lock's closed top-level key set, per schema (L36 — a presence set would admit a variant spelling). */
 export const LOCK_KEYS = Object.freeze(["bootstrap", "feature", "files", "mapping", "mode", "red_run", "schema", "spec", "test_infra"]);
 export const LOCK_KEYS_V1 = Object.freeze(["feature", "files", "mapping", "red_run", "schema", "spec", "test_infra"]);
-/** `red_run`'s closed key set. */
+/** `red_run`'s closed key set: these four under every schema, plus `fix` under /7 for a SPEC carrying `incident:`. */
 export const RED_RUN_KEYS = Object.freeze(["acs", "files_sha256", "gates", "stamp_sha256"]);
+export const RED_RUN_KEYS_FIX = Object.freeze(["acs", "files_sha256", "fix", "gates", "stamp_sha256"]);
+/** The one AC the fix reason is about (red-run-core.mjs, THE FIX REASON): `red_run.fix.ac` must be exactly this. */
+export const FIX_AC = "AC-1";
+/** `red_run.fix`'s closed key set (7.29.0). */
+export const FIX_KEYS = Object.freeze(["ac", "incident", "messages_sha256", "task_sha256"]);
 
 const AC_ID_RE = /^AC-[1-9][0-9]*$/;
 const MAX_TEST_ID = 4096;
@@ -348,9 +362,26 @@ function cleanString(v, max) {
   return true;
 }
 
-/** `red_run`'s shape, closed at every level. A reason string, or null. */
-function redRunShapeError(r) {
-  if (!exactKeys(r, RED_RUN_KEYS)) return `red_run is not exactly {${RED_RUN_KEYS.join(", ")}}`;
+/** `red_run`'s shape, closed at every level, per schema. A reason string, or null. */
+function redRunShapeError(r, schema) {
+  const withFix = schema === SCHEMA && r !== null && typeof r === "object" && Object.hasOwn(r, "fix");
+  const keys = withFix ? RED_RUN_KEYS_FIX : RED_RUN_KEYS;
+  if (!exactKeys(r, keys))
+    return `red_run is not exactly {${keys.join(", ")}}${schema === SCHEMA ? " (plus `fix` for an incident SPEC)" : ""}`;
+  if (withFix) {
+    const x = r.fix;
+    if (
+      !exactKeys(x, FIX_KEYS) ||
+      x.ac !== FIX_AC ||
+      typeof x.incident !== "string" ||
+      !INCIDENT_ID_RE.test(x.incident) ||
+      typeof x.task_sha256 !== "string" ||
+      !HEX64_RE.test(x.task_sha256) ||
+      typeof x.messages_sha256 !== "string" ||
+      !HEX64_RE.test(x.messages_sha256)
+    )
+      return `red_run.fix is not exactly {${FIX_KEYS.join(", ")}} (ac ${JSON.stringify(FIX_AC)}, an incident id, two sha256)`;
+  }
   for (const k of ["stamp_sha256", "files_sha256"]) if (!HEX64_RE.test(r[k] ?? "")) return `red_run.${k} is not a sha256`;
   if (!Array.isArray(r.gates) || r.gates.length === 0) return "red_run.gates is not a non-empty array";
   for (const g of r.gates) {
@@ -398,7 +429,7 @@ function filesShapeError(files) {
 export function lockShapeError(lock, name) {
   if (lock === null || typeof lock !== "object" || Array.isArray(lock)) return "the lock is not a JSON object";
   const v1 = lock.schema === SCHEMA_V1;
-  const known = [SCHEMA, SCHEMA_V5, SCHEMA_V4, SCHEMA_V3, SCHEMA_V2, SCHEMA_V1];
+  const known = [SCHEMA, SCHEMA_V6, SCHEMA_V5, SCHEMA_V4, SCHEMA_V3, SCHEMA_V2, SCHEMA_V1];
   if (!known.includes(lock.schema))
     return `schema is ${JSON.stringify(lock.schema)}, not one of ${known.map((x) => JSON.stringify(x)).join(", ")}`;
   const keys = v1 ? LOCK_KEYS_V1 : LOCK_KEYS;
@@ -419,6 +450,7 @@ export function lockShapeError(lock, name) {
   const pinVersion =
     new Map([
       [SCHEMA, 6],
+      [SCHEMA_V6, 6],
       [SCHEMA_V5, 5],
       [SCHEMA_V4, 4],
       [SCHEMA_V3, 3],
@@ -450,7 +482,7 @@ export function lockShapeError(lock, name) {
   if (fe) return fe;
   if (v1) return lock.red_run === null ? null : `red_run must be null under ${SCHEMA_V1}`;
   if (lock.bootstrap !== null) return "a test-first lock's bootstrap must be null";
-  return lock.red_run === null ? null : redRunShapeError(lock.red_run);
+  return lock.red_run === null ? null : redRunShapeError(lock.red_run, lock.schema);
 }
 
 /** A path's real location when it exists (so `/var/…` and `/private/var/…` agree on macOS), else its resolved form. */
@@ -531,6 +563,7 @@ export function redRunReds(lock, name, base, root, { requireRedRun = false } = {
     const mapped = [...new Set(mappingIds(readFileSafe(resolve(root, join(base, name, MAPPING_NAME))) ?? ""))];
     if (JSON.stringify(lock.red_run.acs.map((a) => a.id)) !== JSON.stringify(mapped))
       reds.push(`red_run's ACs are not ${MAPPING_NAME}'s mapped ACs`);
+    reds.push(...fixReds(lock, name, base, root));
   }
   if (requireRedRun && !lock.red_run) {
     reds.push(
@@ -540,6 +573,22 @@ export function redRunReds(lock, name, base, root, { requireRedRun = false } = {
     );
   }
   return reds;
+}
+
+/** 7.29.0 — the fix rule over a recorded `red_run`: a SPEC carrying `incident:` (spec-template-core.mjs specIncident, the
+ *  reading the pin hashes) needs `red_run.fix` naming its id — a /6 or older lock, or a /7 one without `fix`, is RED; a SPEC without
+ *  the line needs no fix evidence, so a `fix` there is RED too. An unreadable SPEC adds nothing here (the spec pin's
+ *  own checks own it). */
+export function fixReds(lock, name, base, root) {
+  const text = readFileSafe(resolve(root, join(base, name, SPEC_NAME)));
+  if (text === null || !lock.red_run) return [];
+  const inc = specIncident(text);
+  const fix = lock.schema === SCHEMA && Object.hasOwn(lock.red_run, "fix") ? lock.red_run.fix : null;
+  if (inc.present && fix === null)
+    return ["the SPEC carries an `incident:` line, but red_run records no fix-reason match — re-run /pharn-test's red run"];
+  if (inc.present && (!inc.valid || fix.incident !== inc.id)) return ["red_run's fix evidence names an incident other than the SPEC's"];
+  if (!inc.present && fix !== null) return ["red_run carries fix evidence, but the SPEC has no `incident:` line"];
+  return [];
 }
 
 /** PURE: the test-infrastructure pin, recomputed over `root` (ac-test-infra-core.mjs): `{changed, unpinned}` — two fields,
@@ -670,6 +719,7 @@ function recordRedRun(name, base, lockPath, out) {
     files_sha256: filesDigest(lock.files),
     gates: r.gates,
     acs: [...r.acs].sort((a, b) => acNum(a.id) - acNum(b.id)).map((a) => ({ id: a.id, tests: a.tests })),
+    ...(r.fix ? { fix: r.fix } : {}),
   };
   const shape = lockShapeError(lock, name);
   if (shape) {

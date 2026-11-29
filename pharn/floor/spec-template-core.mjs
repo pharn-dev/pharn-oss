@@ -137,6 +137,57 @@ export function specKindOf(rawFrontmatter) {
   const v = lines[0].slice(SPEC_KIND_KEY.length + 1).replace(/^[ \t]+|[ \t]+$/g, "");
   return SPEC_KINDS.includes(v) ? v : null;
 }
+
+/** `incident` (7.29.0, CORE-534a): the fix task's checked incident id, written by a fix SPEC (fix-task.mjs --render
+ *  prints it). Like `spec_kind`, it is read from the RAW frontmatter lines that start `incident:` exactly — one reading,
+ *  which check-spec.mjs's pin hashes and every consumer (red-run-core.mjs, ac-tests-lock.mjs, fix-task.mjs) decides
+ *  from, so what the pin covers and what the verdicts read cannot diverge (the G9 rule). The grammar is
+ *  INCIDENT_ID_RE below, which fix-task-core.mjs imports (one owner: it lives here because every SPEC read needs it, and
+ *  this module must not depend on the fix-task schema file). Contract: pharn-contracts/spec-template.md. */
+export const INCIDENT_KEY = "incident";
+/** The incident id grammar (CORE-468's recommendation, adopted provisionally — CORE-533 DECISION.md D0). */
+export const INCIDENT_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+const INCIDENT_LINE_RE = /^incident:/;
+
+/** The raw frontmatter lines starting `incident:`, a trailing CR removed. check-spec.mjs hashes exactly these, after
+ *  the kind lines, so adding, changing or removing the line after approval is drift. */
+export function incidentLines(rawFrontmatter) {
+  return String(rawFrontmatter)
+    .split("\n")
+    .map((l) => l.replace(/\r$/, ""))
+    .filter((l) => INCIDENT_LINE_RE.test(l));
+}
+
+/** Does the SPEC body OPEN with an `incident:` line? Such a body pins exactly like the same line in the frontmatter, so
+ *  check-spec.mjs REDs it under the existing `kind-in-body` kind (same remedy, same Draft route). */
+export function incidentLineOpensBody(body) {
+  return INCIDENT_LINE_RE.test(String(body).replace(/\r\n/g, "\n"));
+}
+
+/** The SPEC's incident: `{present: false, valid: true, id: null}` with no line; `{present: true, valid: true, id}` for
+ *  one line whose value (spaces and tabs trimmed) matches INCIDENT_ID_RE; else `{present: true, valid: false, id: null}`
+ *  (two lines, or a value outside the grammar). The value is never echoed by a caller (P2). */
+export function incidentOf(rawFrontmatter) {
+  const lines = incidentLines(rawFrontmatter);
+  if (lines.length === 0) return { present: false, valid: true, id: null };
+  if (lines.length > 1) return { present: true, valid: false, id: null };
+  const v = lines[0].slice(INCIDENT_KEY.length + 1).replace(/^[ \t]+|[ \t]+$/g, "");
+  return INCIDENT_ID_RE.test(v) ? { present: true, valid: true, id: v } : { present: true, valid: false, id: null };
+}
+
+/** A SPEC text's body (everything after its frontmatter block), or the whole text with no frontmatter — the split
+ *  check-spec.mjs makes. Read by fix-task.mjs --check-spec (7.29.0), so no second frontmatter reader exists. */
+export function specBody(text) {
+  const src = stripBom(String(text));
+  const m = matchFrontmatter(src);
+  return m ? src.slice(m[0].length) : src;
+}
+
+/** incidentOf over a whole SPEC text (its frontmatter block), or `{present: false, …}` with no frontmatter. */
+export function specIncident(text) {
+  const m = matchFrontmatter(stripBom(String(text)));
+  return m ? incidentOf(m[1]) : { present: false, valid: true, id: null };
+}
 // Exactly `spec_template:` at a line start — the one spelling the field parser reads, so `spec_template :` is a
 // near-miss (legacy), like `spec-template:`. `m`: ^ also matches after \r, U+2028 and U+2029.
 const TEMPLATE_KEY_LINE_RE = /^spec_template:/m;
@@ -709,6 +760,20 @@ export function checkTemplate({ fm, raw, body, firstLine, baseRequired }) {
         ]);
       }
     }
+  }
+
+  // Rule 10 (`incident`, 7.29.0): at most one `incident:` line, its value an incident id (INCIDENT_ID_RE, owned by this
+  // module). Read the SAME way the pin reads it (incidentLines over the raw frontmatter). The value is never
+  // echoed (P2).
+  const incLines = incidentLines(raw);
+  if (incLines.length > 1) {
+    out.push(["incident", `${incLines.length} \`${INCIDENT_KEY}:\` lines — at most one is allowed`]);
+  } else if (!incidentOf(raw).valid) {
+    out.push([
+      "incident",
+      `${INCIDENT_KEY} (${incLines[0].length - INCIDENT_KEY.length - 1} chars) is not an incident id ` +
+        "(letters, digits, `_` and `-`, 1–64) — copy the id the fix task names",
+    ]);
   }
 
   return { findings: out.map(([kind, detail]) => ({ kind, detail })), id: m ? m[1] : "", acCount, required: required.length };

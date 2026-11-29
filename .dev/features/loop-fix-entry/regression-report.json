@@ -1,0 +1,75 @@
+{
+  "base": "455f9d9b480bdbfdafc347bf7c19aaed7c65f372",
+  "inside": [
+    ".claude/commands/pharn-spec.md",
+    ".claude/commands/pharn-test.md",
+    ".dev/features/loop-fix-entry/GRILL.md",
+    ".dev/features/loop-fix-entry/PLAN.md",
+    ".dev/features/loop-fix-entry/REGRESSION.md",
+    ".dev/features/loop-fix-entry/regression-report.json",
+    ".dev/floor/command-hygiene.test.mjs",
+    ".dev/guides/floor-ac-tests.md",
+    ".dev/guides/floor-checks.md",
+    "CHANGELOG.md",
+    "README.md",
+    "SKILLS_VERSION",
+    "pharn-install.json",
+    "pharn/floor/ac-gate-core.test.mjs",
+    "pharn/floor/ac-tests-lock.mjs",
+    "pharn/floor/ac-tests-lock.test.mjs",
+    "pharn/floor/check-red-run.mjs",
+    "pharn/floor/check-red-run.test.mjs",
+    "pharn/floor/check-spec.mjs",
+    "pharn/floor/check-spec.test.mjs",
+    "pharn/floor/check-test-stage.test.mjs",
+    "pharn/floor/fix-task-core.mjs",
+    "pharn/floor/fix-task-core.test.mjs",
+    "pharn/floor/fix-task.mjs",
+    "pharn/floor/fix-task.test.mjs",
+    "pharn/floor/per-test-results-formats.mjs",
+    "pharn/floor/red-run-core.mjs",
+    "pharn/floor/spec-template-core.mjs",
+    "pharn/floor/test-fixtures/fix-task/instruction-like.json",
+    "pharn/floor/test-fixtures/fix-task/unmatched.json",
+    "pharn/floor/test-fixtures/fix-task/valid.json",
+    "pharn/pharn-contracts/ac-tests.md",
+    "pharn/pharn-contracts/fix-task.md",
+    "pharn/pharn-contracts/fix-task.v1.json",
+    "pharn/pharn-contracts/spec-template.md",
+    "pharn/pharn-contracts/test-results-record.md"
+  ],
+  "outside_gates": {
+    "structural:pharn/pharn-review/trust-fence/evals/expected/expected-injection-comment.json": {
+      "base": 0,
+      "head": 0
+    },
+    "tests": {
+      "base": 0,
+      "head": 0
+    },
+    "validate": {
+      "base": 0,
+      "head": 0
+    }
+  },
+  "regressions": [],
+  "pre_existing": [],
+  "verdict": "no-regressions",
+  "per_test": {
+    "gate": "tests",
+    "base": {
+      "passed": 6538,
+      "failed": 0,
+      "skipped": 7,
+      "suite_errors": 0
+    },
+    "head": {
+      "passed": 6544,
+      "failed": 0,
+      "skipped": 1,
+      "suite_errors": 0
+    },
+    "new_failures": [],
+    "still_failing": 0
+  }
+}

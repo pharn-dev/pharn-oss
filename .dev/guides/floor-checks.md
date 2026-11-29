@@ -261,6 +261,34 @@ node pharn/floor/run-marker.mjs --close <pharn-review|pharn-ship> <name>
 node pharn/floor/feature-name.mjs [--fresh]
 ```
 
+## `fix-task.mjs` / `fix-task-core.mjs` — the fix task
+
+```bash
+# THE FIX TASK (added 7.29.0, CORE-534a — the floor layer of `/pharn-loop --fix`; NO COMMAND INVOKES IT YET, the wiring
+# is CORE-534b). Decisions: CORE-533 .dev/features/fix-entry-decision/DECISION.md (D0–D6). Contract:
+# pharn/pharn-contracts/fix-task.md; schema pharn/pharn-contracts/fix-task.v1.json, which fix-task-core.mjs READS and
+# interprets (a closed keyword subset; any other keyword, an open object or an optional property throws at load, lazily,
+# on the first task check — so check-spec.mjs never depends on the file). Closed at every level; no string admits a
+# backtick, a backslash, a C0/C1 control (NUL, CR, LF included), DEL, U+2028 or U+2029 (`forbidden-character`); frame
+# paths repo-relative with no `.`/`..` segment. Refusals are a closed code + a JSON pointer, never a value (L62); keys
+# own-property (L15). The incident id grammar is spec-template-core.mjs INCIDENT_ID_RE (the one owner; the loader throws
+# when the schema's pattern differs). --intake reads the task PATH from pharn/.run/fix-task/path.txt (written with the
+# Write tool — the feature-name.mjs protocol; both write guards admit it in a dev checkout and in an installed project
+# while PHARN works, pinned by fix-task.test.mjs ★ GUARD), stages the bytes and writes the slug candidate `fix-<id>`
+# (lower-cased, `_`→`-`, ≤60) for feature-name.mjs --fresh. --witness binds the staged task to pharn/.run/pharn-loop/<name>/
+# (fix-task.json, then fix-witness.json {schema, incident, sha256} by exclusive create). --render prints the Intent
+# fragment (one fixed sentence + ONE `text fix-task-untrusted-data` fence) and the fixed AC-1 line. --check-spec checks a
+# SPEC holds them (`incident:` = the witnessed id; the fragment once, inside ## Intent; AC-1 at unit|integration). Every
+# write is contained, refuses a non-regular leaf and opens O_NOFOLLOW. The red run's reason check over AC-1 lives in
+# red-run-core.mjs (floor-ac-tests.md) and reads the witness through fix-task-core.mjs readWitnessed. FLOOR: the
+# schema check, the string equalities, the literal match. ADVISORY/BOUNDS: R1 (a test can print the class and frame
+# itself), R3 (a string inside its grammar can still steer a model), R4 (the file is matched, not the line), R6 (the
+# witness is run-writable state: agreement, never provenance). Exit: 0 ok · 1 refused (REFUSED <code>[ at <pointer>]) ·
+# 2 unusable · 3 not a fix feature. Ships: bumps SKILLS_VERSION.
+node pharn/floor/fix-task.mjs --intake
+node pharn/floor/fix-task.mjs (--witness | --render | --check-spec) --feature <name>
+```
+
 ## `check-spec-unscopable.mjs` — criteria no plan may scope
 
 ```bash

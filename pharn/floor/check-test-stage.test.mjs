@@ -26,7 +26,7 @@ const UNIT = "tests/ac/demo.unit.test.js";
 const REACHED = new Set();
 
 /** A templated (or legacy) SPEC from the shipped template, Approved and pinned by check-spec --hash. */
-function specText({ kind = null, legacy = false } = {}) {
+function specText({ kind = null, legacy = false, incident = null } = {}) {
   let t = TEMPLATE.replace(/<!--\s*pharn:guidance[\s\S]*?-->\n?/g, "")
     .replace("spec_id: <name>", `spec_id: ${NAME}`)
     .replace("<the line check-spec.mjs --resolve-template-ref prints>", REF)
@@ -34,6 +34,7 @@ function specText({ kind = null, legacy = false } = {}) {
     .replace(/<[^>\n]+>/g, "filled");
   if (legacy) t = t.replace(/^spec_template:.*\n/m, "");
   if (kind !== null) t = t.replace(/^(spec_id: .*\n)/m, `$1spec_kind: ${kind}\n`);
+  if (incident !== null) t = t.replace(/^(spec_id: .*\n)/m, `$1incident: ${incident}\n`); // 7.29.0: pinned like spec_kind
   const tmp = mkdtempSync(join(tmpdir(), "cts-spec-"));
   try {
     writeFileSync(join(tmp, "SPEC.md"), t);
@@ -80,10 +81,10 @@ const lockPath = (root) => join(fd(root), "AC-TESTS.lock.json");
 const lockCli = (root, args) => spawnSync(process.execPath, [LOCK, ...args], { cwd: root, encoding: "utf8" });
 
 /** A READY test-first world: SPEC, PLAN, mapping, the test file, and a lock carrying a red_run bound to its files. */
-function testFirst() {
+function testFirst({ incident = null } = {}) {
   const root = mkdtempSync(join(tmpdir(), "cts-"));
   mkdirSync(fd(root), { recursive: true });
-  const spec = specText();
+  const spec = specText({ incident });
   writeFileSync(join(fd(root), "SPEC.md"), spec);
   writeFileSync(join(fd(root), "PLAN.md"), planText(pinOf(spec)));
   writeFileSync(join(fd(root), "AC-TESTS.md"), acTests(pinOf(spec)));
@@ -124,6 +125,28 @@ test("READY test-first — the mapping holds against the current SPEC and PLAN, 
     assert.equal(r.code, 0, JSON.stringify(r));
     assert.equal(r.token, "READY test-first");
   });
+});
+
+// ── 7.29.0 (CORE-534a): a SPEC carrying `incident:` — its lock must carry the fix evidence ─────────────────────────────
+
+test("✧ 7.29.0 an incident SPEC's lock without red_run.fix is lock-red (the gate holds the fix rule); with fix naming the id, READY", () => {
+  withWorld(
+    () => testFirst({ incident: "inc_1" }),
+    (root) => {
+      const r = gate(root);
+      expectRed(r, "lock-red");
+      assert.ok(
+        r.child.some((l) => /records no fix-reason match/.test(l)),
+        JSON.stringify(r.child)
+      );
+      const lock = JSON.parse(readFileSync(lockPath(root), "utf8"));
+      lock.red_run.fix = { ac: "AC-1", incident: "inc_1", task_sha256: "c".repeat(64), messages_sha256: "d".repeat(64) };
+      writeFileSync(lockPath(root), JSON.stringify(lock, null, 2));
+      const ready = gate(root);
+      assert.equal(ready.code, 0, JSON.stringify(ready));
+      assert.equal(ready.token, "READY test-first");
+    }
+  );
 });
 
 // ── quick (6.25.0): a spec_kind: quick SPEC reads test-first, EXACTLY like a feature SPEC ───────────────

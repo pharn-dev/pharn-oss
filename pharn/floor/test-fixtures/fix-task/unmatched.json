@@ -1,0 +1,11 @@
+{
+  "schema": "fix-task/1",
+  "incident": "INC-2026-11-0042",
+  "repository": "acme/shop",
+  "production_commit": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "error": { "class": "errors.ValidationError", "code": "E_VALIDATION" },
+  "frames": [{ "path": "lib/validate.ts", "line": 7, "function": null }],
+  "introduced_by": null,
+  "line_untested": null,
+  "fix_must": ["regression-test-fails-first"]
+}
