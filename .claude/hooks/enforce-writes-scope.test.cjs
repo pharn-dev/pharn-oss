@@ -1728,6 +1728,50 @@ test("✧ PIN (worktree-session-root): payloadCwd() is byte-equal in both guards
   assert.equal(body(FIX2), body(HOOK), "change both copies, or neither");
 });
 
+// The LAUNCH and ROOT fallbacks: workTreeRoot() catches every fs error itself, so only a throw from path.dirname()
+// (called outside its try) reaches them. The preload throws for the named directories alone, because the module
+// loader calls path.dirname() on the hook's own file. Each case pins its fallback by a verdict it changes: the
+// nested directory normally resolves to the enclosing git tree (allowed), and with the throw it falls back to the
+// narrower root, so the same write is denied as another tree's (fail-closed).
+function throwDirnamePreload(dirs) {
+  const f = join(tmp(), "throw-dirname.cjs");
+  fs.writeFileSync(
+    f,
+    `const path = require("node:path");\nconst real = path.dirname;\nconst forced = new Set(${JSON.stringify(dirs)});\n` +
+      `path.dirname = (p) => {\n  if (forced.has(p)) throw new Error("forced by the test");\n  return real(p);\n};\n`
+  );
+  return f;
+}
+
+function runFromDir(cwd, payload, nodeArgs) {
+  const env = { ...process.env };
+  delete env.CLAUDE_PROJECT_DIR;
+  return spawnSync(process.execPath, [...nodeArgs, HOOK], { input: JSON.stringify(payload), cwd, encoding: "utf8", env });
+}
+
+test("✧ a throw while finding the LAUNCH tree falls back to the process directory — narrower, so the write is denied", () => {
+  const repo = seedDevRepo(gitRepo());
+  const launch = join(repo, "sub");
+  fs.mkdirSync(launch);
+  const p = { tool_name: "Write", tool_input: { file_path: join(repo, "pharn", "features", "x", "SPEC.md"), content: "x" } };
+  assert.equal(runFromDir(launch, p, []).status, 0, "non-vacuity: without the throw the launch tree is the repository");
+  const r = runFromDir(launch, p, ["--require", throwDirnamePreload([launch])]);
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stderr, /not to the tree this guard judges/);
+});
+
+test("✧ a throw while finding the SESSION tree keeps the launch root — the session's tree is not adopted", () => {
+  const launch = seedDevRepo(fs.realpathSync(tmp()));
+  const repo = seedDevRepo(gitRepo());
+  const session = join(repo, "sub");
+  fs.mkdirSync(session);
+  const p = { tool_name: "Write", tool_input: { file_path: join(repo, "pharn", "features", "x", "SPEC.md"), content: "x" }, cwd: session };
+  assert.equal(runFromDir(launch, p, []).status, 0, "non-vacuity: without the throw the session's tree is adopted");
+  const r = runFromDir(launch, p, ["--require", throwDirnamePreload([session])]);
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stderr, /not to the tree this guard judges/);
+});
+
 test("deny message: the extractor ignores PATH segments, so the tests above are not vacuous", () => {
   // Guards the extractor itself. Both messages embed paths (pharn/.run/writes-scope.json,
   // .claude/hooks/set-writes-scope.cjs); if the anchor were dropped, these would surface as bogus
