@@ -1,6 +1,8 @@
+diff --git a/pharn/LIMITS.md b/pharn/LIMITS.md
+index 68534294..518d373b 100644
 --- a/pharn/LIMITS.md
 +++ b/pharn/LIMITS.md
-@@ -143,10 +143,15 @@
+@@ -143,10 +143,15 @@ A 3-line typo fix still fans out to every lens with a non-empty review set, one
  each loading its lenses' rules + the diff. Tiered loading
  optimizes _within_ one assembly (don't load all rules at once); it does **nothing** about fan-out
  _breadth_. You pay the most for what there is the most of (small changes). This is
@@ -9,7 +11,7 @@
 -named, and every scanner-less lens group receives the whole resolved target, so a large target enters each of
 -those contexts in full (`/pharn-review` Step 1b states it; no cap exists).
 +the largest practical token problem and it is not yet solved. The review set as a whole has one bound, a size
-+rule (7.31.0): `render-review-assignments.mjs` skips a discovered file over 512 KiB and keeps a file named with
++rule: `render-review-assignments.mjs` skips a discovered file over 512 KiB and keeps a file named with
 +`--target` as named, then refuses a resolved target whose files total more than 1 MiB, named files included,
 +unless the run passes `--allow-large-target`, which the assignment record then carries as `total_size_override`.
 +The refusal and the record are floor; that the flag is passed only on a person's answer is advisory

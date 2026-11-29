@@ -1,8 +1,10 @@
 # APPLY — review-target-total-cap (CORE-596), human-only patch
 
-> **STATUS: PENDING.** One patch, `LIMITS.md.patch`, to `pharn/LIMITS.md §3a`. `pharn/LIMITS.md` is one of the four
-> trusted docs; `protect-trusted-paths.cjs` denies the agent's write tools there, and the agent does not route the
-> write through Bash.
+> **STATUS: APPLIED on 2026-11-29, before build Step 0, by the user running the apply script.** The batch orchestrator
+> removed the version number from the script's text before handing it over ("rule (7.31.0):" became "rule:"), so the
+> text survives a renumber; `LIMITS.md.patch` is the diff of the bytes actually applied, and the post-image hash below
+> is the applied file's. One patch, to `pharn/LIMITS.md §3a`. `pharn/LIMITS.md` is one of the four trusted docs;
+> `protect-trusted-paths.cjs` denies the agent's write tools there, and the agent does not route the write through Bash.
 
 ## What it changes
 
@@ -28,9 +30,10 @@ anchors, committed on its own:
 ## Hashes
 
 - pre-image (origin/main at 7.29.0): `76951fe018b96bae2741863adc27451fff9e46831ee0b833d79770c063e28f0c`
-- post-image: `a2d402bb1a0d7bc27bbf654ae519411548bd1efbb7d42fa99cfabb10e3028014`
+- post-image (applied, verified with `shasum -a 256`): `70a665963716c4d77e775ed85a37786b33b54f4a7cca8563b54b002624860182`
+- the agent's original script, with "(7.31.0)" still in the text, produced `a2d402bb…3028014`; not applied.
 
-Verified on a scratch copy of this worktree's `pharn/LIMITS.md`: the script applies once, refuses a second run, and
+Verified before hand-over on a scratch copy of this worktree's `pharn/LIMITS.md`: the script applies once, refuses a second run, and
 refuses while a `baseline.json` exists; `git apply --check` of `LIMITS.md.patch` is clean in the worktree. (The file is
 listed in `.prettierignore` and in markdownlint's ignores, as every trusted doc is.)
 
