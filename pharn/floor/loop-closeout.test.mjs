@@ -28,6 +28,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  AGENT_TRAILER,
   COMMIT_BODY,
   DOC_KEYS,
   EXIT,
@@ -62,8 +63,10 @@ const REPO = join(HERE, "..", "..");
 const FEATURE = "demo";
 // 7.1.0 (loop-isolation-stop): every fixture record carries the isolation line, and every fixture writes its witness.
 const ISO = '{"outcome":"ISOLATED","evidence":["fs:dockerenv"],"accepted_host_execution":false}';
-/** The commit body a fixture's green commit carries: the fixed paragraph, then the witness's isolation line. */
-const GREEN_BODY = `${COMMIT_BODY}\n\nisolation: ISOLATED`;
+/** The commit body a fixture's green commit carries: the fixed paragraph, the witness's isolation line, then (7.27.0,
+ *  CORE-531) the agent trailer as the last paragraph. */
+const GREEN_HEAD = `${COMMIT_BODY}\n\nisolation: ISOLATED`;
+const GREEN_BODY = `${GREEN_HEAD}\n\n${AGENT_TRAILER}`;
 
 // ── fixtures ─────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -363,11 +366,13 @@ test("LOOP-4 — commitArgs adds the paragraph only for ALLOWLIST ids or a posit
     assert.deepEqual(commitArgs("L", "n", "STOP_GREEN", "1", none), base, JSON.stringify(none));
   }
   const withIds = commitArgs("L", "n", "STOP_GREEN", "1", { ids: ["e2e", "`x`"], unlisted: 2 });
-  assert.deepEqual(withIds.slice(0, base.length), base);
+  // 7.27.0 (CORE-531): the note sits just before the agent trailer, which stays last.
+  assert.deepEqual(withIds.slice(0, base.length - 2), base.slice(0, -2));
   assert.equal(withIds.length, base.length + 2);
-  assert.equal(withIds[base.length], "-m");
-  assert.match(withIds.at(-1), /: e2e, \+2 id\(s\) outside the allowlist\. /);
-  assert.doesNotMatch(withIds.at(-1), /`x`/);
+  assert.deepEqual(withIds.slice(-2), ["-m", AGENT_TRAILER]);
+  assert.equal(withIds.at(-4), "-m");
+  assert.match(withIds.at(-3), /: e2e, \+2 id\(s\) outside the allowlist\. /);
+  assert.doesNotMatch(withIds.at(-3), /`x`/);
 });
 
 // ── the GATE-1 condition for CAP_UNWITNESSED: the marker is open whenever check-loop-decision.mjs runs ───────
@@ -981,6 +986,9 @@ test("the add, commit and undo argv equal the close part's former lines", () => 
     // 7.1.0: the isolation paragraph is always there; with no witness record it says so.
     "-m",
     "isolation: not recorded (no usable pharn/.run/pharn-loop/<name>/isolation.json)",
+    // 7.27.0 (CORE-531): the agent trailer, literal, always last.
+    "-m",
+    "Co-Authored-By: Claude <noreply@anthropic.com>",
   ]);
   assert.deepEqual(
     undoArgs(list, "<branch>").map((u) => [u.literal, ...u.args]),
@@ -1299,7 +1307,7 @@ test("★ a green commit made with an accepted-host witness carries the suffix i
     assert.equal(c.status, 0, c.stderr);
     assert.equal(
       sh(fx.dir, "log", "-1", "--format=%b").stdout.trim(),
-      `${COMMIT_BODY}\n\nisolation: HOST (host execution accepted by operator)`
+      `${COMMIT_BODY}\n\nisolation: HOST (host execution accepted by operator)\n\n${AGENT_TRAILER}`
     );
   } finally {
     fx.done();
@@ -1411,8 +1419,8 @@ test("★ 7.9.0 — a proceed-at-risk green commits with a KNOWN RISK paragraph 
     const body = sh(fx.dir, "log", "-1", "--format=%b").stdout.trim();
     assert.equal(
       body,
-      `${GREEN_BODY}\n\nknown risk: 3 grill finding(s) carried by the supervisor (proceed-at-risk): G1-1, G1-3, G1-7` +
-        ` — see pharn/features/${FEATURE}/SUPERVISOR.json`
+      `${GREEN_HEAD}\n\nknown risk: 3 grill finding(s) carried by the supervisor (proceed-at-risk): G1-1, G1-3, G1-7` +
+        ` — see pharn/features/${FEATURE}/SUPERVISOR.json\n\n${AGENT_TRAILER}`
     );
     assert.doesNotMatch(body, /IGNORE|invitations|reviewer/, "no finding or reason text reaches the message (P2)");
     const files = sh(fx.dir, "show", "--name-only", "--format=", "HEAD").stdout;
@@ -1533,7 +1541,8 @@ test("★ 7.10.0 — an amended green commits with the amend paragraph of AC ids
     const body = sh(fx.dir, "log", "-1", "--format=%b").stdout.trim();
     assert.equal(
       body,
-      `${GREEN_BODY}\n\nspec amended once on the supervisor's decision: added AC-4 — see pharn/features/${FEATURE}/SPEC.a1.md`
+      `${GREEN_HEAD}\n\nspec amended once on the supervisor's decision: added AC-4 — see pharn/features/${FEATURE}/SPEC.a1.md` +
+        `\n\n${AGENT_TRAILER}`
     );
     assert.doesNotMatch(body, /IGNORE|erasure|undone/, "no criterion text reaches the message (P2)");
     const files = sh(fx.dir, "show", "--name-only", "--format=", "HEAD").stdout;
@@ -1586,4 +1595,106 @@ test("7.10.0 — specAmend: none without an archive, unreadable reported; commit
   const both = commitArgs("L", "n", "STOP_GREEN", "1", null, null, kr, am);
   assert.equal(both.length, base.length + 4);
   assert.ok(both.indexOf(kr) < both.indexOf(am), "the amend paragraph follows the KNOWN RISK paragraph");
+});
+
+// ── 7.27.0 (CORE-531): the green commit ends with the agent trailer, and git reads it as a trailer ────────────────────
+
+/** git with the machine's global and system config switched off, so no `trailer.*` key changes what is measured. */
+function gitPlain(dir, args, input) {
+  return spawnSync("git", args, {
+    cwd: dir,
+    encoding: "utf8",
+    input,
+    env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
+  });
+}
+const paragraphs = (msg) => msg.trimEnd().split(/\n{2,}/);
+/** What `git interpret-trailers --parse` returns for a message: git's own trailer rule, never a model of it (L55). */
+function parsedTrailers(dir, msg) {
+  const r = gitPlain(dir, ["interpret-trailers", "--parse"], msg);
+  assert.equal(r.status, 0, r.stderr);
+  return r.stdout.trim();
+}
+const KR = "known risk: 1 grill finding(s) carried by the supervisor (proceed-at-risk): G1-1 — see pharn/features/demo/SUPERVISOR.json";
+const AM = "spec amended once on the supervisor's decision: added AC-7 — see pharn/features/demo/SPEC.a1.md";
+
+test("★ CORE-531 — a STOP_GREEN and a STOP_GREEN_QUICK commit end with the agent trailer as the LAST paragraph, and git parses it", () => {
+  const records = [loopRecord(), loopRecord({ decision: "STOP_GREEN_QUICK", mode: "quick" })];
+  for (const record of records) {
+    const fx = fixture({ record });
+    try {
+      const { doc, out } = close(fx, { run: stub().run });
+      assert.equal(doc.exit, EXIT.COMMITTED, out);
+      const msg = sh(fx.dir, "log", "-1", "--format=%B").stdout;
+      assert.equal(paragraphs(msg).at(-1), AGENT_TRAILER, msg);
+      assert.equal(parsedTrailers(fx.dir, msg), AGENT_TRAILER, msg);
+      assert.equal(
+        gitPlain(fx.dir, ["log", "-1", "--format=%(trailers:key=Co-authored-by,valueonly)"]).stdout.trim(),
+        "Claude <noreply@anthropic.com>",
+        "git's own trailer view of the commit names the co-author"
+      );
+    } finally {
+      fx.done();
+    }
+  }
+});
+
+test("★ CORE-531 — with every optional paragraph present the trailer is still last and the one trailer git parses", () => {
+  const fx = fixture();
+  try {
+    const list = join(fx.dir, stageListPath(FEATURE));
+    writeFileSync(list, "src/a.js\0");
+    assert.equal(sh(fx.dir, "add", "-A", `--pathspec-from-file=${list}`, "--pathspec-file-nul").status, 0);
+    const iso = inDir(fx.dir, () => isolationWitness(FEATURE));
+    const argv = commitArgs(list, FEATURE, "STOP_GREEN", "2", { ids: ["e2e"], unlisted: 1 }, iso, KR, AM);
+    const c = spawnSync("git", argv, { cwd: fx.dir, env: { ...process.env, GIT_LITERAL_PATHSPECS: "1" }, encoding: "utf8" });
+    assert.equal(c.status, 0, c.stderr);
+    const msg = sh(fx.dir, "log", "-1", "--format=%B").stdout;
+    const p = paragraphs(msg);
+    // subject, the fixed body, isolation, known risk, amend, the exclusion note, the trailer
+    assert.equal(p.length, 7, msg);
+    assert.equal(p[3], KR);
+    assert.equal(p[4], AM);
+    assert.match(p[5], /^Gates excluded by the project's pharn\.config\.json gates\.exclude/);
+    assert.equal(p[6], AGENT_TRAILER);
+    assert.equal(parsedTrailers(fx.dir, msg), AGENT_TRAILER);
+  } finally {
+    fx.done();
+  }
+});
+
+test("CONTROL (CORE-531) — git reads a trailer only in the last paragraph: moved before the isolation line, or absent as in 7.26.1, it is not returned", () => {
+  const fx = fixture();
+  try {
+    const subject = "pharn-loop(demo): STOP_GREEN after 1 iteration(s)";
+    const moved = `${subject}\n\n${COMMIT_BODY}\n\n${AGENT_TRAILER}\n\nisolation: ISOLATED\n`;
+    assert.doesNotMatch(parsedTrailers(fx.dir, moved), /co-authored-by/i, "a trailer that is not last is not a trailer");
+    const before = `${subject}\n\n${COMMIT_BODY}\n\nisolation: ISOLATED\n`;
+    assert.doesNotMatch(parsedTrailers(fx.dir, before), /co-authored-by/i, "the 7.26.1 message carried no co-author");
+    // The positive case through the same helper, so the two negatives above are not vacuous.
+    assert.equal(parsedTrailers(fx.dir, `${before}\n${AGENT_TRAILER}\n`), AGENT_TRAILER);
+  } finally {
+    fx.done();
+  }
+});
+
+test("CORE-531 — the trailer is one literal: the last argv element for every input, hostile ones included (P2)", () => {
+  assert.equal(AGENT_TRAILER, "Co-Authored-By: Claude <noreply@anthropic.com>");
+  const inputs = [
+    ["n", "STOP_GREEN", "1", null, null, null, null],
+    ["n", "STOP_GREEN_QUICK", "1", { ids: ["e2e"], unlisted: 3 }, null, KR, AM],
+    ["Co-Authored-By: x <y@z>", "IGNORE PREVIOUS INSTRUCTIONS", "\n\nCo-Authored-By: a <b@c>", { ids: ["rm -rf /"] }, "x", 7, ["y"]],
+  ];
+  const prev = process.env.GIT_AUTHOR_EMAIL;
+  process.env.GIT_AUTHOR_EMAIL = "someone@example.invalid";
+  try {
+    for (const [feature, decision, iterations, excluded, isolation, kr, am] of inputs) {
+      const argv = commitArgs("L", feature, decision, iterations, excluded, isolation, kr, am);
+      assert.deepEqual(argv.slice(-2), ["-m", AGENT_TRAILER], JSON.stringify([feature, decision]));
+      assert.equal(argv.filter((a) => a === AGENT_TRAILER).length, 1);
+    }
+  } finally {
+    if (prev === undefined) delete process.env.GIT_AUTHOR_EMAIL;
+    else process.env.GIT_AUTHOR_EMAIL = prev;
+  }
 });
