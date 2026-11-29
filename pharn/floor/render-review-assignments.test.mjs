@@ -34,6 +34,7 @@ import {
   SKIP_REASON_ENUM,
   SCANNER_FAILURE_ENUM,
   MAX_TARGET_FILE_BYTES,
+  MAX_TARGET_TOTAL_BYTES,
   BINARY_SNIFF_BYTES,
   SCANNER_TIMEOUT_BASE_MS,
   SCANNER_TIMEOUT_MS_PER_KIB,
@@ -588,10 +589,11 @@ test("l41/l52: each new default is defined ONCE in code, and the time limit is b
     .split("\n")
     .filter((l) => !l.trimStart().startsWith("//"))
     .join("\n");
-  for (const literal of ["512 * 1024", "= 8000;", "30_000", "SCANNER_TIMEOUT_MS_PER_KIB = 5;"]) {
+  for (const literal of ["512 * 1024", "1024 * 1024", "= 8000;", "30_000", "SCANNER_TIMEOUT_MS_PER_KIB = 5;"]) {
     assert.equal(code.split(literal).length - 1, 1, `${literal} must appear once in code`);
   }
   assert.equal(MAX_TARGET_FILE_BYTES, 524288);
+  assert.equal(MAX_TARGET_TOTAL_BYTES, 1048576);
   assert.equal(BINARY_SNIFF_BYTES, 8000);
   assert.equal(scannerTimeoutMs(0), SCANNER_TIMEOUT_BASE_MS);
   assert.equal(scannerTimeoutMs(2048), SCANNER_TIMEOUT_BASE_MS + 2 * SCANNER_TIMEOUT_MS_PER_KIB);
@@ -817,6 +819,144 @@ test("a NAMED symlinked directory is followed as named, the same way inside and 
     assert.deepEqual(resolveTarget(dir, ["src/link-dir"]), expected, "git route");
     rmSync(join(dir, ".git"), { recursive: true, force: true });
     assert.deepEqual(resolveTarget(dir, ["src/link-dir"]), expected, "walk route");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ═══ review-target-total-cap (CORE-596): a total size cap on the resolved target, with an explicit override ═══
+//
+// Each test names the property it pins; the boundary pair is the control for `>` against `>=`, the flag test the
+// control for "the flag is what lets it through", and the byte-identity test the control for a field leaking into an
+// under-cap record (L60). The cap is never injected: every case runs at the real MAX_TARGET_TOTAL_BYTES (L41).
+
+/** Write `bytes` bytes of short lines — the scanners get through 1 MiB of these well inside their time limit. */
+function padFile(dir, rel, bytes) {
+  writeFileSync(join(dir, rel), "a\n".repeat(Math.floor(bytes / 2)) + (bytes % 2 ? "a" : ""));
+}
+
+/** A fakeRepo whose named target hit.js + miss.js + pad.js totals exactly MAX_TARGET_TOTAL_BYTES + `extra`. */
+function cappedRepo(extra) {
+  const dir = fakeRepo();
+  const small = ["hit.js", "miss.js"].reduce((n, f) => n + readFileSync(join(dir, f)).length, 0);
+  padFile(dir, "pad.js", MAX_TARGET_TOTAL_BYTES - small + extra);
+  return dir;
+}
+const CAPPED = ["hit.js", "miss.js", "pad.js"];
+
+/** The ten keys a record carried before this change, in order — what every under-cap record still carries. */
+const RECORD_KEYS = [
+  "schema",
+  "feature",
+  "generated_by",
+  "target",
+  "skipped",
+  "lenses_registered",
+  "assignments",
+  "unassigned_scanner_bound",
+  "scanner_errors",
+  "scanner_failures",
+];
+
+test("★ CAP boundary — a target of EXACTLY the cap is assigned with no override field; one byte more is refused", () => {
+  const at = cappedRepo(0);
+  const over = cappedRepo(1);
+  try {
+    const ok = renderAssignments("t", { repo: at, target: CAPPED });
+    assert.equal(ok.ok, true, ok.reason);
+    assert.deepEqual(Object.keys(ok.record), RECORD_KEYS, "no total_size_override at the cap");
+    const refused = renderAssignments("t", { repo: over, target: CAPPED });
+    assert.equal(refused.ok, false);
+    assert.match(
+      refused.reason,
+      new RegExp(`is ${MAX_TARGET_TOTAL_BYTES + 1} bytes in 3 file\\(s\\), over the ${MAX_TARGET_TOTAL_BYTES}-byte total cap`)
+    );
+    assert.match(refused.reason, /--allow-large-target/);
+    assert.match(refused.reason, /not a judgment that any file holds nothing worth reviewing/);
+    assert.match(refused.reason, /Narrow the target/);
+    assert.match(refused.reason, /ASK THE HUMAN/);
+  } finally {
+    rmSync(at, { recursive: true, force: true });
+    rmSync(over, { recursive: true, force: true });
+  }
+});
+
+test("★ CAP override — the same over-cap target with allowLargeTarget is assigned, the record carries it, the checker accepts it", () => {
+  const dir = cappedRepo(1);
+  try {
+    const out = renderAssignments("t", { repo: dir, target: CAPPED, allowLargeTarget: true });
+    assert.equal(out.ok, true, out.reason);
+    assert.deepEqual(out.record.total_size_override, { target_bytes: MAX_TARGET_TOTAL_BYTES + 1, cap_bytes: MAX_TARGET_TOTAL_BYTES });
+    assert.deepEqual(Object.keys(out.record), [...RECORD_KEYS, "total_size_override"]);
+    assert.deepEqual(out.record.assignments.find((a) => a.lens === "trust-fence").slice, CAPPED, "the whole target, as before");
+    assert.deepEqual(out.record.scanner_failures, [], "the scanner finished inside its default limit");
+    const scanners = { "secrets-in-code": "scan-code-secrets.mjs", "trust-fence": null };
+    assert.equal(checkRecord(out.record, ["secrets-in-code", "trust-fence"], scanners).ok, true);
+    // A truthy non-boolean is not the flag: only `true` (what the CLI parse yields) overrides.
+    assert.equal(renderAssignments("t", { repo: dir, target: CAPPED, allowLargeTarget: "yes" }).ok, false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("★ CAP byte-identity — under the cap, the record is the same with and without the flag, and carries today's ten keys", () => {
+  const dir = fakeRepo();
+  try {
+    const plain = renderAssignments("t", { repo: dir, target: ["hit.js", "miss.js"] });
+    const flagged = renderAssignments("t", { repo: dir, target: ["hit.js", "miss.js"], allowLargeTarget: true });
+    assert.equal(plain.ok && flagged.ok, true);
+    assert.equal(JSON.stringify(flagged.record, null, 2), JSON.stringify(plain.record, null, 2));
+    assert.deepEqual(Object.keys(plain.record), RECORD_KEYS);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("★ CAP CLI — no flag: exit 1, nothing written; the flag: exit 0, one stderr line, the field; a flag in a --target value is a path", () => {
+  const dir = cappedRepo(1);
+  const targets = CAPPED.flatMap((f) => ["--target", f]);
+  const run = (...extra) =>
+    spawnSync("node", ["pharn/floor/render-review-assignments.mjs", "feat", "--repo", dir, ...targets, ...extra], { encoding: "utf8" });
+  const recordPath = join(dir, "pharn/features/feat/assignments.json");
+  try {
+    const refused = run();
+    assert.equal(refused.status, 1);
+    assert.match(refused.stderr, /^RED — the resolved review target is \d+ bytes in 3 file\(s\), over the 1048576-byte total cap/);
+    assert.equal(existsSync(recordPath), false, "a refusal writes nothing");
+    // `--target --allow-large-target` names a path; it passes no override (no such path exists, so the target is the
+    // same three files), and the run is still refused.
+    const asValue = run("--target", "--allow-large-target");
+    assert.equal(asValue.status, 1, "a flag in a value position is not the flag");
+    assert.equal(existsSync(recordPath), false);
+    const allowed = run("--allow-large-target");
+    assert.equal(allowed.status, 0, allowed.stderr);
+    assert.match(allowed.stderr, /--allow-large-target let it through, and the record carries it as total_size_override\./);
+    assert.deepEqual(JSON.parse(allowed.stdout), { lenses: 2, target: 3, skipped: 0, unassigned_scanner_bound: 2, scanner_failures: 0 });
+    assert.deepEqual(JSON.parse(readFileSync(recordPath, "utf8")).total_size_override, {
+      target_bytes: MAX_TARGET_TOTAL_BYTES + 1,
+      cap_bytes: MAX_TARGET_TOTAL_BYTES,
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("★ CAP diff branch — with no --target, an over-cap merge-base diff is refused the same way", () => {
+  const dir = fakeRepo();
+  const git = (...a) => execFileSync("git", a, { cwd: dir, stdio: "pipe", encoding: "utf8" });
+  try {
+    git("init", "-q", ".");
+    git("config", "user.email", "t@t");
+    git("config", "user.name", "t");
+    git("add", "-A");
+    git("commit", "-q", "-m", "seed");
+    padFile(dir, "big-a.js", MAX_TARGET_FILE_BYTES); // each file passes the per-file cap; together they do not
+    padFile(dir, "big-b.js", MAX_TARGET_FILE_BYTES);
+    writeFileSync(join(dir, "c.js"), "c\n");
+    git("add", "-A");
+    const out = renderAssignments("t", { repo: dir, target: [] });
+    assert.equal(out.ok, false);
+    assert.match(out.reason, new RegExp(`is ${2 * MAX_TARGET_FILE_BYTES + 2} bytes in 3 file\\(s\\), over the`));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

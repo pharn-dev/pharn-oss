@@ -4,7 +4,8 @@
 //
 // INPUT: the assignments.json pharn/floor/render-review-assignments.mjs emits (contract documented in
 // that file's header and here — deliberately NOT a pharn-contracts/ schema; see THE DEFERRED CONTRACT
-// below). Six invariants, all primitive #3 (enum / regex / set membership, ARCHITECTURE §2):
+// below). Ten invariants (I1–I10; this line read "Six" from I7 on), all primitive #3 (enum / regex / set
+// membership, ARCHITECTURE §2):
 //
 //   I1 registered-lens CLOSURE  — the record's lens set EQUALS count-lenses.mjs's registered set, BOTH
 //                                 directions. A closure assertion, not a per-member presence set: a
@@ -16,7 +17,7 @@
 //   I4 NON-VACUITY              — an empty `target` is RED. Without this, I1–I3 are all true for free
 //                                 over an empty domain and a suppressed emission is indistinguishable
 //                                 from a clean run (L34). This is the fail-CLOSED direction and it is
-//                                 the reason the other five are worth anything.
+//                                 the reason the others are worth anything.
 //   I5 basis enum               — each `basis` ∈ BASIS_ENUM; a `scanner-bound` entry names a scanner the
 //                                 lens-scanner-map actually BINDS (membership, not merely a non-empty
 //                                 string — the weaker form let a record cite a nonexistent scanner and
@@ -34,6 +35,12 @@
 //                                 on that very scanner, its slice EMPTY and `scanner_errors` naming it for
 //                                 EVERY target file — a failed spawn produced no verdict for any file
 //                                 (review-fanout).
+//   I10 total-size override     — `total_size_override` is OPTIONAL (review-target-total-cap): the emitter writes it
+//                                 only when `--allow-large-target` let a target over its total size cap through.
+//                                 When present it is exactly {target_bytes, cap_bytes}, both positive safe integers,
+//                                 target_bytes > cap_bytes. Absent is every under-cap record, so a DELETED field is
+//                                 indistinguishable from an under-cap run, and the sizes are not re-read from disk
+//                                 (L42: the target may have changed since emission).
 //   I8 and I9 are REQUIRED, like I7's field: an absent field is not "nothing skipped" / "nothing failed". A
 //   record written before review-fanout lacks both and REDs here, and the message says the record predates
 //   them. Nothing re-checks an old record: /pharn-review runs this on the record it has just emitted.
@@ -391,6 +398,31 @@ export function checkRecord(record, registeredLenses, scanners) {
         ok: false,
         code: 1,
         reason: `I9 scanner-failures: lens ${quoted(f.lens)} failed, but scanner_errors omits target file(s) ${quoted(unrecorded.slice(0, 5))} — a failed spawn leaves every file unverdicted.`,
+      };
+    }
+  }
+
+  // --- I10 total-size override: OPTIONAL; when present, exactly {target_bytes, cap_bytes}, target over cap ---
+  if (Object.prototype.hasOwnProperty.call(record, "total_size_override")) {
+    const o = record.total_size_override;
+    const shape = "an object holding exactly `target_bytes` and `cap_bytes`, both positive safe integers";
+    if (!o || typeof o !== "object" || Array.isArray(o)) {
+      return { ok: false, code: 1, reason: `I10 total-size-override: the field is ${quoted(o)}, not ${shape}.` };
+    }
+    const keys = Object.keys(o).sort();
+    if (keys.length !== 2 || keys[0] !== "cap_bytes" || keys[1] !== "target_bytes") {
+      return { ok: false, code: 1, reason: `I10 total-size-override: the field has keys ${quoted(keys)}, not ${shape}.` };
+    }
+    for (const k of ["target_bytes", "cap_bytes"]) {
+      if (!Number.isSafeInteger(o[k]) || o[k] <= 0) {
+        return { ok: false, code: 1, reason: `I10 total-size-override: \`${k}\` is ${quoted(o[k])}, not a positive safe integer.` };
+      }
+    }
+    if (o.target_bytes <= o.cap_bytes) {
+      return {
+        ok: false,
+        code: 1,
+        reason: `I10 total-size-override: \`target_bytes\` ${o.target_bytes} is not over \`cap_bytes\` ${o.cap_bytes} — the emitter writes the field only for a target over the cap.`,
       };
     }
   }
