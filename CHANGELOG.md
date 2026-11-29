@@ -53,6 +53,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   of a push token (`permissions:`, `persist-credentials: false`), not the floor (`docs/pipeline.md`, "Publishing a
   green branch"). The checks show agreement, never provenance: the closeout document is git-ignored state a shell
   command can rewrite. The run summary names the line on a committed result.
+
 - 2026-11-29: **A decision record for how a production error enters `/pharn-loop` as a fix task (CORE-533, epic
   CORE-492).** `.dev/features/fix-entry-decision/DECISION.md` sets out the decisions, each checked against the code at
   7.27.1. A fix run is a `--quick` loop whose SPEC is written from a checked task. The floor writes its first criterion.
