@@ -212,6 +212,9 @@ node pharn/floor/check-loop-decision.mjs <LOOP.md>
 # tests are always staged; a snapshot miss (no marker, one older than 24 h, no record, another base) leaves nothing out
 # and is reported, never refused (GATE 1, Q1); a reader that throws crashes the close before the branch step. The
 # commit's second paragraph no longer cites `approved_by: model`, a field the closeout never reads.
+# 7.27.0 (CORE-531): the commit message's LAST paragraph is always AGENT_TRAILER, a constant
+# `Co-Authored-By: Claude <noreply@anthropic.com>` (why it is name-less and last: the constant's header), so pharn-ci
+# judges a PR from the branch an agent's. Add any new paragraph BEFORE it, or git stops reading it as a trailer.
 node pharn/floor/loop-closeout.mjs --feature <name> --base <40-hex> [--after-repair]
 node pharn/floor/ship-closeout.mjs --feature <name>
 ```
