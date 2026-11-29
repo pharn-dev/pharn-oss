@@ -12,11 +12,11 @@
   "verdict": "PASS",
   "failing_gates": [],
   "gate_run": {
-    "stamp_sha256": "a2b30568e4c45f4150ef7c44c885cfc9d1776ac06e2d3ee5f8888a1c683b588a",
+    "stamp_sha256": "e636afdd77a60b2df2756210f44b3d2eff3774cfb85a544889503da3c104d339",
     "source": "explicit",
     "fingerprint": {
       "algo": "worktree-fingerprint/3+sha256",
-      "final": "9927fb7c90be0b0b0f35ffaa6f4582776f73483898ff11605a36e60bda7b0f7f"
+      "final": "bb3bc7b0403359e09f728782026b36e5635167e129ef3bbd4b971c0de59688e8"
     }
   },
   "verifiers": {

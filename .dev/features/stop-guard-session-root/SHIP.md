@@ -21,6 +21,10 @@ reduce to "remember next time".
 
 deferred: none
 
+Renumbered after GATE 2: `main` merged 7.27.0 (#508) while this PR was open, so `origin/main` was merged in
+(`9b502f37`), this release became 7.27.1 (CHANGELOG, `SKILLS_VERSION`, README badge, guide note, manifest), and verify
+re-ran on the merged tree: PASS (VERIFY.md run 2). `PLAN.md` keeps its planned number, 7.26.3, as written at GATE 1.
+
 GATE 2 decision: the human asked to "check and merge" and "make it done" — merge after CI is green.
 
 Chain ran; the named floor verdicts are as shown — this is NOT a judgment that the increment is good or wise; that is
