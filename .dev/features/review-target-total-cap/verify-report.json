@@ -1,0 +1,26 @@
+{
+  "feature": "review-target-total-cap",
+  "gates": {
+    "format:check": 0,
+    "instruction-growth": 0,
+    "lint": 0,
+    "lint:md": 0,
+    "reconcile": 0,
+    "test": 0,
+    "validate": 0
+  },
+  "verdict": "PASS",
+  "failing_gates": [],
+  "gate_run": {
+    "stamp_sha256": "3f86b04ff9a2cb624099b2d0ffa6f4fe13ab7f6d9b4c78936ee2faea6e22781e",
+    "source": "explicit",
+    "fingerprint": {
+      "algo": "worktree-fingerprint/3+sha256",
+      "final": "e64df1fb25dd72f0d67d99be567ca6979d8a7f2e4351968f17e216e6277d97ec"
+    }
+  },
+  "verifiers": {
+    "registered": 0,
+    "findings": []
+  }
+}
