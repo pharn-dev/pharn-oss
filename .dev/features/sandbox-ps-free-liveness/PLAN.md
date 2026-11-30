@@ -96,6 +96,24 @@ direction; a beat could only confirm what it already assumes). run-gates and sta
   proves a runner alive but cannot prove one dead (a stopped or starved runner also stops beating), and reading a live
   runner as dead starts a takeover beside it, the unsafe direction. Not exercised in the measured sandbox runs (no loop
   reached regress or verify). Named follow-up `stage-direct-ps-free-liveness`, to reopen on an observed stuck resume.
+- **Are these degraded paths hit by a NORMAL sandboxed loop? No — only with a leftover or stale record** (GATE 1
+  condition (a); the probe record says both paths "were not exercised", `.dev/measurements/sandbox-probe-2026-11-29.md`
+  :139-140, and that they "lose their `ps` checks", :377-379 — read against the code this run):
+  - stage-direct, fresh call (`stage-direct.mjs:1046-1066`): an earlier run whose `result.json` is bound is skipped
+    before any liveness read (`ps = null`), and every normal runner writes its result LAST. The `ps` read is reached
+    only for an earlier run with NO result (a crashed or killed runner). Even then a dead pid reads dead by `kill(pid, 0)`
+    alone; only a pid the OS REUSED reads alive without `ps` (refuse `in-flight`). Resume / wait (`:961-968`): while
+    the runner runs it is alive with or without `ps` (correct: wait); when it finishes, the wait reads the result first.
+    Without `ps` the one difference is a runner that died with no result while its parent call still waits (a zombie
+    reads alive by `kill 0`): that call waits out its budget (exit 5) and the next resume line, a new process, takes
+    over — one extra wait, on a crash only. The existing test `with no \`ps\` on PATH (in-process)`
+(`stage-direct.test.mjs:3128`) pins these readings.
+  - run-gates' reap (`reapOrphanGroup` / `reapLeftoverGate`): reached only under a STALE `<out>/lock` with a
+    `lock.child` present, i.e. a run-gates killed mid-gate (a harness SIGKILL; the Bash tool's timeout backgrounds a
+    call, it does not kill it). A normal loop's gate runs end normally and remove `lock.child`. The one routine kill —
+    the loop stop's `--abort` of a still-running entry runner — now stops the gate group itself, and the next
+    `--start` deletes `pharn/.run/pharn-entry/` with `rmSync`, not through the reap.
+  - So neither refusal fires on every stage of a normal run; the cost appears only after a crash or a pid reuse.
 
 ## Applied lessons
 
