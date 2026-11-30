@@ -23,6 +23,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
      `npm run check:changelog` holds this file's shape; the CI step "CHANGELOG per-PR entry check" holds
      each PR's diff. Details and known costs: CONTRIBUTING.md, "CHANGELOG entries". -->
 
+## [7.30.1] - 2026-11-30
+
+### Fixed
+
+- 2026-11-30: **`pharn/LIMITS.md` §6 and §7 now say what `pharn status` reports from pharn-cli 0.23.0 on: a project
+  settings file that sets `"disableAllHooks": true`, and a write guard wired without `"onFailure": "block"`
+  (CORE-594).** §6 had said that in an install nothing PHARN ships checks either settings file. It now says that
+  `pharn status` prints a `HOOKS OFF` line for each project file whose `disableAllHooks` is exactly `true`, that
+  `pharn status --strict` exits 1 on it, and gives the bounds. It reads only `.claude/settings.json` and
+  `.claude/settings.local.json`, never `~/.claude/settings.json`. It judges each file's own value, not the merged
+  one, and reads neither file under `--no-drift`. It is a report, not a guard, so a key added after the run is not
+  seen. §7's `onFailure` bullet gains the matching `FAIL-OPEN` report, for a hook the shipped `settings.json` wires
+  with `"onFailure": "block"` and a project file wires without it, with the same bounds. The `Stop` hook is never
+  reported. The text describes a session with no sandbox profile, since PHARN ships none. A human applied the edit
+  from `.dev/features/hook-wiring-flags/proposed/`, after rebasing the patch onto 7.29.1 (hunk headers only) and
+  re-reading its claims at pharn-cli `v0.23.0`. No guarantee is added to either section.
+
 ## [7.30.0] - 2026-11-29
 
 ### Added
