@@ -18,6 +18,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync, execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -630,13 +631,103 @@ test("style probe (grill G1): a BENIGN render is markdownlint-clean under this r
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });
 
+// ── total_size_override (review-override-render, CORE-617) ─────────────────────────────────────────────────────────
+// AC2's byte identity is pinned against the renderer as it was BEFORE the override line existed: the two digests below
+// were taken by running this test against origin/main's render-review.mjs (a5a10181), before the edit. A change to an
+// override-free render turns them red, which is the point; a deliberate change to the render updates them with it.
+const sha256 = (s) => createHash("sha256").update(s).digest("hex");
+const DIGEST_DEFAULT = "2c174ed8e3d0878778971fffb8f0055ec8c90944e569832ce98dba6a122f9a29";
+const DIGEST_HOSTILE = "7ac1252319bbfe8eddbf632b3aad16068ca22d30e3b407f30b3b35b7dd3b6ce6";
+
+test("★ AC2 byte identity: a record with no total_size_override renders exactly as before the override line existed", () => {
+  assert.equal(sha256(render()), DIGEST_DEFAULT, "the default render");
+  assert.equal(sha256(hostileRender()), DIGEST_HOSTILE, "the hostile render (every section, ten payloads)");
+});
+
+// The expected lines are hand-written literals, never computed through totalSizeOverrideProblem (L74).
+const OVERRIDE_LINE =
+  "Total size: the target is 1048577 bytes, over the 1048576-byte total cap; `--allow-large-target` let it through " +
+  "(the record's `total_size_override`).";
+const MALFORMED_LINE =
+  "Total size: the record's `total_size_override` is not in the shape the emitter writes, so nothing from it is rendered " +
+  "(`check-review-assignments.mjs` I10 refuses this record).";
+
+test("★ AC1: a well-formed override renders ONE line with both byte figures and the flag, right after the Target line, outside any fence", () => {
+  const md = render({ assignments: ASG({ total_size_override: { target_bytes: 1048577, cap_bytes: 1048576 } }) });
+  const outside = outsideFences(md);
+  assert.equal(outside.filter((l) => l === OVERRIDE_LINE).length, 1, "the line, once, outside every fence");
+  const lines = md.split("\n");
+  const at = lines.indexOf(OVERRIDE_LINE);
+  assert.match(lines[at - 2], /^Target: 1 file resolved\. /, "directly after the Target line (blocks are blank-line separated)");
+  // The ONLY difference from the override-free render is that one block: remove it and the bytes are AC2's.
+  assert.equal(md.replace(OVERRIDE_LINE + "\n\n", ""), render(), "the override adds exactly one block and changes nothing else");
+  assert.equal(sha256(md.replace(OVERRIDE_LINE + "\n\n", "")), DIGEST_DEFAULT);
+  // Other figures render their own digits (the line is built from the record, not a constant).
+  const big = render({ assignments: ASG({ total_size_override: { target_bytes: 7340033, cap_bytes: 1048576 } }) });
+  assert.ok(big.includes("the target is 7340033 bytes, over the 1048576-byte total cap"));
+});
+
+test("★ AC3: a malformed override renders the fixed line and nothing from the field — no number, no key, no value — and never throws", () => {
+  const h = JSON.parse('{"toString":1}');
+  assert.throws(() => String(h), TypeError, "control: String() really throws on it");
+  // The checker's own i10_shape set plus near-misses; each value carries a distinctive marker that must not appear.
+  const cases = [
+    null,
+    [3145731, 1048576],
+    "zz_string_value",
+    { target_bytes: 3145731 },
+    { target_bytes: 3145731, cap_bytes: 1048576, zz_extra_key: true },
+    { target_bytes: "3145731", cap_bytes: 1048576 },
+    { target_bytes: 3145731.5, cap_bytes: 1048576 },
+    { target_bytes: 3145731, cap_bytes: 0 },
+    { target_bytes: 3145731, cap_bytes: -7340033 },
+    { target_bytes: 7340033, cap_bytes: 7340033 },
+    { target_bytes: 10, cap_bytes: 7340033 },
+    { target_bytes: 2 ** 53 + 2, cap_bytes: 1048576 },
+    { target_bytes: h, cap_bytes: 3145731 },
+    h,
+    { zz_extra_key: 3145731, cap_bytes: 1048576 },
+  ];
+  for (const value of cases) {
+    const md = render({ assignments: ASG({ total_size_override: value }) });
+    const tag = JSON.stringify(value);
+    assert.equal(outsideFences(md).filter((l) => l === MALFORMED_LINE).length, 1, `fixed line for ${tag}`);
+    assert.ok(!md.includes("Total size: the target is"), `no figure line for ${tag}`);
+    for (const marker of ["3145731", "7340033", "9007199254740994", "zz_string_value", "zz_extra_key", "toString"])
+      assert.ok(!md.includes(marker), `${marker} from ${tag} reached the render`);
+    // Nothing invented and nothing repaired: removing the fixed line gives AC2's bytes.
+    assert.equal(md.replace(MALFORMED_LINE + "\n\n", ""), render(), `only the fixed line is added for ${tag}`);
+  }
+});
+
+test("★ L15: an override on the record's PROTOTYPE (not an own field) is absent — no line", () => {
+  const inherited = Object.assign(Object.create({ total_size_override: { target_bytes: 1048577, cap_bytes: 1048576 } }), ASG());
+  assert.equal(inherited.total_size_override.target_bytes, 1048577, "control: the property IS reachable by a plain read");
+  const md = render({ assignments: inherited });
+  assert.ok(!md.includes("Total size:"));
+  assert.equal(sha256(md), DIGEST_DEFAULT);
+});
+
+test("★ the override needs a usable record: with no usable assignments.json it is not rendered (the summary says so)", () => {
+  const md = render({ assignments: { total_size_override: { target_bytes: 1048577, cap_bytes: 1048576 } } });
+  assert.ok(md.includes("No usable `assignments.json`"));
+  assert.ok(!md.includes("Total size:"));
+});
+
 // ── LOAD GRAPH (grill G4) ───────────────────────────────────────────────────────────────────────────────────────────
+// The title predates CORE-617 and is kept as it was so the test keeps its identity; since CORE-617 the set below also
+// names check-review-assignments.mjs (I10's one copy, L35).
 test("★ LOAD GRAPH — runtime-floor first, then quote-core, gate-run-core and merge-findings, and node builtins only", () => {
   const src = readFileSync(CLI, "utf8");
   // A side-effect import has no `from`; a named one may span lines. Neither form can cross a `;`.
   const imports = [...src.matchAll(/^import\s+(?:[^;"']*?\s*from\s*)?["']([^"']+)["'];/gm)].map((m) => m[1]);
   assert.equal(imports[0], "./runtime-floor.mjs", "the Node-version refusal loads before anything else");
+  // check-review-assignments.mjs (CORE-617, L35) loads render-review-assignments.mjs and node:child_process
+  // transitively; this module imports neither builtin itself and calls no process-spawning function.
+  assert.ok(!imports.includes("node:child_process"), "no direct child_process import");
+  assert.ok(!/\b(?:spawn|spawnSync|exec|execSync|execFile|execFileSync|fork)\s*\(/.test(src), "no process-spawning call");
   assert.deepEqual(imports.filter((p) => !p.startsWith("node:")).sort(), [
+    "./check-review-assignments.mjs",
     "./gate-run-core.mjs",
     "./merge-findings.mjs",
     "./quote-core.mjs",

@@ -23,6 +23,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
      `npm run check:changelog` holds this file's shape; the CI step "CHANGELOG per-PR entry check" holds
      each PR's diff. Details and known costs: CONTRIBUTING.md, "CHANGELOG entries". -->
 
+## [7.32.1] - 2026-11-30
+
+### Changed
+
+- 2026-11-30: **REVIEW.md now says when a review target went over the 1 MiB total size cap and `--allow-large-target`
+  let it through (CORE-617).** Since 7.31.0 the assignment record carries
+  `total_size_override: {target_bytes, cap_bytes}` for such a run, and stderr says so, but
+  `pharn/floor/render-review.mjs` never read the field. A person reading only REVIEW.md could not tell the target was
+  over the cap, or by how much.
+  - With the field present and well formed, the `## Assignment summary` gains one line after the `Target:` line: the
+    target's bytes, the cap's bytes, and that `--allow-large-target` let it through.
+  - With no field, REVIEW.md is byte-identical to before. A test pins the SHA-256 of two renders taken from the renderer
+    as it stood before the change (unchanged since 7.31.0).
+  - With a malformed field, the line says the field is not in the shape the emitter writes and that I10 refuses the
+    record. It shows no number, key or value from the field, and repairs nothing (a numeric string is not read as a
+    number).
+  - The shape test exists once: `pharn/floor/check-review-assignments.mjs` exports I10's test as
+    `totalSizeOverrideProblem()`, `checkRecord` calls it with its reasons unchanged, and the renderer imports it. So
+    the renderer now loads the checker and, through it, the emitter module and `node:child_process`; it calls no
+    process-spawning function. The figures are shown only when the shape test passes, and the renderer prints them as
+    digits.
+  - CORE-596's review raised this, and its plan deferred it as a follow-up. Bound: the line shows what the record says.
+    It does not re-measure the target, and it cannot tell who passed the flag.
+
 ## [7.32.0] - 2026-11-30
 
 ### Added
