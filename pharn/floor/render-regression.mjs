@@ -285,6 +285,17 @@ export function renderDone({ feature, base, baseSource = null, report, scope, pr
     }
   }
 
+  // 7.32.0 (CORE-616) — the report's `base_checkout: "clone"`: fixed text only, keyed by the closed member (no path).
+  if (progress.baseCheckout === "clone") {
+    out.push(
+      "base checkout: a `git clone --shared` of the repository, because `git worktree add` failed (as it does under " +
+        "Claude Code's sandbox, which refuses `.git/worktrees/`). Same commit and tracked tree; NOT carried: the repository's own `.git/config` (a local " +
+        "`core.autocrlf` or `filter.*`), `.git/info/attributes` and `info/exclude`, and its hooks (the clone runs the " +
+        "user's `init.templateDir` hooks instead).",
+      ""
+    );
+  }
+
   if (installFailed) {
     // Already rendered above, before the verdict — no redundant install-info line here.
   } else if (be && be.reused) {
