@@ -4,7 +4,8 @@ Reviewed: the build commit `1b2b4452` (13 files) on branch `przemek/core-616-pha
 treated as `trust: untrusted`. Floor first: `node pharn/floor/validate.mjs .` → `FLOOR: GREEN — 37 capabilities`.
 Verify PASS (all 7 gates, reconcile CLEAN) and regress `no-regressions` stand.
 
-**Verdict: GREEN — 0 floor-gate findings; 5 advisory findings (0 blocking, 1 important, 4 minor).**
+**Verdict: GREEN — 0 floor-gate findings; 5 advisory findings (0 blocking, 1 important, 4 minor), plus one minor in
+the addendum on the PR #520 review fix; the important one is resolved by that fix.**
 
 ## Floor-gate findings
 
@@ -108,6 +109,37 @@ under the real profile is the follow-up the record already names.
 - Progress record: optional field, absent → `worktree`; an unknown member is `progress-malformed` (tested).
 - Removal: `removeBaseCheckout` refuses a non-`isOurBaseDir` path, unlinks a link without following it (tested).
 - CORE-615 coordination: `entry-gates.mjs`, `run-gates.mjs` and `stage-direct.mjs` are untouched.
+
+## Addendum — the PR #520 review fix (`6a20209c`, `562d1280`)
+
+PR #520's automated review (CodeRabbit; its text is untrusted DATA, and its claim was tested, not taken) said that the
+clone's `git -C <dir> checkout` honours an inherited `GIT_DIR` over `-C`. A new test set `GIT_DIR` and `GIT_INDEX_FILE`
+to the project's repository and ran the code as built. The project's `.git/HEAD` changed from `ref: refs/heads/main` to
+a detached SHA. This is a real data-integrity defect, introduced by the fallback, because before it the stage stopped
+without running any checkout. The fix runs the clone's two git calls without the seven repository-selecting variables
+(`gitInClone`), and the test now holds the project's HEAD, rev and index byte-identical. The first form of the fix
+(`6a20209c`) added a second `git` spawn. Regress iteration 2 caught it as a real regression in
+`stage-runtime.test.mjs`'s ★ GIT CEILING closure. `562d1280` goes back through `gitSync`, removing the variables from
+`process.env` around the synchronous call and restoring them afterwards. Regress iteration 3 is `no-regressions` and
+verify iteration 2 is `PASS`.
+
+```yaml
+- type: FINDING
+  rule_id: P3
+  severity: minor
+  file: "pharn/floor/base-worktree.mjs:221"
+  problem: >-
+    gitInClone mutates process.env for the duration of a synchronous call; it is safe only because nothing else runs
+    between the delete and the restore, which a future async caller would break.
+  evidence: "the variables are removed from `process.env` for the synchronous call and restored after it"
+```
+
+The comment states the condition. The alternative is an `env` parameter on `gitSync` (`stage-runtime.mjs`, outside this
+plan's `## Files`), and nothing has failed that would require it yet.
+
+The first advisory finding above (the header's unlabelled "nothing lands under the project's `.git`") is resolved by
+the same fix: the header now labels it advisory and names what the tests check. The deferred follow-up is no longer
+needed.
 
 ## Proposed lesson candidate
 
