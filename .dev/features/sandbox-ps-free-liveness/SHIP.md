@@ -1,0 +1,48 @@
+# SHIP — sandbox-ps-free-liveness (Linear CORE-615)
+
+Stages run, in order: `/pharn-dev-plan` → GATE 1 → `/pharn-dev-grill` → `/pharn-dev-build` → `/pharn-dev-regress` →
+`/pharn-dev-verify` (attempts 1 and 2 FAIL, environmental — see below) → `/pharn-dev-review` → GATE 2 (fix) →
+`/pharn-dev-build` (fix round) → `/pharn-dev-regress` → `/pharn-dev-verify` (attempt 3) → `/pharn-dev-review`
+(re-review of the delta). The run ended at **GATE 2**. The verdicts below are the fix round's.
+
+**Both gates were decided by the orchestrator (a model) under the user's delegation, never by a human.** GATE 1: the
+orchestrator approved the plan with two conditions — (a) a plan line on whether stage-direct's and run-gates'
+degraded no-`ps` paths are hit by a normal sandboxed loop (answered in `PLAN.md`: no, only after a crash or a pid
+reuse), (b) tests leave no process behind on failure and are load-tolerant (bystanders started through an exiting
+launcher and killed by group in `finally`, each with a 180 s self-exit; seq-based beat check, until-loops with
+ceilings). Its answers: stage-direct stays degraded, run-gates' macOS reap stays degraded with the Linux `/proc` route
+a named follow-up, version 7.31.1. GATE 2: pre-decided as "fix every review finding that is a real defect, then
+ship"; the fix round below resolved them.
+
+verdict-grill: exit 0
+verdict-build: exit 0
+verdict-regress: no-regressions
+verdict-verify: PASS
+run-ended: GATE 2
+
+- Grill (advisory): `GRILL.md` — four concerns (worker error handling, polling for the first beat and a 10 s window,
+  an L80 fixture with `pharn/.run/` visible to git, a guarantee-audit wording), all folded into the build before the
+  anchor (`PLAN.md` § Grill folded in).
+- Build: the beat worker and its two-read decision, the `ps`-free gate-group route through run-gates' `lock.child`
+  read after the freeze, headers, ★ AC1 (no `ps` on PATH; a non-executable `ps`), ★ AC2 (never signalled without a
+  verifying beat; the positive twin signalled), the L80 fixture, core unit tests, the guide line, 7.31.1, the badge,
+  the regenerated `pharn-install.json`, the CHANGELOG section. L60 negative control: with the beat route disabled AC1
+  went red. Floor: `validate.mjs` GREEN (exit 0).
+- Regress (base `66c487cf`): round 1 and round 2 both `no-regressions`; round 2 per test 7,325 passed / 0 failed on
+  both sides (`REGRESSION.md`, `regression-report.json`).
+- Verify: attempt 1 FAIL — `lint:md` red on two untouched plans because this worktree had no `node_modules` and `npx`
+  used the main checkout's stale markdownlint-cli2 0.16.0; fixed with `npm ci`, re-run. Attempt 2 FAIL — one
+  load-timing test (cache AC3, a 1000 ms per-gate timeout at load 145); fixed in the fix round inside `## Files`.
+  Attempt 3 PASS, all seven gates exit 0 (`VERIFY.md`, `verify-report.json`). No verifiers registered.
+- Review (advisory): `REVIEW.md` — 0 floor-gate findings; the important P2 finding (the beat is weaker than `ps`
+  against a forger: its pid is self-reported) and the P0/P1 findings were fixed in the fix round; two minors deferred.
+
+changelog-entry: exit 0
+lesson: none — the run's one recurrence-prone failure (an isolated worktree without its own `node_modules`, so `npx`
+used another checkout's stale devDeps) is an environment fact with no promotable mechanism and no prior canon
+occurrence.
+deferred: a no-`ps` test of `--start`'s supersede (shares `killRunner`); one owner for the `lock.child` name (run-gates'
+`childPath`, not exported); follow-ups `run-gates-proc-start-time` and `stage-direct-ps-free-liveness` (PLAN.md).
+
+chain ran; the named floor verdicts are as shown — this is NOT a judgment that the increment is good or wise; that is
+the human's call at the post-review gate.

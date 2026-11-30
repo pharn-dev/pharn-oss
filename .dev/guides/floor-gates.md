@@ -761,6 +761,13 @@ node pharn/floor/check-entry-context.mjs --feature <name> [--session <id>] [--pr
 # Since 7.16.0 --start uses the project's `gates.timeoutMs` in place of the pinned --timeout-ms when one is declared
 # (runner.json `timeout_ms`, the runner's argv, the cache inputs); below the pinned value → `unusable bad-gate-timeout`,
 # exit 2 (observation `init-refused`). With no declaration every record is byte-identical.
+# Since 7.31.1 (sandbox-ps-free-liveness, CORE-615) `--abort` (and `--start`'s supersede) works when `ps` cannot run
+# (Claude Code's Bash sandbox refuses the setuid /bin/ps on macOS): the runner's worker thread rewrites
+# pharn/.run/pharn-entry/beat.json every 250 ms, and the pid counts as this runner when two reads bound to the record's
+# nonce/feature/pid show a greater seq within 10 s (entry-gates-core.mjs `beatAdvanced`; it verifies, never refutes —
+# otherwise nothing is signalled, as before). With no `ps -A` the gate group is run-gates' gates/lock.child, read after
+# the runner's group is frozen (a gate's own detached groups are not reached). `ps` stays first when it runs; --wait,
+# run-gates' orphan reap and stage-direct keep their fail-closed no-`ps` readings (PLAN.md of that feature says why).
 # Exit (--wait): 0 green · 4 red · 6 unmeasured · 3 no-gates · 5 continue (run again) · 2 unusable; --peek the same
 # codes (5 = not decided yet, never re-run); --start 0 · 3 · 4 (cached red) · 2; --abort 0.
 node pharn/floor/entry-gates.mjs --start [--refresh] --feature <name> --timeout-ms <N>

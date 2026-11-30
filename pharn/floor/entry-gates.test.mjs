@@ -37,6 +37,11 @@ import {
   resultRecordDefect,
   parsePsTable,
   descendantGroups,
+  BEAT_SCHEMA,
+  beatRecordDefect,
+  beatBound,
+  beatAdvanced,
+  gateChildGroup,
   killableGroups,
   listingDiff,
   shown,
@@ -362,6 +367,69 @@ test("killableGroups (review R4): a survivor group is killed only when one of it
   assert.deepEqual(killableGroups(frozen, [], [12, 16]), []);
 });
 
+// ── THE BEAT (7.31.1, CORE-615): the pure rules ──────────────────────────────────────────────────────────────────
+const RUNNER_REC = { schema: RUNNER_SCHEMA, feature: FEATURE, nonce: NONCE, pid: 4242, timeout_ms: 1000, d0: DIGEST_ABSENT };
+const beatOf = (over = {}) => ({ schema: BEAT_SCHEMA, feature: FEATURE, nonce: NONCE, pid: 4242, seq: 1, ...over });
+
+test("beatRecordDefect (CORE-615): closed both ways — every field's refusal, and total over hostile parsed JSON (L62)", () => {
+  assert.equal(beatRecordDefect(beatOf()), null);
+  const hostile = JSON.parse('{"toString":1}');
+  assert.throws(() => String(hostile), "control: String() really throws on it");
+  const bad = [
+    [null, /not an object/],
+    [[], /not an object/],
+    [hostile, /exactly the keys/],
+    [{ ...beatOf(), extra: 1 }, /exactly the keys/],
+    [beatOf({ schema: "pharn-entry-beat/2" }), /schema/],
+    [beatOf({ feature: "Not A Slug" }), /feature/],
+    [beatOf({ feature: hostile }), /feature/],
+    [beatOf({ nonce: "abc" }), /nonce/],
+    [beatOf({ pid: 1 }), /pid/],
+    [beatOf({ pid: -4242 }), /pid/],
+    [beatOf({ pid: "4242" }), /pid/],
+    [beatOf({ pid: hostile }), /pid/],
+    [beatOf({ seq: 0 }), /seq/],
+    [beatOf({ seq: 1.5 }), /seq/],
+    [beatOf({ seq: hostile }), /seq/],
+  ];
+  for (const [b, re] of bad) assert.match(beatRecordDefect(b), re, JSON.stringify(b));
+});
+
+test("beatAdvanced (CORE-615): true ONLY for two reads bound to the runner record (nonce, feature, pid) with a greater seq — each binding is falsifiable (L60)", () => {
+  assert.equal(beatAdvanced(beatOf({ seq: 1 }), beatOf({ seq: 2 }), RUNNER_REC), true, "the positive case");
+  assert.equal(beatAdvanced(beatOf({ seq: 2 }), beatOf({ seq: 2 }), RUNNER_REC), false, "no advance");
+  assert.equal(beatAdvanced(beatOf({ seq: 3 }), beatOf({ seq: 2 }), RUNNER_REC), false, "backwards");
+  const other = "f".repeat(32);
+  assert.equal(beatAdvanced(beatOf({ nonce: other, seq: 1 }), beatOf({ nonce: other, seq: 2 }), RUNNER_REC), false, "another nonce");
+  assert.equal(beatAdvanced(beatOf({ feature: "x", seq: 1 }), beatOf({ feature: "x", seq: 2 }), RUNNER_REC), false, "another feature");
+  assert.equal(beatAdvanced(beatOf({ pid: 99, seq: 1 }), beatOf({ pid: 99, seq: 2 }), RUNNER_REC), false, "another pid");
+  assert.equal(beatAdvanced(beatOf({ seq: 1 }), { ...beatOf({ seq: 2 }), extra: 1 }, RUNNER_REC), false, "a defective later read");
+  assert.equal(beatAdvanced(null, beatOf({ seq: 2 }), RUNNER_REC), false, "no first read");
+  assert.equal(beatAdvanced(beatOf({ seq: 1 }), beatOf({ seq: 2 }), { ...RUNNER_REC, pid: null }), false, "a record with no pid");
+  assert.equal(beatBound(beatOf(), RUNNER_REC), true);
+  assert.equal(beatBound(beatOf(), null), false);
+});
+
+test("gateChildGroup (CORE-615): run-gates' lock.child → {pgid, runnerPid}; null for anything not two pids above 1, or the runner's own group", () => {
+  assert.deepEqual(gateChildGroup({ runner_pid: 500, pgid: 501, started_ms: 1 }, RUNNER_REC), { pgid: 501, runnerPid: 500 });
+  const hostile = JSON.parse('{"toString":1}');
+  for (const v of [
+    null,
+    [],
+    hostile,
+    { runner_pid: 500 },
+    { runner_pid: 500, pgid: 1 },
+    { runner_pid: 500, pgid: 0 },
+    { runner_pid: 500, pgid: -501 },
+    { runner_pid: 500, pgid: "501" },
+    { runner_pid: 500, pgid: hostile },
+    { pgid: 501 },
+    { runner_pid: 1, pgid: 501 },
+    { runner_pid: 500, pgid: RUNNER_REC.pid },
+  ])
+    assert.equal(gateChildGroup(v, RUNNER_REC), null, JSON.stringify(v));
+});
+
 test("listingDiff + entryVerdict (review R1): only a MUTATED gate's changes are taken; the last such gate's digest wins; a path back at HEAD is recorded with its digest now", () => {
   const before = new Map([
     ["a", "1".repeat(64)],
@@ -404,7 +472,7 @@ function gateSource({ exit = 0, sleepMs = 0, pidFile = null, writes = [] }) {
   ].join("\n");
 }
 
-function sandbox({ gates = {}, config = null, noPackage = false } = {}) {
+function sandbox({ gates = {}, config = null, noPackage = false, ignoreStateRoot = true } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "entry-gates-"));
   const scripts = {};
   mkdirSync(join(dir, "gates"));
@@ -415,7 +483,8 @@ function sandbox({ gates = {}, config = null, noPackage = false } = {}) {
   }
   if (!noPackage) writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "sb", private: true, scripts }));
   if (config) writeFileSync(join(dir, "pharn.config.json"), JSON.stringify(config));
-  writeFileSync(join(dir, ".gitignore"), "pharn/.run/\n");
+  // ignoreStateRoot: false is an install that never ignored PHARN's state root (L80) — pharn/.run/ visible to git.
+  writeFileSync(join(dir, ".gitignore"), ignoreStateRoot ? "pharn/.run/\n" : "node_modules/\n");
   writeFileSync(join(dir, "a.txt"), "a\n");
   const git = (...a) => execFileSync("git", a, { cwd: dir, stdio: "ignore" });
   git("init", "-q", ".");
@@ -724,6 +793,198 @@ test("CLI: --abort never signals a pid that is not this runner (a reused pid) �
   }
 });
 
+// ── THE BEAT (7.31.1, CORE-615): --abort with `ps` unavailable, end to end ───────────────────────────────────────────
+// `ps` is taken away per call through PATH, in the two ways a sandbox presents it: no `ps` on PATH at all (ENOENT), and
+// a `ps` that is found but cannot be executed (EACCES — the shape of Claude Code's sandbox refusing the setuid
+// `/bin/ps`, which node reports as a spawn error, EPERM, measured with `sandbox-exec`). Each test asserts its PATH
+// really hides `ps` (a control) before relying on it.
+// NO PROCESS LEFT BEHIND (GATE 1 condition b): every process a test spawns is killed by group in `finally`, whatever
+// assertion failed; each bystander also exits on its own after BYSTANDER_LIFE_MS, and each fixture gate after 60 s, so a
+// crashed test process cannot leave one running for long. The real runner is aborted by `cleanup` (with `ps`).
+// LOAD: every wait is an until-loop with a generous ceiling that returns as soon as its condition holds; the beat check
+// itself is seq-based (a later bound read with a greater seq), with a 10 s give-up — a frozen runner, not a slow one.
+const BYSTANDER_LIFE_MS = 180000;
+function noPsPath(kind) {
+  const d = mkdtempSync(join(tmpdir(), `entry-nops-${kind}-`));
+  if (kind === "refused") {
+    writeFileSync(join(d, "ps"), "#!/bin/sh\nexit 0\n");
+    chmodSync(join(d, "ps"), 0o644); // found on PATH, not executable: the exec is refused
+  }
+  const probe = spawnSync("ps", ["-p", String(process.pid)], { env: { PATH: d }, encoding: "utf8" });
+  assert.ok(probe.error, `control: ps is unavailable on this PATH (${kind}) — got status ${probe.status}`);
+  assert.equal(probe.error.code, kind === "refused" ? "EACCES" : "ENOENT", "control: the refusal is the planned kind");
+  return d;
+}
+/** A live process in its own group that is NOT a runner — optionally writing a beat every 100 ms with `nonce`. */
+function bystander({ beatFile = null, nonce = NONCE } = {}) {
+  const lines = [`setTimeout(() => process.exit(0), ${BYSTANDER_LIFE_MS});`, "setInterval(() => {}, 1000);"];
+  if (beatFile) {
+    const rec = JSON.stringify({ schema: BEAT_SCHEMA, feature: FEATURE, nonce });
+    lines.push(
+      'const fs = require("node:fs"); let seq = 0;',
+      `const w = () => { const r = { ...${rec}, pid: process.pid, seq: ++seq }; fs.writeFileSync(${JSON.stringify(beatFile)} + ".t", JSON.stringify(r)); fs.renameSync(${JSON.stringify(beatFile)} + ".t", ${JSON.stringify(beatFile)}); };`,
+      "w(); setInterval(w, 100);"
+    );
+  }
+  // Started through a launcher that exits at once, so the bystander's parent is init/launchd, which reaps it when it
+  // dies. A direct child of this test process would stay a zombie (kill 0 succeeds) while the test blocks in a
+  // synchronous wait, and "gone" could never be observed.
+  const launcher =
+    'const c = require("node:child_process").spawn(process.execPath, ["-e", process.argv[1]], { detached: true, stdio: "ignore" });' +
+    "c.unref(); process.stdout.write(String(c.pid));";
+  const r = spawnSync(process.execPath, ["-e", launcher, lines.join("\n")], { encoding: "utf8" });
+  const pid = Number(r.stdout);
+  assert.ok(Number.isInteger(pid) && pid > 1, `the bystander started: ${r.stdout}${r.stderr}`);
+  return { pid };
+}
+function killGroupQuietly(pid) {
+  if (!Number.isInteger(pid) || pid <= 1) return;
+  for (const sig of ["SIGCONT", "SIGKILL"]) {
+    try {
+      process.kill(-pid, sig);
+    } catch {
+      /* gone */
+    }
+  }
+}
+function killQuietly(pid) {
+  try {
+    process.kill(pid, "SIGKILL");
+  } catch {
+    /* gone */
+  }
+}
+function untilGone(pid, ms = POLL_CEILING_MS) {
+  const until = Date.now() + ms;
+  while (!gone(pid) && Date.now() < until) execFileSync("sleep", ["0.1"]);
+  return gone(pid);
+}
+function abortWithPath(dir, pathDir) {
+  return spawnSync(process.execPath, [CLI, "--abort", "--feature", FEATURE], {
+    cwd: dir,
+    encoding: "utf8",
+    env: { ...process.env, PATH: pathDir },
+  });
+}
+/** A runner record naming `pid` (no runner was started), in a fresh sandbox's entry root. */
+function plantRunner(dir, pid) {
+  mkdirSync(join(dir, ENTRY_PATHS.root), { recursive: true });
+  writeFileSync(join(dir, ENTRY_PATHS.runner), JSON.stringify({ ...RUNNER_REC, pid }));
+}
+
+for (const kind of ["absent", "refused"]) {
+  test(`CLI ★ (CORE-615 AC1, ps ${kind}): --abort stops the runner it started and the gate it is running — and only them — verified by the runner's beat`, () => {
+    const pidFile = join(mkdtempSync(join(tmpdir(), "entry-pid-")), "gate.pid");
+    const dir = sandbox({ gates: { test: { sleepMs: 60000, pidFile } } });
+    const pathDir = noPsPath(kind);
+    const by = bystander();
+    let gatePid = null;
+    let runnerPid = null;
+    try {
+      assert.equal(start(dir).status, 0);
+      waitForFile(pidFile);
+      gatePid = Number(readFileSync(pidFile, "utf8"));
+      runnerPid = JSON.parse(readFileSync(join(dir, ENTRY_PATHS.runner), "utf8")).pid;
+      waitForFile(join(dir, ENTRY_PATHS.beat)); // L60: the route under test has a beat to read
+      waitForFile(join(dir, ENTRY_PATHS.gateChild)); // and run-gates has recorded the running gate's group
+      const a = abortWithPath(dir, pathDir);
+      assert.equal(a.status, 0, a.stderr);
+      assert.match(
+        a.stdout,
+        /the runner and 1 gate group\(s\) were stopped \(the runner verified by its beat; ps -A unavailable/,
+        a.stdout
+      );
+      assert.ok(untilGone(gatePid), "the gate is not running after --abort");
+      assert.ok(untilGone(runnerPid), "the runner is not running after --abort");
+      assert.ok(!gone(by.pid), "a process that is not this runner's was not signalled");
+      assert.equal(JSON.parse(readFileSync(join(dir, ENTRY_PATHS.result), "utf8")).status, "aborted");
+    } finally {
+      killGroupQuietly(by.pid);
+      cleanup(dir); // --abort with ps: the runner and its gates, if this test failed before its own abort
+      if (runnerPid !== null && !gone(runnerPid)) killGroupQuietly(runnerPid);
+      if (gatePid !== null && !gone(gatePid)) killQuietly(gatePid);
+      rmSync(pathDir, { recursive: true, force: true });
+      rmSync(dirname(pidFile), { recursive: true, force: true });
+    }
+  });
+}
+
+test("CLI ★ (CORE-615 AC2): with ps unavailable, a live pid the beat does not verify is NEVER signalled — no beat, a frozen beat, an advancing beat for another nonce; the positive twin (the record's nonce) IS signalled", () => {
+  const dir = sandbox({ gates: { test: {} } });
+  const pathDir = noPsPath("absent");
+  const spawned = [];
+  const beatFile = join(dir, ENTRY_PATHS.beat);
+  const unverified = /could not be verified; nothing was signalled/;
+  try {
+    // (a) no beat at all
+    const a = bystander();
+    spawned.push(a.pid);
+    plantRunner(dir, a.pid);
+    const ra = abortWithPath(dir, pathDir);
+    assert.equal(ra.status, 0, ra.stderr);
+    assert.match(ra.stdout, unverified, "(a)");
+    assert.ok(!gone(a.pid), "(a) not signalled");
+    assert.ok(!existsSync(join(dir, ENTRY_PATHS.result)), "(a) no aborted result is written");
+
+    // (b) a beat bound to the record that never advances (a dead runner's last beat, the pid since reused)
+    writeFileSync(beatFile, JSON.stringify({ schema: BEAT_SCHEMA, feature: FEATURE, nonce: NONCE, pid: a.pid, seq: 7 }));
+    const rb = abortWithPath(dir, pathDir);
+    assert.match(rb.stdout, unverified, "(b)");
+    assert.ok(!gone(a.pid), "(b) not signalled");
+    rmSync(beatFile);
+
+    // (c) an advancing beat written by the live pid itself, but for ANOTHER nonce
+    const c = bystander({ beatFile, nonce: "f".repeat(32) });
+    spawned.push(c.pid);
+    plantRunner(dir, c.pid);
+    waitForFile(beatFile);
+    const rc = abortWithPath(dir, pathDir);
+    assert.match(rc.stdout, unverified, "(c)");
+    assert.ok(!gone(c.pid), "(c) not signalled");
+    killGroupQuietly(c.pid);
+    assert.ok(untilGone(c.pid), "(c) torn down before (d)");
+    rmSync(beatFile, { force: true });
+
+    // (d) the positive twin: the same writer with the record's nonce — the binding is what (c) refused
+    const d = bystander({ beatFile, nonce: NONCE });
+    spawned.push(d.pid);
+    plantRunner(dir, d.pid);
+    waitForFile(beatFile);
+    const rd = abortWithPath(dir, pathDir);
+    assert.match(rd.stdout, /the runner and 0 gate group\(s\) were stopped \(the runner verified by its beat/, rd.stdout);
+    assert.ok(untilGone(d.pid), "(d) signalled: the verified pid's group was killed");
+    assert.ok(!gone(a.pid), "(d) and still nothing else");
+  } finally {
+    for (const pid of spawned) killGroupQuietly(pid);
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(pathDir, { recursive: true, force: true });
+  }
+});
+
+test("CLI (CORE-615, L80): with pharn/.run/ VISIBLE to git (an install that never ignored it), the beat written during a gate is no gate's change — no mutated gate, no beat path in gate_changes", () => {
+  const dir = sandbox({ gates: { test: { sleepMs: 1500 } }, ignoreStateRoot: false });
+  try {
+    assert.equal(start(dir).status, 0);
+    const { status, doc } = wait(dir);
+    assert.equal(status, 0, JSON.stringify(doc));
+    assert.ok(existsSync(join(dir, ENTRY_PATHS.beat)), "control: the runner did beat during the run");
+    const untracked = execFileSync("git", ["ls-files", "--others", "--exclude-standard"], { cwd: dir, encoding: "utf8" });
+    assert.match(untracked, /pharn\/\.run\/pharn-entry\/beat\.json/, "control: git sees the beat in this posture");
+    const progress = JSON.parse(readFileSync(join(dir, ENTRY_PATHS.progress), "utf8"));
+    assert.deepEqual(
+      progress.gate_changes.map((g) => [g.id, g.paths]),
+      [["test", []]]
+    );
+    assert.deepEqual(
+      doc.gates.filter((g) => g.mutated),
+      [],
+      "no gate reads mutated"
+    );
+  } finally {
+    cleanup(dir);
+  }
+});
+
 test("CLI: TAKEOVER — the runner killed mid-gate (as a harness that kills a Bash call's descendants would), --wait runs what is left itself, keeping the digests so far", () => {
   const pidFile = join(mkdtempSync(join(tmpdir(), "entry-pid-")), "gate.pid");
   const dir = sandbox({ gates: { lint: { exit: 1 }, test: { sleepMs: 1500, pidFile }, build: { exit: 2 } } });
@@ -959,9 +1220,11 @@ test("CLI cache (AC3): a green clears the slot; a timed-out, a style-only or a p
     cli(dir, "--abort", "--feature", "demo-2");
     cleanup(dir);
   }
+  // LOAD (7.31.1, verify attempt 2 at load 145): at a 1000 ms per-gate timeout the red `test` gate's own npm start
+  // outran it and read unmeasured. 8 s still kills the 30 s `build` gate, so the property under test is unchanged.
   const slow = sandbox({ gates: { test: { exit: 1 }, build: { sleepMs: 30000 } } });
   try {
-    assert.equal(start(slow, "1000").status, 0);
+    assert.equal(start(slow, "8000").status, 0);
     const w = wait(slow);
     assert.equal(w.status, 4, "red with an unmeasured gate beside it");
     assert.deepEqual(
@@ -1040,12 +1303,16 @@ function peek(dir) {
 }
 
 /** Every file under the entry root, path → bytes (the "writes nothing" witness). */
+/** The entry root's files and bytes — minus the runner's own beat (7.31.1), which a live runner rewrites every 250 ms
+ *  whatever the reader does (and whose tmp file can vanish between the listing and the read). */
 function entryTree(dir) {
   const root = join(dir, ENTRY_PATHS.root);
+  const beat = ENTRY_PATHS.beat.slice(ENTRY_PATHS.root.length + 1);
   const out = {};
   const walk = (rel) => {
     for (const name of readdirSync(join(root, rel)).sort()) {
       const p = rel ? `${rel}/${name}` : name;
+      if (p === beat || p.startsWith(`${beat}.tmp-`)) continue;
       if (statSync(join(root, p)).isDirectory()) walk(p);
       else out[p] = readFileSync(join(root, p), "utf8");
     }
