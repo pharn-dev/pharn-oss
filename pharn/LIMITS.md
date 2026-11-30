@@ -597,9 +597,19 @@ read off the wiring:
   take Claude's directory from `cwd` when it names an existing absolute directory, and from their own process
   directory otherwise. When Claude's own directory no longer exists, `cwd` names nothing usable and the guards
   judge the directory Claude Code started them in: the session-start directory, the project root, home or temp.
-- **A project path containing `"`, `` ` ``, `$` or `\` is unsupported.** The placeholder is substituted into
-  a shell command, where such a character can make the command mis-expand — the guard then does not start —
-  or run text taken from the directory name.
+- **Since 7.33.0 both guards are wired in exec form, which needs Claude Code 2.1.139 or later.** Each handler is
+  `"command": "node"` with the script path in `args`, as the `Stop` guard's has been since 6.12.0. Claude Code
+  substitutes the placeholder into that one argument and starts `node` without a shell. A project path containing a
+  space, `"`, `` ` `` or `$` therefore reaches the guard intact: the wiring test starts each committed entry in a
+  project whose path holds those characters, and the guard denies a trusted-doc write. CI runs on Linux only, so no
+  check executes the wiring on Windows. A project path containing `\` is not claimed: the guards' own path folding
+  reads a backslash as a separator (below). Claude Code's changelog adds `args` in 2.1.139. What an older client does
+  with the field is undocumented and was not measured. If it ignores the field, it starts bare `node`, which reads
+  the hook payload on stdin as a script and exits 1 (measured with Node 24.13.1), so the write proceeds.
+  `"onFailure": "block"` came later (2.1.295) and cannot block it. An install still wired in the shell form
+  (`node "${CLAUDE_PROJECT_DIR}"/…`, 6.1.0 to 7.32.x) keeps that form's bound: the placeholder is substituted into
+  a shell command, so a project path containing `"`, `` ` ``, `$` or `\` can make the command mis-expand (the guard
+  then does not start) or run text taken from the directory name.
 - **Jurisdiction is the git working tree that contains Claude's current directory**, or `CLAUDE_PROJECT_DIR`
   when the walk reaches that first. `enforce-writes-scope.cjs` starts from the tree its own process is in (the
   launch tree) and moves to the tree that contains the payload's `cwd`, except in two cases, where the launch
@@ -715,8 +725,7 @@ read off the wiring:
   holds the payload's `cwd` and under the tree it starts in, so it acts in a worktree session too
   (stop-guard-session-root). A session that opens its run in one tree and `cd`s into a third before ending the turn
   is looked for only under that third tree and the launch tree, so the guard is inert for it. Its wiring is exec
-  form, so the
-  quote-character bound above does not apply to it. Since 7.3.0 its `--open` refuses to overwrite an open marker and
+  form, as the guards' is since 7.33.0. Since 7.3.0 its `--open` refuses to overwrite an open marker and
   publishes the marker whole (a tmp file and a rename), and `protect-trusted-paths.cjs` denies the write tools every
   file below `pharn/.run/pharn-loop/`, `pharn/.run/pharn-ship/` and `pharn/.run/pharn-review/` (the runs' markers and
   witnesses, which only PHARN's CLIs write), so neither the marker's own pinned line nor the Write tool can rewrite the
