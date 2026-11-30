@@ -77,7 +77,7 @@
 //   • Provenance (L43). The stamp, the result record and the digests live under `pharn/.run/`, which Bash reaches; a
 //     self-consistent forged set passes. Agreement between the stamp, its digest and the result is all that is checked.
 //
-// ============================== THE BEAT (7.32.1, sandbox-ps-free-liveness — CORE-615) ==============================
+// ============================== THE BEAT (7.32.2, sandbox-ps-free-liveness — CORE-615) ==============================
 // `--abort` signals the runner only once it knows the recorded pid is THIS runner. `ps` showing the nonce in its argv
 // is the first way; `ps` cannot run inside Claude Code's Bash sandbox on macOS (`/bin/ps` is setuid root, its exec is
 // refused — .dev/measurements/sandbox-probe-2026-11-29.md, L3's stop), so the runner also writes its own witness: a
@@ -123,7 +123,7 @@ export const ENTRY_PATHS = Object.freeze({
   log: `${ENTRY_ROOT}/runner.log`,
   // 6.49.0 — the base:test slot's file list, handed to run-gates init (`--base-tests`).
   baseTests: `${ENTRY_ROOT}/base-tests.json`,
-  // 7.32.1 (CORE-615) — the runner's beat (header, "THE BEAT"), and run-gates' record of the gate it is running
+  // 7.32.2 (CORE-615) — the runner's beat (header, "THE BEAT"), and run-gates' record of the gate it is running
   // (run-gates.mjs `lock.child`, read only — its writer and shape are run-gates').
   beat: `${ENTRY_ROOT}/beat.json`,
   gateChild: `${ENTRY_ROOT}/gates/lock.child`,

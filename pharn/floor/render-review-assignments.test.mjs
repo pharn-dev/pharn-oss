@@ -46,6 +46,7 @@ import {
   renderAssignments,
 } from "./render-review-assignments.mjs";
 import { checkRecord } from "./check-review-assignments.mjs";
+import { renderReview } from "./render-review.mjs";
 
 // A minimal but REAL repo: the actual count-lenses.mjs and actual scanners, over a two-lens map. Real
 // rather than stubbed, because the emitter's whole claim is that the slice comes from the scanner's own
@@ -892,6 +893,15 @@ test("★ CAP override — the same over-cap target with allowLargeTarget is ass
     assert.deepEqual(out.record.scanner_failures, [], "the scanner finished inside its default limit");
     const scanners = { "secrets-in-code": "scan-code-secrets.mjs", "trust-fence": null };
     assert.equal(checkRecord(out.record, ["secrets-in-code", "trust-fence"], scanners).ok, true);
+    // L84 (CORE-617): the emitter's own record, rendered — binds the key the emitter writes to the key REVIEW.md reads.
+    const md = renderReview({ name: "t", findings: [], report: undefined, assignments: out.record }).text;
+    assert.ok(
+      md.includes(
+        "Total size: the target is 1048577 bytes, over the 1048576-byte total cap; `--allow-large-target` let it through " +
+          "(the record's `total_size_override`)."
+      ),
+      "REVIEW.md names both figures and the flag"
+    );
     // A truthy non-boolean is not the flag: only `true` (what the CLI parse yields) overrides.
     assert.equal(renderAssignments("t", { repo: dir, target: CAPPED, allowLargeTarget: "yes" }).ok, false);
   } finally {

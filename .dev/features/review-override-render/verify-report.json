@@ -1,0 +1,26 @@
+{
+  "feature": "review-override-render",
+  "gates": {
+    "format:check": 0,
+    "instruction-growth": 0,
+    "lint": 0,
+    "lint:md": 0,
+    "reconcile": 0,
+    "test": 0,
+    "validate": 0
+  },
+  "verdict": "PASS",
+  "failing_gates": [],
+  "gate_run": {
+    "stamp_sha256": "ab1fb63a744b009fc00d20dd34f750ab3d01611268492b9aa44f45d1bb2b7552",
+    "source": "explicit",
+    "fingerprint": {
+      "algo": "worktree-fingerprint/3+sha256",
+      "final": "085777f84bbd3b6150c570d2c38bf63ba30463279b9ac084bbec0e81dce962ad"
+    }
+  },
+  "verifiers": {
+    "registered": 0,
+    "findings": []
+  }
+}

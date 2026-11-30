@@ -17,8 +17,11 @@
 // (DROP_FIELDS), all imported from merge-findings.mjs (L35: one copy). A `rule_id` is inline, in a code span, only when it
 // passes the merge's own RULE_ID_OK shape untrimmed (neither shape holds a back-tick); else it is fenced. An
 // `outside_target` entry's lens id is inline as a code span longer than any back-tick run in it (lensSpan), only when it
-// is a clean single line — so the fence beside it holds the file value alone. A value outside its set renders as a fixed
-// "not a recorded value" phrase.
+// is a clean single line — so the fence beside it holds the file value alone. The record's `total_size_override` figures
+// (`target_bytes`, `cap_bytes`) are inline only after check-review-assignments.mjs's I10 shape test passes
+// (totalSizeOverrideProblem: positive safe integers, which print as digits only); a field that fails it renders one fixed
+// line quoting nothing from it, and a record without the field gets no line (review-override-render, CORE-617). A value
+// outside its set renders as a fixed "not a recorded value" phrase.
 // FENCED, everything else a lens or a record supplied — `file`, `source`, `problem`, `evidence`, every path, a dropped
 // finding's quoted fields, a scanner failure, the skipped-reason tally and the notes — each inside quote-core.mjs's
 // `quoteData` (a fence one back-tick longer than the longest run in the body, at least 3), with every C0 control other
@@ -53,7 +56,10 @@
 //
 // LOAD GRAPH (pinned by render-review.test.mjs): runtime-floor.mjs FIRST (every gated floor CLI's Node-version refusal,
 // in the position entry-point-guard.test.mjs pins), quote-core.mjs (→ loop-record-core.mjs), gate-run-core.mjs (imports
-// nothing) for FEATURE_SLUG_RE, and merge-findings.mjs (→ runtime-floor.mjs) for the closed sets.
+// nothing) for FEATURE_SLUG_RE, merge-findings.mjs (→ runtime-floor.mjs) for the closed sets, and
+// check-review-assignments.mjs for I10's shape test (L35: one copy). That last import loads render-review-assignments.mjs
+// and, through it, node:child_process TRANSITIVELY: loaded, never called by this module (both CLIs run only under
+// import.meta.main).
 //
 // Usage:  node pharn/floor/render-review.mjs <name> [--root <dir>]
 //   <name>  a FEATURE_SLUG_RE member, else exit 1. --root (default: the current directory) is for tests.
@@ -72,6 +78,7 @@ import { join } from "node:path";
 import { quoteData, dataText } from "./quote-core.mjs";
 import { FEATURE_SLUG_RE } from "./gate-run-core.mjs";
 import { BACKSTOP_ENUM, DROP_FIELDS, RULE_ID_OK, SEVERITY_ENUM, TYPE_ENUM, UNREADABLE_REASONS } from "./merge-findings.mjs";
+import { totalSizeOverrideProblem } from "./check-review-assignments.mjs";
 
 export const FIELD_CAP = 2000;
 export const TEXT_BUDGET = 200000;
@@ -238,6 +245,18 @@ function assignmentBlocks(a) {
     `Target: ${a.target.length} file${a.target.length === 1 ? "" : "s"} resolved. Lenses registered: ${lenses === null ? "not recorded" : lenses}. ` +
       "Each slice below was ASSIGNED to a lens by the record; nothing here says a lens read it."
   );
+  // The total-size override (review-override-render): no line when the record holds no own field — so an override-free
+  // REVIEW.md is byte-identical to before — the two figures inline only after I10's shape test (positive safe
+  // integers print as digits only), and a fixed line naming nothing from the field when the shape fails.
+  if (own(a, "total_size_override")) {
+    const o = a.total_size_override;
+    out.push(
+      totalSizeOverrideProblem(o) === null
+        ? `Total size: the target is ${o.target_bytes} bytes, over the ${o.cap_bytes}-byte total cap; \`--allow-large-target\` let it through (the record's \`total_size_override\`).`
+        : "Total size: the record's `total_size_override` is not in the shape the emitter writes, so nothing from it is rendered " +
+            "(`check-review-assignments.mjs` I10 refuses this record)."
+    );
+  }
   const skipped = Array.isArray(a.skipped) ? a.skipped : [];
   const tally = new Map();
   let reasonsCut = 0;

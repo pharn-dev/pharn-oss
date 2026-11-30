@@ -11,7 +11,7 @@ degraded no-`ps` paths are hit by a normal sandboxed loop (answered in `PLAN.md`
 reuse), (b) tests leave no process behind on failure and are load-tolerant (bystanders started through an exiting
 launcher and killed by group in `finally`, each with a 180 s self-exit; seq-based beat check, until-loops with
 ceilings). Its answers: stage-direct stays degraded, run-gates' macOS reap stays degraded with the Linux `/proc` route
-a named follow-up, version 7.32.1. GATE 2: pre-decided as "fix every review finding that is a real defect, then
+a named follow-up, version 7.31.1 (now 7.32.2, below). GATE 2: pre-decided as "fix every review finding that is a real defect, then
 ship"; the fix round below resolved them.
 
 verdict-grill: exit 0
@@ -25,7 +25,7 @@ run-ended: GATE 2
   anchor (`PLAN.md` § Grill folded in).
 - Build: the beat worker and its two-read decision, the `ps`-free gate-group route through run-gates' `lock.child`
   read after the freeze, headers, ★ AC1 (no `ps` on PATH; a non-executable `ps`), ★ AC2 (never signalled without a
-  verifying beat; the positive twin signalled), the L80 fixture, core unit tests, the guide line, 7.32.1, the badge,
+  verifying beat; the positive twin signalled), the L80 fixture, core unit tests, the guide line, the version bump, the badge,
   the regenerated `pharn-install.json`, the CHANGELOG section. L60 negative control: with the beat route disabled AC1
   went red. Floor: `validate.mjs` GREEN (exit 0).
 - Regress (base `66c487cf`): round 1 and round 2 both `no-regressions`; round 2 per test 7,325 passed / 0 failed on
@@ -43,6 +43,9 @@ run-ended: GATE 2
   CHANGELOG section, code and test comments, the guide line; `pharn-install.json` regenerated). `PLAN.md` keeps the
   7.31.1 it was approved with (its Q3 named the renumber). The verdicts above were measured before the merge; the local
   gates and the four per-PR gates were re-run on the merged tree.
+- `origin/main` moved again, to `05e0cb81` (CORE-617, 7.32.1, #522 — `render-review.mjs`, `check-review-assignments.mjs`,
+  none of this increment's files). Merged the same way, main's `[7.32.1]` section kept byte for byte, and this release
+  renumbered 7.32.1 → 7.32.2 everywhere it is this increment's; the local and per-PR gates were re-run again.
 - CI on the merged head: the pharn-ci diff coverage gate read 99.11% (222/224); the two uncovered added lines were
   `startBeat`'s catch (a Worker that cannot be created). One test was added in `entry-gates.test.mjs` (inside
   `## Files`, test-only, no production byte changed): a preload makes `new Worker` throw, and the run still decides
