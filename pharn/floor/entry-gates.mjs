@@ -75,7 +75,9 @@
 //          group run-gates' own `gates/lock.child` names, read AFTER the runner's group is frozen and only while the
 //          run-gates it names is alive: that run-gates is frozen with the runner, so the gate's leader, its child,
 //          cannot be reaped and its group id cannot be reused; that group is TERM'd, then KILLed if it survives the
-//          grace. Its exit never changes the stop it runs at.
+//          grace. When an earlier listing froze groups and a later one fails, those stay in the set and get TERM + CONT
+//          too (none is left stopped), but only the `lock.child` group may be KILLed without a listing.
+//          Its exit never changes the stop it runs at.
 //
 // ================================ BOUNDS, NAMED ================================
 //   • Descendants are found by parent pid, so a process a gate starts in its own group or session (`detached`, `setsid`)
@@ -425,16 +427,19 @@ function killRunner(rec) {
     if (stable) break;
     rows = psRows();
   }
+  // 7.32.2: no (or no further) listing — ADD the running gate's group from run-gates' own record, read while the
+  // runner is frozen. Groups an earlier listing froze stay in the set, so they get TERM + CONT too and none is left
+  // stopped (PR #521 review); only this group carries the no-listing KILL authorization below.
+  let heldGate = null;
   if (rows === null) {
-    // 7.32.2: no listing — the running gate's group from run-gates' own record, read while the runner is frozen.
-    const g = frozenGateGroup(rec);
-    if (g !== null) {
-      signalGroup(g, "SIGSTOP");
-      groups = [g];
+    heldGate = frozenGateGroup(rec);
+    if (heldGate !== null && !groups.includes(heldGate)) {
+      signalGroup(heldGate, "SIGSTOP");
+      groups = [...groups, heldGate];
     }
   }
   // TERM + CONT so each gate can handle TERM; then KILL only a survivor that is provably still the gate's group: one
-  // still matching the frozen listing, or — with no listing — the group whose leader the frozen run-gates holds.
+  // still matching the frozen listing, or — with no listing — the one group whose leader the frozen run-gates holds.
   for (const g of groups) {
     signalGroup(g, "SIGTERM");
     signalGroup(g, "SIGCONT");
@@ -445,8 +450,8 @@ function killRunner(rec) {
     if (rows !== null) {
       const now = psRows();
       if (now !== null) for (const g of killableGroups(rows, now, groups)) signalGroup(g, "SIGKILL");
-    } else {
-      for (const g of groups) if (groupAlive(g)) signalGroup(g, "SIGKILL");
+    } else if (heldGate !== null && groupAlive(heldGate)) {
+      signalGroup(heldGate, "SIGKILL");
     }
   }
   signalGroup(rec.pid, "SIGKILL");

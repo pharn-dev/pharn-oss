@@ -51,6 +51,13 @@ run-ended: GATE 2
   `## Files`, test-only, no production byte changed): a preload makes `new Worker` throw, and the run still decides
   green with no beat. Its lines were checked covered locally in the lcov output; the entry-gates suite and the per-PR
   gates were re-run before the push.
+- Post-PR fixes, after every check was green on `69371610` (`REVIEW.md` § Post-PR review items): CodeRabbit's
+  `killRunner` finding was a real defect (a failed re-listing dropped earlier-frozen descendant groups from the TERM +
+  CONT set and widened the no-listing KILL) — fixed in `entry-gates.mjs`, with a test that failed before the fix; and
+  CodeQL's four `js/bad-code-sanitization` alerts on the test's bystander program — the program is now a constant that
+  reads argv. Both inside `## Files`; the release stays 7.32.2. The verdict block above predates these two fixes: the
+  entry-gates suite, the local gates and the four per-PR gates were re-run on them, and CI re-ran in full; the dev
+  regress and verify stages were not re-run (orchestrator's instruction for post-PR review items).
 
 changelog-entry: exit 0
 lesson: none — the run's one recurrence-prone failure (an isolated worktree without its own `node_modules`, so `npx`

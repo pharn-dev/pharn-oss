@@ -815,24 +815,36 @@ function noPsPath(kind) {
   assert.equal(probe.error.code, kind === "refused" ? "EACCES" : "ENOENT", "control: the refusal is the planned kind");
   return d;
 }
+/** The bystander's program: a CONSTANT. Its data arrives as argv — [lifeMs, beatFile, schema, feature, nonce], the last
+ *  four empty for a bystander that writes no beat — never spliced into the code (CodeQL js/bad-code-sanitization). */
+const BYSTANDER_SCRIPT = [
+  'const fs = require("node:fs");',
+  "const [lifeMs, beatFile, schema, feature, nonce] = process.argv.slice(1);",
+  "setTimeout(() => process.exit(0), Number(lifeMs));",
+  "setInterval(() => {}, 1000);",
+  "if (beatFile) {",
+  "  let seq = 0;",
+  "  const w = () => {",
+  "    fs.writeFileSync(beatFile + '.t', JSON.stringify({ schema, feature, nonce, pid: process.pid, seq: ++seq }));",
+  "    fs.renameSync(beatFile + '.t', beatFile);",
+  "  };",
+  "  w();",
+  "  setInterval(w, 100);",
+  "}",
+].join("\n");
+/** Starts argv[1] (a program) with the rest of argv as its arguments, detached, prints its pid and exits. A CONSTANT. */
+const LAUNCHER_SCRIPT =
+  'const [code, ...rest] = process.argv.slice(1); const c = require("node:child_process").spawn(process.execPath, ["-e", code, ...rest], { detached: true, stdio: "ignore" });' +
+  " c.unref(); process.stdout.write(String(c.pid));";
 /** A live process in its own group that is NOT a runner — optionally writing a beat every 100 ms with `nonce`. */
 function bystander({ beatFile = null, nonce = NONCE } = {}) {
-  const lines = [`setTimeout(() => process.exit(0), ${BYSTANDER_LIFE_MS});`, "setInterval(() => {}, 1000);"];
-  if (beatFile) {
-    const rec = JSON.stringify({ schema: BEAT_SCHEMA, feature: FEATURE, nonce });
-    lines.push(
-      'const fs = require("node:fs"); let seq = 0;',
-      `const w = () => { const r = { ...${rec}, pid: process.pid, seq: ++seq }; fs.writeFileSync(${JSON.stringify(beatFile)} + ".t", JSON.stringify(r)); fs.renameSync(${JSON.stringify(beatFile)} + ".t", ${JSON.stringify(beatFile)}); };`,
-      "w(); setInterval(w, 100);"
-    );
-  }
+  const data = beatFile ? [beatFile, BEAT_SCHEMA, FEATURE, nonce] : ["", "", "", ""];
   // Started through a launcher that exits at once, so the bystander's parent is init/launchd, which reaps it when it
   // dies. A direct child of this test process would stay a zombie (kill 0 succeeds) while the test blocks in a
   // synchronous wait, and "gone" could never be observed.
-  const launcher =
-    'const c = require("node:child_process").spawn(process.execPath, ["-e", process.argv[1]], { detached: true, stdio: "ignore" });' +
-    "c.unref(); process.stdout.write(String(c.pid));";
-  const r = spawnSync(process.execPath, ["-e", launcher, lines.join("\n")], { encoding: "utf8" });
+  const r = spawnSync(process.execPath, ["-e", LAUNCHER_SCRIPT, BYSTANDER_SCRIPT, String(BYSTANDER_LIFE_MS), ...data], {
+    encoding: "utf8",
+  });
   const pid = Number(r.stdout);
   assert.ok(Number.isInteger(pid) && pid > 1, `the bystander started: ${r.stdout}${r.stderr}`);
   return { pid };
@@ -958,6 +970,77 @@ test("CLI ★ (CORE-615 AC2): with ps unavailable, a live pid the beat does not 
     for (const pid of spawned) killGroupQuietly(pid);
     rmSync(dir, { recursive: true, force: true });
     rmSync(pathDir, { recursive: true, force: true });
+  }
+});
+
+// A `ps` that is the real one, except that its SECOND `-A` listing fails — the listing that confirms the frozen set.
+// A CONSTANT; the counter file arrives through the environment.
+const FLAKY_PS_SCRIPT = [
+  "#!/bin/sh",
+  'case " $* " in',
+  '  *" -A "*)',
+  '    n=$(cat "$PS_LISTINGS_FILE" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" > "$PS_LISTINGS_FILE"',
+  '    [ "$n" -ge 2 ] && exit 1 ;;',
+  "esac",
+  'for p in /bin/ps /usr/bin/ps; do [ -x "$p" ] && exec "$p" "$@"; done',
+  "exit 127",
+  "",
+].join("\n");
+// A gate that writes its pid, starts a child in its OWN process group (a descendant group the listing finds), writes
+// that child's pid, and sleeps. A CONSTANT; both paths arrive through the environment.
+const DETACHING_GATE_SCRIPT = [
+  'const fs = require("node:fs");',
+  'const { spawn } = require("node:child_process");',
+  "fs.writeFileSync(process.env.GATE_PID_FILE, String(process.pid));",
+  'const c = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { detached: true, stdio: "ignore" });',
+  "c.unref();",
+  "fs.writeFileSync(process.env.CHILD_PID_FILE, String(c.pid));",
+  "setTimeout(() => process.exit(0), 60000);",
+  "",
+].join("\n");
+
+test("CLI (CORE-615, PR review): a listing that fails AFTER descendant groups were frozen leaves none of them stopped — each still gets TERM + CONT beside run-gates' gate group", () => {
+  const dir = sandbox({ gates: { test: {} } });
+  writeFileSync(join(dir, "gates", "test.cjs"), DETACHING_GATE_SCRIPT);
+  execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qam", "detaching gate"], { cwd: dir });
+  const work = mkdtempSync(join(tmpdir(), "entry-flakyps-"));
+  const fake = join(work, "bin");
+  mkdirSync(fake);
+  writeFileSync(join(fake, "ps"), FLAKY_PS_SCRIPT);
+  chmodSync(join(fake, "ps"), 0o755);
+  const files = {
+    GATE_PID_FILE: join(work, "gate.pid"),
+    CHILD_PID_FILE: join(work, "child.pid"),
+    PS_LISTINGS_FILE: join(work, "listings"),
+  };
+  let gatePid = null;
+  let childPid = null;
+  try {
+    const s = spawnSync(process.execPath, [CLI, "--start", "--feature", FEATURE, "--timeout-ms", GATE_TIMEOUT_MS], {
+      cwd: dir,
+      encoding: "utf8",
+      env: { ...process.env, ...files },
+    });
+    assert.equal(s.status, 0, s.stderr);
+    waitForFile(files.CHILD_PID_FILE);
+    gatePid = Number(readFileSync(files.GATE_PID_FILE, "utf8"));
+    childPid = Number(readFileSync(files.CHILD_PID_FILE, "utf8"));
+    waitForFile(join(dir, ENTRY_PATHS.gateChild));
+    const a = spawnSync(process.execPath, [CLI, "--abort", "--feature", FEATURE], {
+      cwd: dir,
+      encoding: "utf8",
+      env: { ...process.env, ...files, PATH: `${fake}:${process.env.PATH}` },
+    });
+    assert.equal(a.status, 0, a.stderr);
+    assert.equal(readFileSync(files.PS_LISTINGS_FILE, "utf8").trim(), "2", "control: one listing succeeded, the second failed");
+    assert.match(a.stdout, /the runner and 2 gate group\(s\) were stopped/, a.stdout);
+    assert.ok(untilGone(childPid, 30000), "the descendant group frozen by the first listing was terminated, not left stopped");
+    assert.ok(untilGone(gatePid), "the gate run-gates recorded was stopped");
+  } finally {
+    if (childPid !== null) killGroupQuietly(childPid);
+    if (gatePid !== null && !gone(gatePid)) killQuietly(gatePid);
+    cleanup(dir);
+    rmSync(work, { recursive: true, force: true });
   }
 });
 

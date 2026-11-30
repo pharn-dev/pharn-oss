@@ -97,6 +97,23 @@ the PR.
 
 No new finding in the delta. Verdict: GREEN — 0 floor-gate findings, 0 open defects, 2 deferred minors.
 
+## Post-PR review items (PR #521, after CI went green on `69371610`)
+
+Both read as untrusted review data and checked against the code before acting.
+
+- **CodeRabbit, `pharn/floor/entry-gates.mjs` killRunner (the `rows === null` branch) — a real defect, fixed.** When a
+  first `ps -A` listing froze descendant groups and the re-listing failed, the branch REPLACED the set with run-gates'
+  `lock.child` group, so the earlier groups got no TERM + CONT and were left SIGSTOPped; and the no-listing KILL loop
+  ran over every group in the set, not only the one the frozen run-gates holds. Fix: the `lock.child` group is ADDED
+  to the set (each frozen group still gets TERM + CONT), and only that group may be KILLed without a listing.
+  Test `a listing that fails AFTER descendant groups were frozen …` (a `ps` whose second `-A` listing fails; a gate
+  with a child in its own group) failed before the fix (`1 gate group(s)`) and passes after it (`2`, the child gone).
+  Not covered by a test: a frozen group that survives TERM is now left running rather than KILLed without a listing.
+- **CodeQL js/bad-code-sanitization ×4, `pharn/floor/entry-gates.test.mjs` bystander() — fixed (test-only).** The
+  bystander program was built by splicing `JSON.stringify(beatFile)` and the beat record into `node -e` source. It is
+  now a constant (`BYSTANDER_SCRIPT`, started by the constant `LAUNCHER_SCRIPT`) that reads its data from argv; the new
+  test's fake `ps` and gate are constants too, reading their paths from the environment.
+
 ## Proposed lesson candidate
 
 None proposed: the recurrence-prone failure in this run — the worktree had no `node_modules`, so `npx` resolved the
