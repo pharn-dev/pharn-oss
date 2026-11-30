@@ -941,6 +941,18 @@ test("★ CAP CLI — no flag: exit 1, nothing written; the flag: exit 0, one st
   }
 });
 
+test("CAP usage — with no <name> the CLI exits 1 and its usage line names --allow-large-target", () => {
+  const r = spawnSync("node", ["pharn/floor/render-review-assignments.mjs"], { encoding: "utf8" });
+  assert.equal(r.status, 1);
+  assert.match(
+    r.stderr,
+    /^usage: node pharn\/floor\/render-review-assignments\.mjs <name> .*\[--target <path>\]\.\.\. \[--allow-large-target\]\n$/
+  );
+  const flagFirst = spawnSync("node", ["pharn/floor/render-review-assignments.mjs", "--allow-large-target"], { encoding: "utf8" });
+  assert.equal(flagFirst.status, 1, "a flag in the <name> position is refused, never read as a slug");
+  assert.match(flagFirst.stderr, /^usage: /);
+});
+
 test("★ CAP diff branch — with no --target, an over-cap merge-base diff is refused the same way", () => {
   const dir = fakeRepo();
   const git = (...a) => execFileSync("git", a, { cwd: dir, stdio: "pipe", encoding: "utf8" });

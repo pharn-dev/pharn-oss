@@ -57,5 +57,16 @@ finding).
 The regress and verify verdicts above are for the tree at `521d1585`, before `origin/main` was merged. The merge
 brings in other pull requests' files, and CI runs every gate on the merged tree.
 
+- **Two merges of `origin/main`.** The first brought in 7.29.1 (#514), #513 and #515. The second brought in 7.30.0
+  (#516, CORE-595). In each, `CHANGELOG.md` keeps main's sections byte for byte with `[7.31.0]` placed above them.
+  - The first merge moved #515's `[Unreleased]` entry into `[7.31.0]`.
+  - The second took it back out: main's 7.30.0 already carries that entry.
+- **The merged `pharn/LIMITS.md`.** It holds main's §3e/§3f/§3g edits plus this PR's §3a hunk, unchanged; the diff
+  against main is that hunk alone. `pharn-install.json` was regenerated after each merge.
+- **One post-gate test.** The PR's first CI run read pharn-ci diff coverage at 98.29%: the CLI usage line
+  (`render-review-assignments.mjs` lines 632–633) was never executed. One test was added to
+  `pharn/floor/render-review-assignments.test.mjs`, a declared `## Files` path, written under the plan's own scope.
+  It covers no-`<name>` and a flag in the `<name>` position. No product byte changed after verify.
+
 Chain ran; the named floor verdicts are as shown. This is NOT a judgment that the increment is good or wise; that is
 the human's call at the post-review gate.
