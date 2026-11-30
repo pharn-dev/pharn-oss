@@ -28,6 +28,41 @@
 // reach. A recorded path is used only if it is exactly `<temp root>/<this project's prefix><6 chars>`; anything else is
 // `progress-malformed` to the caller, so a forged record cannot aim a removal at another directory.
 //
+// ================================ THE CLONE FALLBACK (7.32.0, CORE-616) ================================
+// THE RECORDED FAILURE (P7): under Claude Code's Bash sandbox `<git-dir>/worktrees/` is refused, so `git worktree add`
+// in the project's repository fails (`could not create directory of '.git/worktrees/…': Operation not permitted`, exit
+// 128), and no `allowWrite` entry lifts it (`.dev/measurements/sandbox-probe-2026-11-29.md`, sessions G and G2). A regress
+// that had to make its base checkout then stopped `unusable git-failed`. So when `worktree add` exits non-zero, the stage
+// makes the checkout in a fresh directory from `createBaseDir` with `cloneBaseCheckout`: `git clone --shared
+// --no-checkout` of the repository's TOP LEVEL, then a detached checkout of the base commit. A local clone writes only
+// its destination; nothing lands under the project's `.git`. The branch is the exit status (P5) — git's stderr is never
+// parsed — and a successful `add` takes today's path, byte for byte. The stage records which method made the checkout
+// (stage-regress-core.mjs `BASE_CHECKOUTS`), and `removeBaseCheckout` removes a clone (it has no registration to remove).
+//
+// THE SAME TREE AT THE SAME PLACE. `git worktree add` run from the project checks out the commit's whole tree, the
+// repository's top level, at the base directory, whatever subdirectory the project root is; the clone is taken from
+// `git rev-parse --show-toplevel` for the same reason, so both methods put the same tracked tree at the base directory's
+// root, where base-init runs the gates (`--cwd`). Neither moves to a project subdirectory: the stage runs its HEAD gates
+// at the project root and its BASE gates at the checkout root, so it assumes, as before 7.32.0, that the project root is
+// the repository's top level.
+//
+// BOUNDS OF A CLONE — what `worktree add` shared with the project and a clone does not, all ADVISORY:
+// • Repository-local configuration is not carried: `.git/config` (a local `core.autocrlf`, or a `filter.*` such as an
+//   LFS smudge configured only in the repository), `.git/info/attributes` and `.git/info/exclude`. Global and system
+//   configuration apply to both.
+// • The hooks that run differ: `worktree add` runs the project's post-checkout hook; the clone's checkout runs whatever
+//   the user's `init.templateDir` put in the new `.git/hooks`. Both are the user's own configuration.
+// • Submodules are not initialized, as with `worktree add`. LFS content resolves only as the global filter can from the
+//   clone (unmeasured). A shallow source, or one that itself borrows objects through alternates, is unmeasured.
+// • The sandbox refuses a file named `.gitmodules` anywhere (record question 2), so a base commit holding one fails its
+//   checkout, as `worktree add` would.
+// • The clone's `origin` is the project's path, so a base gate that fetches reads the project's repository.
+// • `--shared` reads the project's objects in place for the checkout's lifetime; a `git gc --prune` that removes an object
+//   only the base needs, during the run, is the one way it breaks (the base commit itself is reachable).
+// • That a clone succeeds UNDER the sandbox is inferred from H2 (a scratch repository created and used under the temp
+//   dir), not measured for `git clone --shared` itself; the tests simulate the refusal with an unwritable
+//   `.git/worktrees` (the same git error, EACCES for EPERM).
+//
 // =============================================== BOUNDS ===============================================
 // • ADVISORY, a tested structural property — not a floor primitive (P0): the HEAD tree is no longer an ancestor, so
 //   Node/npm's ancestor walks cannot reach it. Still reachable, by design of those tools: an inherited NODE_PATH,
@@ -162,6 +197,37 @@ export function clearBaseWorktrees(projectReal, legacyRel, root = tempRoot()) {
     }
   }
   gitSync(["worktree", "prune"]);
+}
+
+/** Make the base checkout at `dir` by cloning (7.32.0, CORE-616): `git clone --shared --no-checkout` of the repository's
+ *  top level (`git -C <projectReal> rev-parse --show-toplevel`), then a detached checkout of `sha`. `dir` must be exactly
+ *  a directory `createBaseDir` makes for this project (`isOurBaseDir`), else nothing runs. `{ok: true}` or
+ *  `{ok: false, detail}`, the detail built from `gitFailureDetail` and redacted (`redact`); never throws. Every value
+ *  reaches git as an argv element, never a shell. */
+export function cloneBaseCheckout(dir, projectReal, sha, root = tempRoot()) {
+  if (!isOurBaseDir(dir, projectReal, root)) return { ok: false, detail: "the clone target is not this project's base directory" };
+  const top = gitSync(["-C", projectReal, "rev-parse", "--show-toplevel"]);
+  if (!top.ok) return { ok: false, detail: redact(`git rev-parse --show-toplevel failed: ${top.detail}`, dir) };
+  const source = top.stdout.replace(/\r?\n$/, "");
+  const cl = gitSync(["clone", "--shared", "--no-checkout", "--quiet", "--", source, dir]);
+  if (!cl.ok) return { ok: false, detail: redact(`git clone --shared --no-checkout failed: ${cl.detail}`, dir) };
+  const co = gitSync(["-C", dir, "checkout", "--detach", "--quiet", sha]);
+  if (!co.ok) return { ok: false, detail: redact(`git checkout --detach ${sha} in the clone failed: ${co.detail}`, dir) };
+  return { ok: true };
+}
+
+/** Remove a cloned base checkout (7.32.0). A path `isOurBaseDir` rejects is refused, never touched; otherwise the clear's
+ *  own rule (`removeEntry`: a link is unlinked, never followed; only a real directory this uid owns is removed). `ok` is
+ *  "nothing is left at the path" (lstat). Never throws. */
+export function removeBaseCheckout(path, projectReal, root = tempRoot()) {
+  if (!isOurBaseDir(path, projectReal, root)) return { ok: false, error: "not this project's base directory" };
+  removeEntry(path);
+  try {
+    lstatSync(path);
+  } catch (e) {
+    if (e && e.code === "ENOENT") return { ok: true, error: null };
+  }
+  return { ok: false, error: "the cloned base checkout could not be removed" };
 }
 
 /** Replace every spelling of the base path in `text` (its realpath, and the unresolved temp root form) with REDACTED. */

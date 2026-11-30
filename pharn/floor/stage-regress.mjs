@@ -94,6 +94,11 @@
 // (`--cwd`, which the finalized stamp drops) as an argv element, never `render-regression.mjs`: a git error that quotes it
 // is redacted to `<base worktree>` before the cleanup line renders, and the `unusable` detail of a failed `add` is
 // redacted the same way. A `child-refused` detail from base-init can still quote it — stdout only, never a render.
+// 7.32.0 (CORE-616): when `git worktree add` exits non-zero (Claude Code's sandbox refuses `<git-dir>/worktrees/`), the
+// "worktree" phase makes the checkout with base-worktree.mjs `cloneBaseCheckout` instead (`git clone --shared` + a
+// detached checkout; the same absolute path rule, redacted the same way), records `baseCheckout: "clone"` in the progress
+// record, removes the clone at "cleanup" with `removeBaseCheckout`, and adds `base_checkout: "clone"` to the report. A
+// successful `add` leaves every output byte as it was.
 //
 // THE BASE IS RECORDED (regress-base-integrity): `base_source` (stage-regress-core.mjs BASE_SOURCES) travels in the
 // progress record, the report and every render after the base phase. Two refusals guard the evidence itself:
@@ -177,7 +182,7 @@ import {
   PROGRESS_SCHEMA,
   validateProgress,
 } from "./stage-regress-core.mjs";
-import { clearBaseWorktrees, createBaseDir, isOurBaseDir, redact } from "./base-worktree.mjs";
+import { clearBaseWorktrees, cloneBaseCheckout, createBaseDir, isOurBaseDir, redact, removeBaseCheckout } from "./base-worktree.mjs";
 import { readInstallCheck, recordInstallCheck, readRecordedInstallCheck, refuses } from "./install-drift.mjs";
 import { detailText } from "./install-drift-core.mjs";
 import { renderDone, renderRefused } from "./render-regression.mjs";
@@ -1028,12 +1033,22 @@ function runPhases(state, budget) {
     if (!dir.ok) emitUnusable(state.feature, "base-worktree-unplaceable", dir.reason);
     state.baseWorktree = dir.path;
     const r = gitSync(["worktree", "add", "--detach", state.baseWorktree, state.base]);
-    if (!r.ok)
-      emitUnusable(
-        state.feature,
-        "git-failed",
-        redact(`git worktree add --detach ${state.baseWorktree} ${state.base} failed: ${r.detail}`, state.baseWorktree)
-      );
+    if (r.ok) {
+      state.baseCheckout = "worktree";
+    } else {
+      // 7.32.0 (CORE-616): a failed `add` — under Claude Code's sandbox `<git-dir>/worktrees/` is refused — falls back to
+      // a clone in a fresh directory (base-worktree.mjs, "THE CLONE FALLBACK"). The branch is the exit status, never
+      // git's text. The clear removes whatever the failed `add` left (best-effort, as at every fresh start).
+      const addFailed = redact(`git worktree add --detach ${state.baseWorktree} ${state.base} failed: ${r.detail}`, state.baseWorktree);
+      console.error(`stage-regress: note — ${addFailed}; making the base checkout with git clone --shared instead`);
+      clearBaseWorktree();
+      const again = createBaseDir(projectReal());
+      if (!again.ok) emitUnusable(state.feature, "base-worktree-unplaceable", again.reason);
+      state.baseWorktree = again.path;
+      const c = cloneBaseCheckout(state.baseWorktree, projectReal(), state.base);
+      if (!c.ok) emitUnusable(state.feature, "git-failed", `${addFailed}; the clone fallback failed too: ${c.detail}`);
+      state.baseCheckout = "clone";
+    }
     state.phase = "install";
   }
 
@@ -1233,11 +1248,18 @@ function runPhases(state, budget) {
       // The checkout's path is absolute (base-worktree.mjs); a git error quoting it is redacted before REGRESSION.md
       // renders it (G10: the render never carries an absolute path this script supplied).
       const wt = state.baseWorktree;
-      const r = wt === null ? { ok: true } : gitSync(["worktree", "remove", "--force", wt]);
-      const left = wt === null ? { ok: true, stat: null } : lstatSafe(wt);
-      const gone = left.ok && left.stat === null;
-      if (!r.ok && gone) gitSync(["worktree", "prune"]);
-      state.cleanupResult = r.ok || gone ? { ok: true } : { ok: false, error: redact(r.stderr || "git worktree remove failed", wt) };
+      if (state.baseCheckout === "clone" && wt !== null) {
+        // 7.32.0: a clone has no registration to remove — its directory goes (base-worktree.mjs removeBaseCheckout,
+        // which refuses any path that is not this project's base directory). Its error text is fixed, never a path.
+        const rm = removeBaseCheckout(wt, projectReal());
+        state.cleanupResult = rm.ok ? { ok: true } : { ok: false, error: rm.error };
+      } else {
+        const r = wt === null ? { ok: true } : gitSync(["worktree", "remove", "--force", wt]);
+        const left = wt === null ? { ok: true, stat: null } : lstatSafe(wt);
+        const gone = left.ok && left.stat === null;
+        if (!r.ok && gone) gitSync(["worktree", "prune"]);
+        state.cleanupResult = r.ok || gone ? { ok: true } : { ok: false, error: redact(r.stderr || "git worktree remove failed", wt) };
+      }
     }
     state.phase = "render";
   }
@@ -1290,6 +1312,9 @@ function runPhases(state, budget) {
   // side (reused or entry evidence ran no install here) — so every other report keeps its bytes. Fixed strings selected
   // by membership; never a path.
   const baseInstall = baseEvidence.source === "fresh" ? declaredInstallBlock(state.install) : {};
+  // 7.32.0 (CORE-616): `base_checkout`, after `base_install`, only when THIS invocation's fresh BASE side was cloned because
+  // `git worktree add` failed — a fixed enum member, never a path; every report whose `add` succeeded keeps its bytes.
+  const baseCheckout = baseEvidence.source === "fresh" && state.baseCheckout === "clone" ? { base_checkout: "clone" } : {};
   atomicWriteIntoFeature(
     reportPath,
     `${JSON.stringify(
@@ -1301,6 +1326,7 @@ function runPhases(state, budget) {
         head_install: headInstall,
         base_source: state.baseSource,
         ...baseInstall,
+        ...baseCheckout,
         ...entryGates,
       },
       null,
@@ -1321,6 +1347,7 @@ function runPhases(state, budget) {
       styleSkipped: state.styleSkipped,
       baseEvidence: { ...baseEvidence, notRecordedWhy: state.recordOutcome.published ? null : state.recordOutcome.why },
       headInstall,
+      baseCheckout: baseCheckout.base_checkout ?? null,
     },
   });
   const renderPath = `${FEATURES_DIR}/${state.feature}/REGRESSION.md`;
@@ -1393,6 +1420,7 @@ function runFresh(args) {
     base,
     baseSource,
     baseWorktree: null, // the temp-root checkout, made at the worktree phase (base-worktree.mjs)
+    baseCheckout: null, // 7.32.0: how it was made — a BASE_CHECKOUTS member, set at the worktree phase
     installNeeded,
     install,
     e2eExcluded,

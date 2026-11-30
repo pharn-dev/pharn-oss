@@ -199,3 +199,141 @@ test("baseCheckoutRelative (7.17.0): every near miss is returned unchanged — a
   assert.equal(baseCheckoutRelative(join(mine, "src/x.test.js"), "/work/a", null), join(mine, "src/x.test.js"), "no temp root");
   assert.equal(baseCheckoutRelative(null, "/work/a", root), null, "a non-string is returned as given");
 });
+
+// ── 7.32.0 (CORE-616) — the clone fallback ──────────────────────────────────────────────────────────────────────────
+/** A scratch repository with two commits (the first is the base) and a `sub/` directory. Returns {repo, base}. */
+function twoCommitRepo() {
+  const repo = scratch("bw-clone-repo-");
+  const git = (...a) => execFileSync("git", a, { cwd: repo, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  git("init", "-q", ".");
+  git("config", "user.email", "t@t");
+  git("config", "user.name", "t");
+  mkdirSync(join(repo, "sub"));
+  writeFileSync(join(repo, "a.txt"), "base\n");
+  writeFileSync(join(repo, "sub", "b.txt"), "b\n");
+  git("add", "-A");
+  git("commit", "-qm", "base");
+  const base = git("rev-parse", "HEAD").trim();
+  writeFileSync(join(repo, "a.txt"), "head\n");
+  writeFileSync(join(repo, "head-only.txt"), "x\n");
+  git("add", "-A");
+  git("commit", "-qm", "head");
+  return { repo, base };
+}
+
+const gitOut = (dir, ...a) => spawnSync("git", ["-C", dir, ...a], { encoding: "utf8" });
+const tracked = (dir) => gitOut(dir, "ls-files").stdout.split("\n").filter(Boolean).sort();
+
+test("★ cloneBaseCheckout: the base commit's tree, detached and clean, with nothing new under the project's .git/worktrees", async () => {
+  const { cloneBaseCheckout } = await import("./base-worktree.mjs");
+  const { repo, base } = twoCommitRepo();
+  const root = scratch("bw-clone-root-");
+  try {
+    const dir = createBaseDir(repo, root);
+    assert.equal(dir.ok, true, dir.reason);
+    assert.deepEqual(cloneBaseCheckout(dir.path, repo, base, root), { ok: true });
+    assert.equal(readFileSync(join(dir.path, "a.txt"), "utf8"), "base\n", "the BASE content, not the newer commit's");
+    assert.ok(!existsSync(join(dir.path, "head-only.txt")), "a file only the newer commit holds is absent");
+    assert.deepEqual(tracked(dir.path), ["a.txt", "sub/b.txt"]);
+    assert.equal(gitOut(dir.path, "rev-parse", "HEAD").stdout.trim(), base);
+    assert.equal(gitOut(dir.path, "symbolic-ref", "-q", "HEAD").status, 1, "HEAD is detached (symbolic-ref -q exits 1)");
+    assert.equal(gitOut(dir.path, "status", "--porcelain").stdout, "", "a clean checkout");
+    assert.ok(!existsSync(join(repo, ".git", "worktrees")), "the project's .git/worktrees was never created");
+    assert.match(
+      readFileSync(join(dir.path, ".git", "objects", "info", "alternates"), "utf8"),
+      /\.git\/objects/,
+      "objects are shared, not copied"
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test("★ cloneBaseCheckout from a project SUBDIRECTORY: the same top-level tree `git worktree add` run from there checks out (GATE-1 directive 1)", async () => {
+  const { cloneBaseCheckout } = await import("./base-worktree.mjs");
+  const { repo, base } = twoCommitRepo();
+  const project = join(repo, "sub");
+  const root = scratch("bw-clone-root-");
+  try {
+    const dir = createBaseDir(project, root);
+    assert.deepEqual(cloneBaseCheckout(dir.path, project, base, root), { ok: true });
+    const wt = join(root, "wt-control");
+    const add = spawnSync("git", ["worktree", "add", "--detach", "--quiet", wt, base], { cwd: project, encoding: "utf8" });
+    assert.equal(add.status, 0, add.stderr);
+    assert.deepEqual(tracked(dir.path), tracked(wt), "both methods put the repository's top-level tree at the base directory");
+    assert.deepEqual(tracked(dir.path), ["a.txt", "sub/b.txt"]);
+    // MUTANT (the source the grill flagged): cloning the subdirectory itself is refused by git — not a top-level tree.
+    const mutant = createBaseDir(project, root);
+    const r = spawnSync("git", ["clone", "--shared", "--no-checkout", "--quiet", "--", project, mutant.path], { encoding: "utf8" });
+    assert.notEqual(r.status, 0, "cloning the subdirectory path is not the same as cloning its repository");
+  } finally {
+    spawnSync("git", ["worktree", "prune"], { cwd: repo });
+    rmSync(root, { recursive: true, force: true });
+    rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test("cloneBaseCheckout refuses a directory isOurBaseDir rejects (no git call reaches it); a bad commit is a redacted result, never a throw", async () => {
+  const { cloneBaseCheckout } = await import("./base-worktree.mjs");
+  const { repo, base } = twoCommitRepo();
+  const root = scratch("bw-clone-root-");
+  try {
+    const foreign = join(root, "not-a-base-dir");
+    mkdirSync(foreign);
+    const refused = cloneBaseCheckout(foreign, repo, base, root);
+    assert.equal(refused.ok, false);
+    assert.match(refused.detail, /not this project's base directory/);
+    assert.ok(!existsSync(join(foreign, ".git")), "nothing was cloned into a foreign directory");
+    const other = createBaseDir("/work/another", root);
+    assert.equal(cloneBaseCheckout(other.path, repo, base, root).ok, false, "another project's base directory is refused too");
+
+    const dir = createBaseDir(repo, root);
+    const bad = cloneBaseCheckout(dir.path, repo, "0".repeat(40), root);
+    assert.equal(bad.ok, false);
+    assert.match(bad.detail, /checkout --detach 0{40} in the clone failed/);
+    assert.ok(!bad.detail.includes(dir.path), `the absolute checkout path is redacted: ${bad.detail}`);
+    const notRepo = scratch("bw-clone-norepo-");
+    try {
+      const d2 = createBaseDir(notRepo, root);
+      const r2 = cloneBaseCheckout(d2.path, notRepo, base, root);
+      assert.equal(r2.ok, false);
+      assert.match(r2.detail, /rev-parse --show-toplevel failed/);
+    } finally {
+      rmSync(notRepo, { recursive: true, force: true });
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test("removeBaseCheckout: removes an own clone; unlinks a link at a well-shaped path without following it; refuses a foreign path", async () => {
+  const { cloneBaseCheckout, removeBaseCheckout } = await import("./base-worktree.mjs");
+  const { repo, base } = twoCommitRepo();
+  const root = scratch("bw-clone-root-");
+  try {
+    const dir = createBaseDir(repo, root);
+    assert.deepEqual(cloneBaseCheckout(dir.path, repo, base, root), { ok: true });
+    assert.deepEqual(removeBaseCheckout(dir.path, repo, root), { ok: true, error: null });
+    assert.ok(!existsSync(dir.path));
+    assert.deepEqual(removeBaseCheckout(dir.path, repo, root), { ok: true, error: null }, "an already-absent clone is not a failure");
+
+    const target = scratch("bw-clone-target-");
+    writeFileSync(join(target, "keep.txt"), "k\n");
+    const linkAt = `${dir.path.slice(0, -6)}Zz9Yy8`;
+    symlinkSync(target, linkAt);
+    assert.equal(removeBaseCheckout(linkAt, repo, root).ok, true);
+    assert.ok(!existsSync(linkAt), "the link is gone");
+    assert.equal(readFileSync(join(target, "keep.txt"), "utf8"), "k\n", "its target was never followed");
+    rmSync(target, { recursive: true, force: true });
+
+    const foreign = join(root, "elsewhere");
+    mkdirSync(foreign);
+    assert.deepEqual(removeBaseCheckout(foreign, repo, root), { ok: false, error: "not this project's base directory" });
+    assert.ok(existsSync(foreign), "a foreign path is never touched");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(repo, { recursive: true, force: true });
+  }
+});

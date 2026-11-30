@@ -874,3 +874,25 @@ test("renderDone (7.18.0): a whole-suite HEAD red owned by inside tests renders 
   });
   assert.match(read, /^base: passed 3, failed 0, skipped 0, suite errors 0$/m);
 });
+
+test('renderDone (7.32.0, CORE-616): `baseCheckout: "clone"` renders one fixed line naming what a clone does not carry; absent or `worktree`, nothing', () => {
+  const at = (baseCheckout) =>
+    renderDone({
+      feature: "demo",
+      base: "a".repeat(40),
+      report: baseReport(),
+      scope: baseScope(),
+      progress: baseProgress({ baseCheckout }),
+    });
+  const clone = at("clone");
+  assert.match(clone, /^base checkout: a `git clone --shared` of the repository, because `git worktree add` failed /m);
+  assert.match(clone, /NOT carried: the repository's own `\.git\/config`/);
+  assert.match(clone, /its hooks \(the clone runs the user's `init\.templateDir` hooks instead\)\./);
+  assert.ok(!ABS_PATH_RE.test(clone), "the line names no absolute path");
+  // CONTROL: no field (every caller before 7.32.0), null and `worktree` render byte-identically, with no such line.
+  const none = renderDone({ feature: "demo", base: "a".repeat(40), report: baseReport(), scope: baseScope(), progress: baseProgress() });
+  assert.doesNotMatch(none, /base checkout:/);
+  assert.equal(at(null), none);
+  assert.equal(at("worktree"), none);
+  assert.equal(clone.split("\n").length, none.split("\n").length + 2, "exactly one line and its blank separator are added");
+});
