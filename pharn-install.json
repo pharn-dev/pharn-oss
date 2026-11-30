@@ -87,7 +87,7 @@
     {"path":"pharn/floor/ac-tests-lock.mjs","dest":"pharn/floor/ac-tests-lock.mjs","surface":"floor","policy":"managed","sha256":"a4ce0d8792a06bdd24d32536b06e2029a75c1e591cb4276fde858214d04cf72a"},
     {"path":"pharn/floor/ac-types-core.mjs","dest":"pharn/floor/ac-types-core.mjs","surface":"floor","policy":"managed","sha256":"22b1572a6d098ab8793f7041aa40d379cb64534ea7fff00417c1ec7f331dea76"},
     {"path":"pharn/floor/apply-plan-deletions.mjs","dest":"pharn/floor/apply-plan-deletions.mjs","surface":"floor","policy":"managed","sha256":"48045c29e2390ddb68cb5fa34cbbd50e2d91538526974499842ca2956d1495b7"},
-    {"path":"pharn/floor/base-worktree.mjs","dest":"pharn/floor/base-worktree.mjs","surface":"floor","policy":"managed","sha256":"4aec925afe524b7216cd8d53dbe2c4b87c0a7d926b5080c60a723e35d09de172"},
+    {"path":"pharn/floor/base-worktree.mjs","dest":"pharn/floor/base-worktree.mjs","surface":"floor","policy":"managed","sha256":"9d027f7c1f67dac1648764989b2f62a2c2755cdfad46d0e187fa79c975920c4d"},
     {"path":"pharn/floor/build-gate-core.mjs","dest":"pharn/floor/build-gate-core.mjs","surface":"floor","policy":"managed","sha256":"52abcc07514a5e5b9a3c3daa86deaaa7063715335ee368b8b13a27262e300d4c"},
     {"path":"pharn/floor/build-gate.mjs","dest":"pharn/floor/build-gate.mjs","surface":"floor","policy":"managed","sha256":"ea0a975d70fc6bb27af99f0698f4521abeff9d26312437a80d7371a7316d4144"},
     {"path":"pharn/floor/canon-root.mjs","dest":"pharn/floor/canon-root.mjs","surface":"floor","policy":"managed","sha256":"2badb26517d11a5ec09945ca70ad726224025a5fa44720c0566e3d56d7f3b772"},

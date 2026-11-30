@@ -34,8 +34,11 @@
 // 128), and no `allowWrite` entry lifts it (`.dev/measurements/sandbox-probe-2026-11-29.md`, sessions G and G2). A regress
 // that had to make its base checkout then stopped `unusable git-failed`. So when `worktree add` exits non-zero, the stage
 // makes the checkout in a fresh directory from `createBaseDir` with `cloneBaseCheckout`: `git clone --shared
-// --no-checkout` of the repository's TOP LEVEL, then a detached checkout of the base commit. A local clone writes only
-// its destination; nothing lands under the project's `.git`. The branch is the exit status (P5) — git's stderr is never
+// --no-checkout` of the repository's TOP LEVEL, then a detached checkout of the base commit. That a local clone writes
+// only its destination is git's behaviour, ADVISORY here: the tests check that the project's `.git/worktrees` gains
+// nothing and, with an inherited `GIT_DIR`/`GIT_INDEX_FILE` naming the project, that its HEAD and index stay
+// byte-identical — the clone's two git calls run without the repository-selecting variables (`gitInClone`), because
+// with them the checkout rewrote the project's HEAD (PR #520 review). The branch is the exit status (P5) — git's stderr is never
 // parsed — and a successful `add` takes today's path, byte for byte. The stage records which method made the checkout
 // (stage-regress-core.mjs `BASE_CHECKOUTS`), and `removeBaseCheckout` removes a clone (it has no registration to remove).
 //
@@ -75,11 +78,12 @@
 //   reboot ends in `child-refused` at the next base step, and a TMPDIR changed between invocations in
 //   `progress-malformed`. Both stop; the remedy is a fresh run.
 
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { lstatSync, mkdtempSync, readdirSync, realpathSync, rmSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
-import { gitSync } from "./stage-runtime.mjs";
+import { gitFailureDetail, gitSync } from "./stage-runtime.mjs";
 
 export const NAME_STEM = "pharn-regress-base-";
 const SUFFIX_RE = /^[A-Za-z0-9]{6}$/;
@@ -199,6 +203,31 @@ export function clearBaseWorktrees(projectReal, legacyRel, root = tempRoot()) {
   gitSync(["worktree", "prune"]);
 }
 
+/** The variables that select a repository, its index or its objects, and so override `-C`'s discovery (git's own
+ *  documentation). A stage started from inside a git hook inherits them; with `GIT_DIR` naming the project, the clone's
+ *  `checkout --detach` rewrote the PROJECT's HEAD (measured: `base-worktree.test.mjs`, PR #520 review). The clone's two
+ *  calls run without them, so they act on the clone alone. */
+const REPO_SELECTING_ENV = Object.freeze([
+  "GIT_DIR",
+  "GIT_WORK_TREE",
+  "GIT_INDEX_FILE",
+  "GIT_COMMON_DIR",
+  "GIT_OBJECT_DIRECTORY",
+  "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+  "GIT_PREFIX",
+]);
+
+/** `gitSync`'s result shape, for a git call on the clone: the same argv-only spawn, minus REPO_SELECTING_ENV. */
+function gitInClone(args) {
+  const env = { ...process.env };
+  for (const k of REPO_SELECTING_ENV) delete env[k];
+  try {
+    return { ok: true, stdout: execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env }) };
+  } catch (e) {
+    return { ok: false, detail: gitFailureDetail(e) };
+  }
+}
+
 /** Make the base checkout at `dir` by cloning (7.32.0, CORE-616): `git clone --shared --no-checkout` of the repository's
  *  top level (`git -C <projectReal> rev-parse --show-toplevel`), then a detached checkout of `sha`. `dir` must be exactly
  *  a directory `createBaseDir` makes for this project (`isOurBaseDir`), else nothing runs. `{ok: true}` or
@@ -209,9 +238,9 @@ export function cloneBaseCheckout(dir, projectReal, sha, root = tempRoot()) {
   const top = gitSync(["-C", projectReal, "rev-parse", "--show-toplevel"]);
   if (!top.ok) return { ok: false, detail: redact(`git rev-parse --show-toplevel failed: ${top.detail}`, dir) };
   const source = top.stdout.replace(/\r?\n$/, "");
-  const cl = gitSync(["clone", "--shared", "--no-checkout", "--quiet", "--", source, dir]);
+  const cl = gitInClone(["clone", "--shared", "--no-checkout", "--quiet", "--", source, dir]);
   if (!cl.ok) return { ok: false, detail: redact(`git clone --shared --no-checkout failed: ${cl.detail}`, dir) };
-  const co = gitSync(["-C", dir, "checkout", "--detach", "--quiet", sha]);
+  const co = gitInClone(["-C", dir, "checkout", "--detach", "--quiet", sha]);
   if (!co.ok) return { ok: false, detail: redact(`git checkout --detach ${sha} in the clone failed: ${co.detail}`, dir) };
   return { ok: true };
 }

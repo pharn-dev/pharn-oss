@@ -274,6 +274,40 @@ test("★ cloneBaseCheckout from a project SUBDIRECTORY: the same top-level tree
   }
 });
 
+test("★ cloneBaseCheckout with an inherited GIT_DIR naming the project: the project's HEAD and index are untouched; the clone is at the base (PR #520 review)", async () => {
+  const { cloneBaseCheckout } = await import("./base-worktree.mjs");
+  const { repo, base } = twoCommitRepo();
+  const root = scratch("bw-clone-root-");
+  const saved = { GIT_DIR: process.env.GIT_DIR, GIT_INDEX_FILE: process.env.GIT_INDEX_FILE };
+  try {
+    const headBefore = readFileSync(join(repo, ".git", "HEAD"), "utf8");
+    const revBefore = gitOut(repo, "rev-parse", "HEAD").stdout;
+    const indexBefore = readFileSync(join(repo, ".git", "index"));
+    const dir = createBaseDir(repo, root);
+    // A stage started from inside a git hook inherits these; they override `-C` repository discovery.
+    process.env.GIT_DIR = join(repo, ".git");
+    process.env.GIT_INDEX_FILE = join(repo, ".git", "index");
+    const r = cloneBaseCheckout(dir.path, repo, base, root);
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+    assert.deepEqual(r, { ok: true });
+    assert.equal(readFileSync(join(repo, ".git", "HEAD"), "utf8"), headBefore, "the project's HEAD still names its branch");
+    assert.equal(gitOut(repo, "rev-parse", "HEAD").stdout, revBefore);
+    assert.ok(readFileSync(join(repo, ".git", "index")).equals(indexBefore), "the project's index is byte-identical");
+    assert.equal(gitOut(dir.path, "rev-parse", "HEAD").stdout.trim(), base, "the clone itself is at the base");
+    assert.equal(readFileSync(join(dir.path, "a.txt"), "utf8"), "base\n");
+  } finally {
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+    rmSync(root, { recursive: true, force: true });
+    rmSync(repo, { recursive: true, force: true });
+  }
+});
+
 test("cloneBaseCheckout refuses a directory isOurBaseDir rejects (no git call reaches it); a bad commit is a redacted result, never a throw", async () => {
   const { cloneBaseCheckout } = await import("./base-worktree.mjs");
   const { repo, base } = twoCommitRepo();

@@ -35,9 +35,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - `pharn/floor/stage-regress.mjs` tries `git worktree add` first, as before. If it exits non-zero, the stage clears
     what it left, makes a fresh base directory in the temp root, and runs `pharn/floor/base-worktree.mjs`
     `cloneBaseCheckout`: `git clone --shared --no-checkout` of the repository's top level, then a detached checkout of
-    the base commit. A local clone writes only its destination, so nothing lands under the project's `.git`. The
-    branch reads the exit status and never parses git's text, so the clone also covers an `add` that failed for another
-    reason. If the clone fails too, the stage stops `git-failed` as before, and the detail names both failures.
+    the base commit. A local clone writes only its destination, so nothing lands under the project's `.git`; that is
+    git's behaviour, and the tests check it (advisory). The clone's git calls run without `GIT_DIR`, `GIT_WORK_TREE`,
+    `GIT_INDEX_FILE` and the other repository-selecting variables. A stage started from a git hook inherits them, and
+    with them the checkout rewrote the project's HEAD. The branch reads the exit status and never parses git's text, so
+    the clone also covers an `add` that failed for another reason. If the clone fails too, the stage stops `git-failed`
+    as before, and the detail names both failures.
   - When `add` succeeds, no output byte changes. The report gains `base_checkout: "clone"` only when the clone path
     ran, after `base_install`, and `REGRESSION.md` gains one fixed line. The progress record's optional `baseCheckout`
     tells `--resume` and cleanup which method made the checkout. A record written before 7.32.0 lacks it and is read as
