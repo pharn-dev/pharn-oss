@@ -61,27 +61,45 @@
 // tree can then yield a different record. The difference always falls toward review (`scanner_failures`, every file
 // errored for that lens), never toward a narrower slice.
 //
-// FAIL-CLOSED, BOTH EDGES (P5 — the terminal fallback is refuse/ask, never a guess):
-//   - No resolvable target -> exit non-zero, WRITE NOTHING. /pharn-review's Step 1 third branch is "ask
-//     the human", which a deterministic emitter structurally cannot do. An empty-target record is not
-//     the honest degradation — a record is a claim, and "I could not resolve a target" is not one. When
-//     files WERE found but every one was skipped, the refusal says so, by reason, and names the override.
-//   - A registered lens absent from lens-scanner-map.json -> exit non-zero, WRITE NOTHING. It never
-//     invents a `basis`. Reachable only once lens-scanner-map.test.mjs's consistency pin has already
-//     failed, so refusing is the honest response rather than papering over it.
-// Both edges are exercised by tests, because an unexercised fail-closed path is the L41 blind spot.
+// A TOTAL SIZE CAP ON THE TARGET (review-target-total-cap, CORE-596). The rules above bound each discovered file, but
+// every scanner-less lens takes the WHOLE target as its slice, so one large target entered every such lens context in
+// full with nobody choosing it. The resolved target's files are summed (statSync sizes — named files count, skipped
+// paths do not); over MAX_TARGET_TOTAL_BYTES the emitter REFUSES unless the run passes `--allow-large-target`. With
+// the flag, an over-cap target is assigned as before and the record carries `total_size_override:
+// {target_bytes, cap_bytes}` — present exactly when the flag let an over-cap target through, so a target at or under
+// the cap yields the same record, byte for byte, with or without the flag. The cap is a size rule, not a judgment that
+// a file beyond it holds nothing worth reviewing, and it bounds what is ASSIGNED, never what a lens reads. That the
+// flag is passed only on a person's answer is the orchestrating model's compliance with /pharn-review Step 1b.
+//
+// FAIL-CLOSED, THREE REFUSALS (P5 — the terminal fallback is refuse/ask, never a guess). Each exits non-zero and
+// WRITES NOTHING:
+//   - No resolvable target. /pharn-review's Step 1 third branch is "ask the human", which a deterministic emitter
+//     structurally cannot do. An empty-target record is not the honest degradation — a record is a claim, and "I
+//     could not resolve a target" is not one. When files WERE found but every one was skipped, the refusal says so,
+//     by reason, and names the override.
+//   - A target over MAX_TARGET_TOTAL_BYTES without `--allow-large-target`. The refusal names the byte total, the cap
+//     and the flag, and says to narrow the target or ask the human. A partial record (some files dropped to fit) was
+//     rejected: which files to drop would be decided by a rule unrelated to the code, and the record would present
+//     what was left as the target.
+//   - A registered lens absent from lens-scanner-map.json. It never invents a `basis`. Reachable only once
+//     lens-scanner-map.test.mjs's consistency pin has already failed, so refusing is the honest response rather than
+//     papering over it.
+// All three are exercised by tests, because an unexercised fail-closed path is the L41 blind spot.
 //
 // Usage:  node pharn/floor/render-review-assignments.mjs <name> [--base <dir>] [--repo <dir>]
-//                                                        [--target <path>]...
+//                                                        [--target <path>]... [--allow-large-target]
 //   <name>      the feature slug; the record lands at <base>/<name>/assignments.json
 //   --base      default "pharn/features" (ONE definition — L41: a default duplicated at the CLI entry
 //               point and in the renderer is how the 5.0.0 relocation shipped a stale production path)
 //   --repo      the repo to scan (default ".")
 //   --target    a target path, repeatable. Omitted -> the git merge-base diff, exactly as
-//               .claude/commands/pharn-review.md Step 1 branch 2 prescribes.
+//               .claude/commands/pharn-review.md Step 1 branch 2 prescribes. The token after it is always its
+//               value, so `--target --allow-large-target` names a path called `--allow-large-target`.
+//   --allow-large-target  assign a target over MAX_TARGET_TOTAL_BYTES instead of refusing it (a flag, no value).
 // Output: writes <base>/<name>/assignments.json (2-space JSON + trailing newline, deterministic);
 //         prints {"lenses":<int>,"target":<int>,"skipped":<int>,"unassigned_scanner_bound":<int>,
-//         "scanner_failures":<int>} on stdout, one stderr line per scanner failure; exit 0.
+//         "scanner_failures":<int>} on stdout, one stderr line per scanner failure and one when the override let an
+//         over-cap target through; exit 0.
 
 import "./runtime-floor.mjs";
 import {
@@ -116,6 +134,15 @@ export const SCANNER_FAILURE_ENUM = Object.freeze(["error", "timeout"]);
 // A discovered file larger than this is skipped (`over-size-cap`). 512 KiB, measured against this repo: it drops
 // the 836 KB CHANGELOG.md (prose) and keeps the largest code file (a 347 KB test). A lens reads its files whole.
 export const MAX_TARGET_FILE_BYTES = 512 * 1024;
+
+// The resolved target's files may total at most this many bytes unless the run passes `--allow-large-target`. 1 MiB.
+// Why this number: a scanner-less lens takes the whole target, and at the ~4 characters per token pharn/LIMITS.md §1c
+// uses as its ESTIMATE, 1 MiB is about 262k tokens, more than a 200k-token context window, so above it such a lens
+// cannot hold the whole target in one context. It is also twice MAX_TARGET_FILE_BYTES, so two files at that cap pass.
+// Re-derive it if the lens agents' context window or that estimate changes. Measured cost on 2026-11-29 over this
+// repository's last 300 first-parent commits (each commit's changed files ≤ 512 KiB, summed): 62 over 1 MiB, 3 over
+// 2 MiB, median 598,732 bytes (.dev/features/review-target-total-cap/PLAN.md, "Measured").
+export const MAX_TARGET_TOTAL_BYTES = 1024 * 1024;
 
 // A discovered file with a NUL byte in its first this-many bytes is skipped (`binary`) — git's content heuristic and
 // its window (FIRST_FEW_BYTES in git's xdiff). `.gitattributes` are not read, so it can disagree with git there.
@@ -513,17 +540,34 @@ function emptyTargetReason(skipped) {
   );
 }
 
+// The refusal when the resolved target's files total more than MAX_TARGET_TOTAL_BYTES and no override was passed.
+function overCapReason(bytes, count) {
+  return (
+    `the resolved review target is ${bytes} bytes in ${count} file(s), over the ${MAX_TARGET_TOTAL_BYTES}-byte total ` +
+    `cap: every scanner-less lens would receive all of it. The cap is a size rule, not a judgment that any file holds ` +
+    `nothing worth reviewing. Narrow the target (name fewer files or a smaller directory with --target), or, when the ` +
+    `human chooses to review the whole target, re-run with --allow-large-target, which the record carries as ` +
+    `total_size_override. Refusing to emit a record: /pharn-review Step 1's third branch is ASK THE HUMAN (P5).`
+  );
+}
+
 export function renderAssignments(name, opts = {}) {
   const repoDir = opts.repo ?? ".";
   const { target, skipped } = resolveTarget(repoDir, opts.target);
   if (target.length === 0) return { ok: false, reason: emptyTargetReason(skipped) };
+  // Strictly greater, as the per-file rule (`st.size > MAX_TARGET_FILE_BYTES`): a target of exactly the cap passes.
+  const bytes = targetBytes(repoDir, target);
+  const overCap = bytes > MAX_TARGET_TOTAL_BYTES;
+  if (overCap && opts.allowLargeTarget !== true) return { ok: false, reason: overCapReason(bytes, target.length) };
   const scanners = readScannerMap(repoDir);
   const lenses = readRegisteredLenses(repoDir);
   const scannerErrors = [];
   const failures = [];
   let assignments;
   try {
-    assignments = computeAssignments(repoDir, target, lenses, scanners, scannerErrors, failures, { timeoutMs: opts.timeoutMs });
+    assignments = computeAssignments(repoDir, target, lenses, scanners, scannerErrors, failures, {
+      timeoutMs: opts.timeoutMs ?? scannerTimeoutMs(bytes),
+    });
   } catch (e) {
     return { ok: false, reason: e.message };
   }
@@ -550,6 +594,9 @@ export function renderAssignments(name, opts = {}) {
     // has an empty slice and every target file in scanner_errors.
     scanner_failures: failures.map(({ lens, scanner, reason }) => ({ lens, scanner, reason })),
   };
+  // Present ONLY when --allow-large-target let an over-cap target through: a target at or under the cap gets no such
+  // key, so its record is byte-identical with or without the flag (check-review-assignments.mjs I10 checks the shape).
+  if (overCap) record.total_size_override = { target_bytes: bytes, cap_bytes: MAX_TARGET_TOTAL_BYTES };
   return { ok: true, record, failureDetails: failures };
 }
 
@@ -564,18 +611,32 @@ function flagAll(args, nm) {
   return out;
 }
 
+// The flags that take the next token as their value. A token in a value position is never read as a flag, so
+// `--target --allow-large-target` names a path and passes no override (the grill's parsing question, answered once).
+const VALUE_FLAGS = Object.freeze(["--base", "--repo", "--target"]);
+
+/** Is `nm` present as a flag of its own — at an index after <name>, and not the value of a value-taking flag? */
+function hasFlag(args, nm) {
+  for (let i = 1; i < args.length; i++) {
+    if (VALUE_FLAGS.includes(args[i])) i++;
+    else if (args[i] === nm) return true;
+  }
+  return false;
+}
+
 function main() {
   const argv = process.argv.slice(2);
   const name = argv[0];
   if (!name || name.startsWith("--")) {
     process.stderr.write(
-      "usage: node pharn/floor/render-review-assignments.mjs <name> [--base <dir>] [--repo <dir>] [--target <path>]...\n"
+      "usage: node pharn/floor/render-review-assignments.mjs <name> [--base <dir>] [--repo <dir>] [--target <path>]... " +
+        "[--allow-large-target]\n"
     );
     process.exit(1);
   }
   // No `?? DEFAULT_BASE` here: the default lives in ONE place (the destructure below), so a relocation
   // cannot update one copy and leave the production path stale (L41).
-  const opts = { repo: flag(argv, "--repo"), target: flagAll(argv, "--target") };
+  const opts = { repo: flag(argv, "--repo"), target: flagAll(argv, "--target"), allowLargeTarget: hasFlag(argv, "--allow-large-target") };
   const result = renderAssignments(name, { ...opts, repo: opts.repo ?? "." });
   if (!result.ok) {
     process.stderr.write(`RED — ${result.reason}\n`);
@@ -585,6 +646,13 @@ function main() {
   const outDir = join(opts.repo ?? ".", base, name);
   mkdirSync(outDir, { recursive: true });
   writeFileSync(join(outDir, "assignments.json"), JSON.stringify(result.record, null, 2) + "\n");
+  const over = result.record.total_size_override;
+  if (over !== undefined) {
+    process.stderr.write(
+      `render-review-assignments: the target is ${over.target_bytes} bytes, over the ${over.cap_bytes}-byte total cap; ` +
+        `--allow-large-target let it through, and the record carries it as total_size_override.\n`
+    );
+  }
   for (const f of result.failureDetails) {
     process.stderr.write(
       `render-review-assignments: scanner ${f.scanner} (lens ${f.lens}) — ${f.reason}: ${f.detail}. ` +

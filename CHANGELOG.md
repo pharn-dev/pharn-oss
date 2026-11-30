@@ -38,6 +38,114 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   the project's repository is refused. Regress, build, verify and the loop commit were not reached. The sandbox covers
   `Bash` only; the record credits it with no Write-tool, hook or MCP control. No product-surface byte changed.
 
+## [7.31.0] - 2026-11-30
+
+### Added
+
+- 2026-11-29: **`/pharn-review` refuses a review target whose files total more than 1 MiB unless the run passes
+  `--allow-large-target`, and the assignment record carries that override (CORE-596).** Until now nothing bounded the
+  review set as a whole. `render-review-assignments.mjs` skipped a discovered file over 512 KiB, but a file named with
+  `--target` was kept as named, and every scanner-less lens group (`hallucinated-api`, `input-validation`,
+  `race-condition`, `trust-fence`) got the whole resolved target, so one large target went into each of those contexts
+  in full and nobody had chosen that. This changes standalone `/pharn-review` only, because `/pharn-loop` does not run
+  it.
+  - `pharn/floor/render-review-assignments.mjs` adds the sizes of the resolved target's files: named files count,
+    skipped paths do not, and the merge-base-diff branch is capped too. Over `MAX_TARGET_TOTAL_BYTES` (1 MiB, strictly
+    greater) it exits 1 and writes nothing. The refusal gives the byte total and the cap, says to narrow the target or
+    ask the human, and names the flag. With `--allow-large-target` the target is assigned as before, the record gains
+    `total_size_override: {target_bytes, cap_bytes}`, and stderr gets one line. The field appears only when the flag
+    let an over-cap target through, so a target at or under the cap gets the same record, byte for byte, with or
+    without the flag.
+  - Why 1 MiB: at the ~4 characters per token that `pharn/LIMITS.md §1c` uses as an estimate, 1 MiB is about 262k
+    tokens, which is more than a 200k-token context window. It is also twice the per-file cap. Measured cost: 62 of
+    this repository's last 300 first-parent commits would have needed the flag or a narrower target, and 3 would have
+    needed it at 2 MiB.
+  - Over the cap the emitter refuses rather than recording a partial target. Dropping files to fit would mean choosing
+    them by a rule that has nothing to do with the code, and the record would then present what was left as the
+    target. The cap is a size rule, not a judgment that any file holds nothing worth reviewing. It limits what is
+    assigned, never what a lens reads.
+  - `pharn/floor/check-review-assignments.mjs` adds I10: when `total_size_override` is present, it must hold exactly
+    two positive safe integers, with `target_bytes > cap_bytes`. A missing field is valid, so a deleted field looks
+    the same as a run under the cap, and the sizes are not re-read from disk.
+  - `/pharn-review` Step 1b now lists three refusals. On the size refusal it asks the human whether to narrow the
+    target or review all of it, and passes `--allow-large-target` only when the human explicitly answers to review the
+    whole target. That last part is advisory, because the flag cannot tell who chose it.
+  - `pharn/LIMITS.md §3a` says the same. A person applied that edit before the build anchored, because the trusted
+    docs are human-only.
+
+## [7.30.1] - 2026-11-30
+
+### Fixed
+
+- 2026-11-30: **`pharn/LIMITS.md` §6 and §7 now say what `pharn status` reports from pharn-cli 0.23.0 on: a project
+  settings file that sets `"disableAllHooks": true`, and a write guard wired without `"onFailure": "block"`
+  (CORE-594).** §6 had said that in an install nothing PHARN ships checks either settings file. It now says that
+  `pharn status` prints a `HOOKS OFF` line for each project file whose `disableAllHooks` is exactly `true`, that
+  `pharn status --strict` exits 1 on it, and gives the bounds. It reads only `.claude/settings.json` and
+  `.claude/settings.local.json`, never `~/.claude/settings.json`. It judges each file's own value, not the merged
+  one, and reads neither file under `--no-drift`. It is a report, not a guard, so a key added after the run is not
+  seen. §7's `onFailure` bullet gains the matching `FAIL-OPEN` report, for a hook the shipped `settings.json` wires
+  with `"onFailure": "block"` and a project file wires without it, with the same bounds. The `Stop` hook is never
+  reported. The text describes a session with no sandbox profile, since PHARN ships none. A human applied the edit
+  from `.dev/features/hook-wiring-flags/proposed/`, after rebasing the patch onto 7.29.1 (hunk headers only) and
+  re-reading its claims at pharn-cli `v0.23.0`. No guarantee is added to either section.
+
+## [7.30.0] - 2026-11-29
+
+### Added
+
+- 2026-11-29: **A cap on the total size of the always-loaded instruction set (CORE-595).** Before this, the
+  `instruction-growth` gate limited only how many bytes one change added to the modelled set (`CLAUDE.md`, its `@`
+  imports, `.claude/rules` without `paths:`). Changes that each stayed under that budget could still pile up: this
+  repository's own `CLAUDE.md` went from 97,252 bytes to 186,861 bytes in twelve days in 2026-09/10. Every fresh stage
+  context pays for this set again (`pharn/LIMITS.md` §3g).
+  - `budget.instructionTotalBytes` in `pharn.config.json` sets the cap. It is read from the base commit's copy, like
+    `budget.instructionGrowthBytes`, so a change cannot raise its own cap. **With no key there is no cap**, so an
+    existing install behaves exactly as before. A value that is not a non-negative integer is `threshold-malformed`
+    (exit 2).
+  - `check-instruction-files.mjs --growth` judges both budgets in one verdict, so `/pharn-verify`'s `instruction-growth`
+    gate fails when the set's total is over the cap even if the change itself is small. The output now always carries
+    `total_bytes`, `total_cap`, `total_cap_source` (`config` or `unset`) and `exceeded` (`growth`, `total`, both, or
+    neither).
+  - Stated limits (`pharn/LIMITS.md` §3e, edited by a human in this release): the verdict is over the checker's model of
+    the set, not over what Claude Code loads. A set already over its cap fails every verify until a person raises the
+    cap or shrinks the set on the base branch; `/pharn-loop` does not check the cap at entry. While a cap is set, a set
+    that reaches a git submodule is `submodule-unmeasured` (exit 2), unless the bytes the checker can read are already
+    over the cap. If `pharn update` drops the key, the cap is off.
+  - This repository sets the cap to 40,960 bytes (`CLAUDE.md` is 31,456 bytes). CI's existing instruction-growth step
+    applies it to pull requests opened after this one merges.
+- 2026-11-29: **A proposed `pharn/LIMITS.md` patch for what `pharn status` reports from pharn-cli 0.23.0 on: a
+  project settings file that sets `"disableAllHooks": true`, and a write guard wired without `"onFailure": "block"`
+  (CORE-594).** `.dev/features/hook-wiring-flags/proposed/` holds the patch and its `APPLY.md`, which maps each new
+  claim to the pharn-cli source line behind it. The patch rewrites §6's "nothing PHARN ships checks either file" and
+  adds a passage to §7's `onFailure` bullet, stating the report's bounds there. Nothing is applied: pharn-cli 0.23.0
+  is not published yet, and `APPLY.md` says to wait for it. No shipped file changes, so `SKILLS_VERSION` stays
+  7.29.1.
+
+## [7.29.1] - 2026-11-29
+
+### Fixed
+
+- 2026-11-29: **`pharn/LIMITS.md` §3g now gives the measured size of a `pharn-stage` first request (CORE-598).** It
+  had said that how much smaller a `pharn-stage` first request is than a `general-purpose` one "is not measured in
+  this document". The 2026-11-23 benchmark measured it: 33,011 tokens against 60,207 (the plan and grill agents),
+  with the same project instruction files and memory index in both, so the first request is 45.2% smaller.
+  §3g now cites `.dev/measurements/stage-agent-benchmark-2026-11-23.md` §4 and states the record's bounds: n = 1
+  per arm, one project, a one-line doc-comment feature, Claude Code 2.1.328. A human applied the edit from
+  `.dev/features/limits-stage-prefix-pointer/proposed/`. The figure covers the first request only. It is not a
+  guarantee and gives no mean or spread.
+
+### Added
+
+- 2026-11-29: **A measurement record of the orchestrator's share in the green 7.22.0 `/pharn-loop` run, set against
+  CORE-113's reopening threshold (CORE-597).** `.dev/measurements/orchestrator-share-7.22.0-2026-11-29.md` re-derives
+  two readings with the baseline's weighted-cost formula. Run 2's `cost.json` (the run window) gives 26.95% (36 of 138
+  requests), and the whole session's transcript gives 36.48% (46 of 148). The reopening condition names `cost.json`, so
+  this run does not meet condition 1 (27.7%), at n = 1. The record does not reopen CORE-113. The ticket's whole-session
+  range, 31.0%–33.4%, is not a bound: it weighted every cache write alike, while the orchestrator wrote only 1-hour
+  cache and the stage agents only 5-minute cache. The commands live in
+  `.dev/features/orchestrator-share-record/share.mjs`. Build apparatus only: no product byte, no `SKILLS_VERSION` bump.
+
 ## [7.29.0] - 2026-11-29
 
 ### Added

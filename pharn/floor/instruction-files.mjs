@@ -29,6 +29,10 @@
 // on the base branch before the change. A key a later `pharn update` drops (not verifiable from this repository) falls
 // back to the default — the strict direction.
 //
+// THE TOTAL CAP (7.30.0) is `budget.instructionTotalBytes`, read from the SAME base config (`capAt`) for the same reason.
+// `--growth` judges the HEAD set's total against it in the same verdict; no key means no cap, and a dropped key turns the
+// cap off (the permissive direction). The rule and its bounds are instruction-files-core.mjs's header, "THE TOTAL CAP".
+//
 // TRUST (P2): paths and file contents are untrusted DATA; git runs as an argument vector, never through a shell; a ref
 // operand that starts with `-` is refused before git sees it.
 
@@ -45,9 +49,12 @@ import {
   ROOT_FILES,
   AGENTS_FILES,
   PERSONAL_FILE,
+  EXCEEDED,
   parseThreshold,
+  parseTotalCap,
   computeSet,
   growth,
+  setTotal,
   reportBody,
   foldPath,
   shown,
@@ -273,6 +280,15 @@ export function thresholdAt(base) {
   return parseThreshold(base.read(CONFIG_FILE).toString("utf8"));
 }
 
+/** The total cap at the base commit (7.30.0): `{ok, value: null | int, source: "unset" | "config"}` or a refusal. */
+export function capAt(base) {
+  const k = base.kind(CONFIG_FILE);
+  if (k === null) return parseTotalCap(null);
+  if (k !== "file")
+    return { ok: false, reason_code: "threshold-malformed", reason: `${CONFIG_FILE} at the base commit is not a regular file` };
+  return parseTotalCap(base.read(CONFIG_FILE).toString("utf8"));
+}
+
 /** Root instruction files present on disk but outside the enumerated tree (git-ignored). */
 function ignoredRootNotes(root, tree) {
   const out = [];
@@ -363,18 +379,36 @@ export function evaluate(argv, cwd = process.cwd()) {
         `a submodule the instruction set reaches moved since the base (${g.unmeasured.map(shown).join(", ")}); its content is not read, so the growth there is unmeasured`
       );
     }
-    const over = g.added_bytes > th.value;
+    const cap = capAt(bt);
+    if (!cap.ok) throw new Refusal(cap.reason_code, cap.reason);
+    const total = setTotal(headSet);
+    const totalOver = cap.value !== null && total > cap.value;
+    // A submodule the HEAD set reaches holds bytes this module does not read, so the total is a LOWER bound: it can
+    // prove `over`, never `within`.
+    if (cap.value !== null && !totalOver && headSet.submodules.size > 0) {
+      throw new Refusal(
+        "submodule-unmeasured",
+        `the instruction set reaches a submodule (${[...headSet.submodules.keys()].sort().map(shown).join(", ")}) whose content is not read, so its total cannot be shown to be within \`budget.instructionTotalBytes\` (${cap.value}); remove the key to measure growth alone`
+      );
+    }
+    const hit = { growth: g.added_bytes > th.value, total: totalOver };
+    const exceeded = EXCEEDED.filter((b) => hit[b]);
+    const over = exceeded.length > 0;
     return {
       code: over ? EXIT.over : EXIT.ok,
       doc: {
         schema: SCHEMA,
         mode,
         verdict: over ? "over" : "within",
+        exceeded,
         base: base.sha,
         base_source: base.source,
         threshold: th.value,
         threshold_source: th.source,
         added_bytes: g.added_bytes,
+        total_bytes: total,
+        total_cap: cap.value,
+        total_cap_source: cap.source,
         files: g.files,
         notes: [...headSet.notes, ...extraNotes],
       },

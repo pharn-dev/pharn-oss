@@ -1,0 +1,35 @@
+--- a/pharn/LIMITS.md
++++ b/pharn/LIMITS.md
+@@ -363,8 +363,16 @@
+   below covers it exactly as it covers a `Bash` write, and no more. (b) **`"disableAllHooks": true`** in any settings
+   file Claude Code loads turns off every hook, both guards included, while the wiring stays exactly as committed.
+   `hook-wiring.test.cjs` RED-fails when either project file (`.claude/settings.json`, or `.claude/settings.local.json`
+-  when present) carries the key — a test of this repository's own files, and tests never ship, so in an install
+-  nothing PHARN ships checks either file; a user-level `~/.claude/settings.json` lies outside every repository.
++  when present) carries the key — a test of this repository's own files, and tests never ship, so nothing PHARN
++  installs into a project checks either file. From pharn-cli 0.23.0, `pharn status` reports the key instead: a
++  `HOOKS OFF` line names each project file whose `disableAllHooks` is exactly `true`, and `pharn status --strict`
++  exits 1 on it. The bounds: it reads only the project's `.claude/settings.json` and `.claude/settings.local.json`,
++  never a user-level `~/.claude/settings.json`, which lies outside every repository (the `HOOKS` note and
++  `pharn status --help` say so); it judges each file's own value, not the merged one, so a local `false` over a
++  shared `true` is still reported; it reads neither file under `--no-drift`; and it is a report, not a guard. A key
++  added after the run is not seen, and an agent holding `Bash` can add one at any time: while the guards run, the
++  write tools are denied both files, and `Bash` never is. That describes a session with no sandbox profile, since
++  PHARN ships none (the OS-level sandboxing bullet below).
+ - **The setter's refusals of a plan are early, lexical and reachable through `Bash`.** `set-writes-scope.cjs
+   --from-plan` refuses a plan that names memory-bank canon (every project, no opt-in), a CI workflow or local action,
+   a git hooks directory or `.mcp.json` (every project), and — in an installed project, or in a dev or unsignalled tree
+@@ -557,7 +565,12 @@
+   payload that is not an object — and on an uncaught exception, through a handler each registers before its first
+   decision. A process killed by a signal, or one that fails before that handler is registered, is a failure that
+   `"onFailure": "block"` turns into a block on 2.1.295 or later and that does not block otherwise. The field has no
+-  effect on the `Stop` hook, which fails open by design (below).
++  effect on the `Stop` hook, which fails open by design (below). From pharn-cli 0.23.0, `pharn status` reports a
++  `FAIL-OPEN` line for each hook a project settings file wires without `"onFailure": "block"` where the shipped
++  `settings.json` wires the same hook (textually the same event, matcher, command and arguments) with it, and
++  `pharn status --strict` exits 1 on it. The `Stop` hook, shipped without the field, is never reported, and a guard
++  wired under another spelling is reported as missing, not as fail-open. The bounds are §6's for `disableAllHooks`:
++  the two project files only, never `~/.claude/settings.json`; neither file under `--no-drift`; a report, not a guard.
+ - **The fix reaches an install only through its own `settings.json`.** `pharn update` never touches that
+   file, so an install upgraded without editing it keeps the relative form and stays fail-open from every
+   other directory. Upgrade the hooks first, then the two commands; roll back in the reverse order.

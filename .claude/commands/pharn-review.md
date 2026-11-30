@@ -78,7 +78,7 @@ test, never a guess):
 ## Step 1b — EMIT the assignment record (deterministic; it also resolves Step 3's slices)
 
 ```bash
-node pharn/floor/render-review-assignments.mjs <name> [--target <path>]...
+node pharn/floor/render-review-assignments.mjs <name> [--target <path>]... [--allow-large-target]
 ```
 
 Pass the **explicit** target paths from Step 1 branch 1 as repeated `--target` flags; pass **none** to let
@@ -88,22 +88,29 @@ file — with the reason), `lenses_registered[]` (from `count-lenses.mjs`), one 
 registered lens (`{lens, basis, scanner, slice}`), `unassigned_scanner_bound[]`, `scanner_errors[]`
 — every `{lens, file}` whose scanner failed to produce a verdict (**a failed scanner is not a miss**) — and
 `scanner_failures[]`, every lens whose one scanner spawn timed out or errored. A non-empty `scanner_errors`
-is worth reading before trusting the rest of the record.
+is worth reading before trusting the rest of the record. A `total_size_override` field is present only when
+`--allow-large-target` let a target over the total size cap through.
 
-**On the emitter's two refusals (P5, fail-closed — do not work around either):**
+**On the emitter's three refusals (P5, fail-closed — do not work around any of them):**
 
 - **No resolvable target** → it exits non-zero and writes nothing, because Step 1's third branch is
   **ask the human** and a deterministic emitter cannot. **Ask, then re-run with `--target`.** Never hand
   it a placeholder to get past the refusal.
+- **A target over the total size cap** (its files total more than 1 MiB, named files included) → it exits non-zero
+  and writes nothing; the stderr line gives the byte total. **Ask the human** whether to narrow the target (re-run
+  with fewer or smaller `--target` paths) or review the whole of it. Re-run with `--allow-large-target` only on the
+  human's explicit answer to review the whole target, never on your own judgment; the record then carries the
+  override.
 - **A registered lens missing from `lens-scanner-map.json`** → it exits non-zero rather than invent a
   `basis`. Fix the map.
 
 Each record entry says **"this slice was ASSIGNED to this lens"**; `unassigned_scanner_bound[]` names the files
 **no deterministic prefilter reached** (`pharn/floor/render-review-assignments.mjs`, header).
 
-**There is no size bound on the review set as a whole.** The emitter skips a DISCOVERED file over 512 KiB, keeps a file
-named with `--target` as named, and gives each scanner-less lens the whole resolved target, so a large target reaches
-every scanner-less lens group's context in full. Say so to the human before Step 4 when the target is large.
+**The review set's one size bound is that cap.** The emitter skips a DISCOVERED file over 512 KiB, keeps a file named
+with `--target` as named, and gives each scanner-less lens the whole resolved target, so up to 1 MiB, or any size the
+human accepted, reaches every scanner-less lens group's context in full. The cap is a size rule, not a judgment that a
+file holds nothing worth reviewing.
 
 ## Step 2 — Membership (FLOOR): which lenses run
 
@@ -370,8 +377,10 @@ which reduces to a floor primitive (`pharn/ARCHITECTURE.md §2`). Every guarante
   finished its lens.
 - **Floor, when the record is the EMITTER'S OUTPUT:** which slice was ASSIGNED to which lens, which target
   files no scanner-bound lens reached, which paths were skipped and why (git's ignore rules and a NUL-byte sniff,
-  never a judgment that a skipped file is safe), and which scanner spawns failed — `render-review-assignments.mjs`,
-  plus shape and internal consistency (`check-review-assignments.mjs`). **NOT VERIFIED:** that a record's values came from the emitter — nothing binds a
+  never a judgment that a skipped file is safe), which scanner spawns failed, and that a target over the 1 MiB total
+  cap was refused, or let through and recorded as `total_size_override` — `render-review-assignments.mjs`,
+  plus shape and internal consistency (`check-review-assignments.mjs`). **ADVISORY:** that `--allow-large-target` was
+  passed only on the human's answer; the flag cannot tell who chose it. **NOT VERIFIED:** that a record's values came from the emitter — nothing binds a
   record to its producer, and a record fabricated **consistently** satisfies every invariant — measured: a
   hand-authored record with `generated_by: "typed by hand"` exits 0 GREEN. Do not read a GREEN as provenance; the
   check is near-vacuous over an unmodified emitter, and never evidence that a review was adequate. The record gates nothing downstream (residual `review-assignments-gate`).

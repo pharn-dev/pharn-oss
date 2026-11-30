@@ -60,7 +60,20 @@
 // the positive part only, each line's bytes plus its newline. So removals never offset additions, a copy of an
 // existing line counts, and a line moved within one file is free; a move ACROSS files counts (the safe side). It is a
 // CHANGED-SINCE-BASE measure, never "written by the build" (lessons-learned L17). A per-change budget does not bound
-// growth accumulated over many changes that each stay under it; `--report` is the tool for the total.
+// growth accumulated over many changes that each stay under it; the total cap below does, where a project sets one.
+//
+// ============================== THE TOTAL CAP (7.30.0, instruction-total-budget, Linear CORE-595) ==============================
+// `budget.instructionTotalBytes`, read from the BASE commit's pharn.config.json like the growth threshold (so a change
+// cannot raise its own cap), bounds the HEAD set's TOTAL bytes (`setTotal`, the one owner of the figure `--report`
+// prints too — L35). `--growth` decides both budgets in one verdict: `over` when either is exceeded, the document's
+// `exceeded` naming which, in EXCEEDED order. WHY (P7): this repository's own CLAUDE.md grew from 97,252 B (d8c3771a) to
+// 186,861 B (fbb84e8b) in twelve days of changes, and nothing compared the total with a limit. NO KEY MEANS NO CAP
+// (`total_cap_source: "unset"`): no one number fits every project, and a default below a project's current total would
+// turn every verify red on update. So there is no default constant to drift (L41), and a key `pharn update` drops turns
+// the cap off — the permissive direction, unlike the growth key's drop. A set already over its cap fails every verify
+// until a person raises the cap or shrinks the set on the base branch. While a cap is set, a set that reaches a
+// submodule is `submodule-unmeasured` unless the bytes it CAN read already exceed the cap; a project whose
+// always-loaded files live in a submodule cannot use the cap, and its remedy is to remove the key.
 //
 // TRUST (P2): every path, frontmatter value and import token is untrusted repository content. They are used as path
 // OPERANDS (normalised, containment-checked) and set members — compared as data, never executed and never compiled
@@ -85,6 +98,11 @@ export const DEFAULT_GROWTH_BYTES = 2048;
 export const CONFIG_FILE = "pharn.config.json";
 export const BUDGET_KEY = "budget";
 export const THRESHOLD_KEY = "instructionGrowthBytes";
+/** The total cap's key (7.30.0). It has NO default: an absent key means no cap. */
+export const TOTAL_CAP_KEY = "instructionTotalBytes";
+
+/** The budgets a `--growth` verdict can find exceeded, in the order the document lists them. */
+export const EXCEEDED = Object.freeze(["growth", "total"]);
 
 export const MAX_IMPORT_HOPS = 4;
 export const MAX_LINK_HOPS = 8;
@@ -128,6 +146,7 @@ export const REASON_CODES = Object.freeze([
   "unreadable",
   "threshold-malformed",
   "submodule-changed",
+  "submodule-unmeasured",
   "crashed",
 ]);
 
@@ -158,9 +177,26 @@ function isPlainObject(v) {
  *  `budget` or key → the default; anything present but malformed → `{ok: false, reason_code, reason}`.
  *  ---------------------------------------------------------------------------------------------- */
 export function parseThreshold(text) {
-  const dflt = { ok: true, value: DEFAULT_GROWTH_BYTES, source: "default" };
+  const r = readBudgetKey(text, THRESHOLD_KEY);
+  if (!r.ok) return r;
+  return r.present ? { ok: true, value: r.value, source: "config" } : { ok: true, value: DEFAULT_GROWTH_BYTES, source: "default" };
+}
+
+/** The total cap (7.30.0), from the same BASE text: `{ok: true, value: null, source: "unset"}` when the file, its own
+ *  `budget` or its own key is absent (no cap — there is no default); `{ok: true, value, source: "config"}`; or the same
+ *  `threshold-malformed` refusal as the growth key. */
+export function parseTotalCap(text) {
+  const r = readBudgetKey(text, TOTAL_CAP_KEY);
+  if (!r.ok) return r;
+  return r.present ? { ok: true, value: r.value, source: "config" } : { ok: true, value: null, source: "unset" };
+}
+
+/** One `budget.<key>` from the base config text, own-property reads only (L15): `{ok: true, present: false}`,
+ *  `{ok: true, present: true, value}` (a non-negative safe integer), or the `threshold-malformed` refusal. */
+function readBudgetKey(text, key) {
   const bad = (reason) => ({ ok: false, reason_code: "threshold-malformed", reason });
-  if (text === null) return dflt;
+  const absent = { ok: true, present: false };
+  if (text === null) return absent;
   let cfg;
   try {
     cfg = JSON.parse(text);
@@ -168,15 +204,15 @@ export function parseThreshold(text) {
     return bad(`${CONFIG_FILE} at the base commit is not valid JSON`);
   }
   if (!isPlainObject(cfg)) return bad(`${CONFIG_FILE} at the base commit is not a JSON object`);
-  if (!Object.hasOwn(cfg, BUDGET_KEY)) return dflt;
+  if (!Object.hasOwn(cfg, BUDGET_KEY)) return absent;
   const budget = cfg[BUDGET_KEY];
   if (!isPlainObject(budget)) return bad(`\`${BUDGET_KEY}\` at the base commit is not an object (got ${shown(budget)})`);
-  if (!Object.hasOwn(budget, THRESHOLD_KEY)) return dflt;
-  const v = budget[THRESHOLD_KEY];
+  if (!Object.hasOwn(budget, key)) return absent;
+  const v = budget[key];
   if (!Number.isSafeInteger(v) || v < 0) {
-    return bad(`\`${BUDGET_KEY}.${THRESHOLD_KEY}\` at the base commit must be a non-negative integer (got ${shown(v)})`);
+    return bad(`\`${BUDGET_KEY}.${key}\` at the base commit must be a non-negative integer (got ${shown(v)})`);
   }
-  return { ok: true, value: v, source: "config" };
+  return { ok: true, present: true, value: v };
 }
 
 /** ------------------------------------------------------------------------------------------------
@@ -580,10 +616,17 @@ export function growth(baseSet, headSet) {
   return { added_bytes: total, files, unmeasured };
 }
 
+/** The total bytes of one computed set — the ONE owner of the figure `--report` prints and the total cap judges (L35). */
+export function setTotal(set) {
+  let total = 0;
+  for (const f of set.files.values()) total += f.bytes;
+  return total;
+}
+
 /** The `--report` fields for one computed set. */
 export function reportBody(set) {
   const files = [...set.files.keys()].sort().map((p) => ({ path: p, via: set.files.get(p).via, bytes: set.files.get(p).bytes }));
-  const total = files.reduce((s, f) => s + f.bytes, 0);
+  const total = setTotal(set);
   return {
     files,
     total_bytes: total,

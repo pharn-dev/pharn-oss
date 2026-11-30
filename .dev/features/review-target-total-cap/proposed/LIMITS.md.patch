@@ -1,0 +1,24 @@
+diff --git a/pharn/LIMITS.md b/pharn/LIMITS.md
+index 68534294..518d373b 100644
+--- a/pharn/LIMITS.md
++++ b/pharn/LIMITS.md
+@@ -143,10 +143,15 @@ A 3-line typo fix still fans out to every lens with a non-empty review set, one
+ each loading its lenses' rules + the diff. Tiered loading
+ optimizes _within_ one assembly (don't load all rules at once); it does **nothing** about fan-out
+ _breadth_. You pay the most for what there is the most of (small changes). This is
+-the largest practical token problem and it is not yet solved. Nor is the review set bounded as a whole:
+-`render-review-assignments.mjs` skips a discovered file over 512 KiB, but keeps a file named with `--target` as
+-named, and every scanner-less lens group receives the whole resolved target, so a large target enters each of
+-those contexts in full (`/pharn-review` Step 1b states it; no cap exists).
++the largest practical token problem and it is not yet solved. The review set as a whole has one bound, a size
++rule: `render-review-assignments.mjs` skips a discovered file over 512 KiB and keeps a file named with
++`--target` as named, then refuses a resolved target whose files total more than 1 MiB, named files included,
++unless the run passes `--allow-large-target`, which the assignment record then carries as `total_size_override`.
++The refusal and the record are floor; that the flag is passed only on a person's answer is advisory
++(`/pharn-review` Step 1b). Under the cap, or with the override, every scanner-less lens group still receives the
++whole resolved target, so up to 1 MiB, or whatever size a person accepted, enters each of those contexts in full.
++The cap is a size rule, never a judgment about which files are worth reviewing, and it bounds what is assigned,
++not what a lens reads. `/pharn-loop` does not run `/pharn-review`, so it bounds standalone review only.
+ 
+ > **The gated manual flag is `/pharn-ship --quick` (6.25.0), and it trades checks for cost.** A human chooses it for
+ > a `spec_kind: quick` SPEC: one to three acceptance criteria, each verified at `unit` or `integration`. It

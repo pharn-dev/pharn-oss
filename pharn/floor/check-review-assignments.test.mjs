@@ -516,3 +516,43 @@ test("i9_every_file: a failed lens whose errors omit a target file is RED, namin
   r.scanner_errors = r.scanner_errors.filter((e) => e.file !== "c.md");
   assert.match(check(r).reason, /^I9 scanner-failures: .*omits target file\(s\) \["c\.md"\]/);
 });
+
+// --- I10 total-size override (review-target-total-cap, CORE-596) -----------------------------------------------------
+
+test("i10_absent: a record with no total_size_override is GREEN — every under-cap record has none", () => {
+  const r = greenRecord();
+  assert.equal(Object.hasOwn(r, "total_size_override"), false);
+  assert.equal(check(r).ok, true);
+});
+
+test("i10_valid: an override over its cap is GREEN", () => {
+  const r = greenRecord();
+  r.total_size_override = { target_bytes: 1048577, cap_bytes: 1048576 };
+  assert.equal(check(r).ok, true);
+});
+
+test("i10_shape: every malformed override is RED naming I10 — one mutant per asserted property (L60)", () => {
+  const cases = [
+    [null, /not an object holding exactly/],
+    [[1048577, 1048576], /not an object holding exactly/],
+    ["big", /not an object holding exactly/],
+    [{ target_bytes: 1048577 }, /has keys \["target_bytes"\]/],
+    [{ target_bytes: 1048577, cap_bytes: 1048576, override: true }, /has keys/],
+    [{ target_bytes: "1048577", cap_bytes: 1048576 }, /`target_bytes` is "1048577", not a positive safe integer/],
+    [{ target_bytes: 1048577.5, cap_bytes: 1048576 }, /`target_bytes` is 1048577\.5/],
+    [{ target_bytes: 1048577, cap_bytes: 0 }, /`cap_bytes` is 0/],
+    [{ target_bytes: 1048577, cap_bytes: -1 }, /`cap_bytes` is -1/],
+    [{ target_bytes: 1048576, cap_bytes: 1048576 }, /is not over `cap_bytes`/],
+    [{ target_bytes: 10, cap_bytes: 1048576 }, /is not over `cap_bytes`/],
+    // A value whose String() throws is quoted through JSON.stringify (L62).
+    [{ target_bytes: { toString: 1 }, cap_bytes: 1048576 }, /`target_bytes` is \{"toString":1\}/],
+  ];
+  for (const [value, re] of cases) {
+    const r = greenRecord();
+    r.total_size_override = value;
+    const out = check(r);
+    assert.equal(out.ok, false, JSON.stringify(value));
+    assert.match(out.reason, /^I10 total-size-override: /);
+    assert.match(out.reason, re, JSON.stringify(value));
+  }
+});

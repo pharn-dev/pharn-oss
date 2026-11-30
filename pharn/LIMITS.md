@@ -143,10 +143,15 @@ A 3-line typo fix still fans out to every lens with a non-empty review set, one 
 each loading its lenses' rules + the diff. Tiered loading
 optimizes _within_ one assembly (don't load all rules at once); it does **nothing** about fan-out
 _breadth_. You pay the most for what there is the most of (small changes). This is
-the largest practical token problem and it is not yet solved. Nor is the review set bounded as a whole:
-`render-review-assignments.mjs` skips a discovered file over 512 KiB, but keeps a file named with `--target` as
-named, and every scanner-less lens group receives the whole resolved target, so a large target enters each of
-those contexts in full (`/pharn-review` Step 1b states it; no cap exists).
+the largest practical token problem and it is not yet solved. The review set as a whole has one bound, a size
+rule: `render-review-assignments.mjs` skips a discovered file over 512 KiB and keeps a file named with
+`--target` as named, then refuses a resolved target whose files total more than 1 MiB, named files included,
+unless the run passes `--allow-large-target`, which the assignment record then carries as `total_size_override`.
+The refusal and the record are floor; that the flag is passed only on a person's answer is advisory
+(`/pharn-review` Step 1b). Under the cap, or with the override, every scanner-less lens group still receives the
+whole resolved target, so up to 1 MiB, or whatever size a person accepted, enters each of those contexts in full.
+The cap is a size rule, never a judgment about which files are worth reviewing, and it bounds what is assigned,
+not what a lens reads. `/pharn-loop` does not run `/pharn-review`, so it bounds standalone review only.
 
 > **The gated manual flag is `/pharn-ship --quick` (6.25.0), and it trades checks for cost.** A human chooses it for
 > a `spec_kind: quick` SPEC: one to three acceptance criteria, each verified at `unit` or `integration`. It
@@ -221,14 +226,22 @@ either direction (versions, settings, `claudeMdExcludes`, HTML-comment stripping
   `budget.instructionGrowthBytes` read from `pharn.config.json` at that base (default 2048). It measures
   changed-since-base, not written-by-the-build; with a dirty working tree only uncommitted growth is
   seen; and a per-change budget does not bound growth accumulated across changes that each stay under it.
+- **The total cap:** the same verdict also fails when the modelled set's total bytes in the working tree
+  exceed `budget.instructionTotalBytes`, read from `pharn.config.json` at the same base, so a change cannot
+  raise its own cap. It bounds accumulated growth only where a project sets the key: with no key there is
+  no cap, so an existing install behaves as before. A set already over its cap fails every verify until a
+  person raises the cap or shrinks the set in a commit on the base branch. While a cap is set, a set that
+  reaches a git submodule is inconclusive unless the bytes it can read already exceed the cap, because
+  the submodule's content is not read.
 - **Under-count routes, known so far and never a complete list:** a catch-all `paths:` pattern spelled
   another way, a YAML error the line reader does not recognise beside `paths:`, an always-loaded file
   made git-ignored, and an uncommitted edit inside an initialised submodule.
 - **Not counted:** git-ignored files, `CLAUDE.local.md`, subdirectory `CLAUDE.md` files, directories
   above the project root, `~/.claude/**`, managed policy files, and auto memory.
 - `--report` is advisory, and its token figure is bytes/4 (§1c). Whether `pharn update` preserves the
-  `budget` key in `pharn.config.json` is not verifiable from this repository; a dropped key falls back to
-  the default, which is the strict direction.
+  `budget` key in `pharn.config.json` is not verifiable from this repository; a dropped growth threshold
+  falls back to the default, which is the strict direction, and a dropped total cap means no cap, which
+  is the permissive one.
 
 ### 3f. What goes into an instruction file is a planning choice, and the rule that steers it is advisory
 
@@ -238,7 +251,8 @@ Since 7.3.0 the setter refuses a plan that names `CLAUDE.md`, `CLAUDE.local.md` 
 installed project, unless the operator passes `--allow-instruction-files` before the mode (§6 states the refusals'
 bounds); no behavioural eval covers `/pharn-plan`. With the flag, the deterministic backstop is §3e's
 `instruction-growth` gate at `/pharn-verify`. It bounds the bytes one change adds to the modelled set, never what a plan
-names, and never growth accumulated across changes that each stay under budget.
+names. Growth accumulated across changes that each stay under budget is bounded only by the total cap, where a project
+sets one (§3e).
 
 ### 3g. What was measured: a prefix per fresh context, times fan-out, plus the orchestrator's re-sends
 
@@ -254,8 +268,13 @@ orchestrator's whole context so far. Neither depends on the size of the change.
   number of fresh contexts a run opens: six stage agents in a one-iteration full loop (spec, plan, grill, triage,
   test and build), one more per further iteration, and more on a re-plan round or an escalation. Since 7.19.0 each
   is requested as the `pharn-stage` subagent type where the session offers it (eight tools, the project's
-  instruction files kept), else as `general-purpose`. How much smaller its first request is than
-  `general-purpose`'s is not measured in this document.
+  instruction files kept), else as `general-purpose`. Measured once per type on 2026-11-23, with the same project
+  instruction files and memory index in both: a `pharn-stage` stage agent's first request carried 33,011 tokens
+  against 60,207 for `general-purpose` (the plan and grill agents), a 45.2% smaller first request; the gap was
+  27,196 tokens in four of the five stages both arms ran and 27,212 in spec
+  (`.dev/measurements/stage-agent-benchmark-2026-11-23.md` §4). The bounds: n = 1 per arm, one project, a one-line
+  doc-comment feature, Claude Code 2.1.328. It estimates no mean or spread, and says nothing of another project's
+  instruction files or another Claude Code build.
 - **The orchestrator's re-sends, estimated.** Counted on the code of 2026-09-29, a green one-iteration full
   `/pharn-loop` made at least 70 pinned or mandated orchestrator tool calls (a static lower bound, not the run's
   request count; the pipeline-performance audit §4). The 57 of them that run a pinned line run one per turn, because
@@ -358,8 +377,16 @@ either hook. Probed rather than read off the wiring — §1d's quantifier is pre
   below covers it exactly as it covers a `Bash` write, and no more. (b) **`"disableAllHooks": true`** in any settings
   file Claude Code loads turns off every hook, both guards included, while the wiring stays exactly as committed.
   `hook-wiring.test.cjs` RED-fails when either project file (`.claude/settings.json`, or `.claude/settings.local.json`
-  when present) carries the key — a test of this repository's own files, and tests never ship, so in an install
-  nothing PHARN ships checks either file; a user-level `~/.claude/settings.json` lies outside every repository.
+  when present) carries the key — a test of this repository's own files, and tests never ship, so nothing PHARN
+  installs into a project checks either file. From pharn-cli 0.23.0, `pharn status` reports the key instead: a
+  `HOOKS OFF` line names each project file whose `disableAllHooks` is exactly `true`, and `pharn status --strict`
+  exits 1 on it. The bounds: it reads only the project's `.claude/settings.json` and `.claude/settings.local.json`,
+  never a user-level `~/.claude/settings.json`, which lies outside every repository (the `HOOKS` note and
+  `pharn status --help` say so); it judges each file's own value, not the merged one, so a local `false` over a
+  shared `true` is still reported; it reads neither file under `--no-drift`; and it is a report, not a guard. A key
+  added after the run is not seen, and an agent holding `Bash` can add one at any time: while the guards run, the
+  write tools are denied both files, and `Bash` never is. That describes a session with no sandbox profile, since
+  PHARN ships none (the OS-level sandboxing bullet below).
 - **The setter's refusals of a plan are early, lexical and reachable through `Bash`.** `set-writes-scope.cjs
   --from-plan` refuses a plan that names memory-bank canon (every project, no opt-in), a CI workflow or local action,
   a git hooks directory or `.mcp.json` (every project), and — in an installed project, or in a dev or unsignalled tree
@@ -552,7 +579,12 @@ read off the wiring:
   payload that is not an object — and on an uncaught exception, through a handler each registers before its first
   decision. A process killed by a signal, or one that fails before that handler is registered, is a failure that
   `"onFailure": "block"` turns into a block on 2.1.295 or later and that does not block otherwise. The field has no
-  effect on the `Stop` hook, which fails open by design (below).
+  effect on the `Stop` hook, which fails open by design (below). From pharn-cli 0.23.0, `pharn status` reports a
+  `FAIL-OPEN` line for each hook a project settings file wires without `"onFailure": "block"` where the shipped
+  `settings.json` wires the same hook (textually the same event, matcher, command and arguments) with it, and
+  `pharn status --strict` exits 1 on it. The `Stop` hook, shipped without the field, is never reported, and a guard
+  wired under another spelling is reported as missing, not as fail-open. The bounds are §6's for `disableAllHooks`:
+  the two project files only, never `~/.claude/settings.json`; neither file under `--no-drift`; a report, not a guard.
 - **The fix reaches an install only through its own `settings.json`.** `pharn update` never touches that
   file, so an install upgraded without editing it keeps the relative form and stays fail-open from every
   other directory. Upgrade the hooks first, then the two commands; roll back in the reverse order.
