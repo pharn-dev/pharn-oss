@@ -53,7 +53,7 @@ plan deferred it by name (`.dev/features/review-target-total-cap/PLAN.md`, "Not 
 coercion (`"1048577"`is not read as a number). Alternative considered: render nothing at all for a malformed field
 (byte-identical to absent). Rejected because it hides that the record says something the renderer will not show;
 the existing renderer already answers a malformed`outside_target` with a fixed line ("Not available: … is
-  malformed"), so this matches it. **Open to GATE 1** (question 1).
+  malformed"), so this matches it. **Resolved at GATE 1** (question 1: the fixed line).
 - **D4 — one copy of the shape (L35).** I10's test moves out of `checkRecord` into an exported pure function in
   `check-review-assignments.mjs`, `totalSizeOverrideProblem(o)` → `null` when the shape holds, else the exact I10
   reason string `checkRecord` returns today. `checkRecord` calls it, so its reasons stay byte-identical (the existing
@@ -61,7 +61,7 @@ the existing renderer already answers a malformed`outside_target` with a fixed l
   graph gains `./check-review-assignments.mjs` (which loads `render-review-assignments.mjs`, and through it
   `node:child_process`, loaded and never called by the renderer); the load-graph test is updated to name it. The
   alternative, a second copy of the predicate in the renderer with a test that the two agree, is the sync-check L35
-  rejects. **Open to GATE 1** (question 2).
+  rejects. **Resolved at GATE 1** (question 2: export and import).
 - **D5 — no command or contract edit.** `/pharn-review` Step 6 cites the module header for what the render shows (P4)
   and its floor claim's "counts" covers a byte total shown after an integer check. The module header's INLINE list
   gains the override's two integers by name. No contract owns the assignment record (CORE-596's plan, "Contracts
@@ -167,11 +167,12 @@ the existing renderer already answers a malformed`outside_target` with a fixed l
 - Three branches, each a membership/shape test: field not own → no line; own and `totalSizeOverrideProblem(o) ===
 null` → D1 line; own and non-null → D3 line. No classification, no fallback guess.
 
-## Open questions (HALT)
+## GATE 1 resolutions
 
-1. D3 — malformed override: one fixed line naming that it is not rendered (proposed), or no line at all (byte-identical
-   to an absent field)?
-2. D4 — share I10 by exporting it from `check-review-assignments.mjs` and importing it into `render-review.mjs`
-   (proposed; widens the renderer's load graph), or keep a second, local predicate in the renderer?
-3. Version: 7.31.1 tentatively; final number taken at push time from origin/main (patch above it). Confirm patch, not
-   minor.
+GATE 1 was decided by the orchestrator under the user's delegation (a model decision, not a human approval):
+
+1. D3 — the fixed line, as proposed. It quotes nothing from the field: no numbers, no keys, no values.
+2. D4 — export `totalSizeOverrideProblem(o)` from `check-review-assignments.mjs`, as proposed. The renderer's
+   import-pin test is updated, and the renderer header states that `node:child_process` is loaded transitively and
+   never called.
+3. Patch bump confirmed.
