@@ -3414,3 +3414,178 @@ test("install-config-invalid: a declared family with no lockfile at BASE, and a 
     }
   }
 });
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════════
+// 7.32.0 (CORE-616) — `git worktree add` refused: the clone fallback, through the REAL script (L45). Claude Code's Bash
+// sandbox refuses `<git-dir>/worktrees/` (`.dev/measurements/sandbox-probe-2026-11-29.md`, sessions G/G2); these tests
+// make that directory unwritable (`chmod 0o555`), which gives git the same error with EACCES for EPERM. Root ignores the
+// mode, so each test skips as root instead of passing over an `add` that succeeded; and each restricted run asserts the
+// report's `base_checkout: "clone"`, the observable that the fallback was really taken (L60). The mode is restored in a
+// `finally` before the fixture is removed. Not a measurement under the real sandbox (advisory).
+// ════════════════════════════════════════════════════════════════════════════════════════════════════
+const RUN_AS_ROOT = typeof process.getuid === "function" && process.getuid() === 0;
+const ROOT_SKIP = "root ignores directory modes, so `git worktree add` cannot be made to fail this way";
+
+/** Make `<dir>/.git/worktrees` unwritable; returns the function that restores it. MEASURED: an EMPTY unwritable
+ *  directory does not hold — the stage's own `git worktree prune` (the fresh-start clear) removes it, which needs only
+ *  `.git` to be writable, and the next `add` then succeeds. An entry inside it cannot be unlinked under 0o555, so the
+ *  directory stays and stays refused, as the sandbox's deny does. */
+function refuseWorktrees(dir) {
+  const p = join(dir, ".git", "worktrees");
+  mkdirSync(p, { recursive: true });
+  writeFileSync(join(p, "keep"), "");
+  chmodSync(p, 0o555);
+  return () => {
+    if (existsSync(p)) chmodSync(p, 0o755);
+  };
+}
+
+/** The report fields a base-and-head comparison consists of (no stamp digests, which carry timestamps). */
+const comparison = (r) => ({
+  inside: r.inside,
+  outside_gates: r.outside_gates,
+  regressions: r.regressions,
+  pre_existing: r.pre_existing,
+  verdict: r.verdict,
+});
+
+test("★ 7.32.0 — `git worktree add` refused: done through the clone fallback, with the SAME comparison as the unrestricted control", (t) => {
+  if (RUN_AS_ROOT) return t.skip(ROOT_SKIP);
+  const { dir, base } = repo({ committed: { "src/other.test.js": OUTSIDE_ADD_TEST } });
+  let restore = null;
+  try {
+    writeFileSync(join(dir, "src", "index.js"), "export function add(a, b) { return a + b; }\nexport function id(x) { return x; }\n");
+    // CONTROL (AC2): `add` succeeds — the report has no `base_checkout` key and REGRESSION.md no clone line.
+    const control = cli(dir, freshArgs(base));
+    assert.equal(control.code, 0, control.raw);
+    const controlReport = JSON.parse(readFileSync(join(dir, control.json.report), "utf8"));
+    assert.ok(!Object.hasOwn(controlReport, "base_checkout"), "a worktree-made base adds no key");
+    assert.doesNotMatch(readFileSync(join(dir, control.json.render), "utf8"), /base checkout:/);
+    assert.doesNotMatch(control.raw, /git clone --shared instead/);
+
+    restore = refuseWorktrees(dir);
+    const r = cli(dir, freshArgs(base));
+    assert.equal(r.code, 0, r.raw);
+    assert.equal(r.json.status, "done");
+    const report = JSON.parse(readFileSync(join(dir, r.json.report), "utf8"));
+    assert.equal(report.base_checkout, "clone", "the fallback was taken");
+    assert.deepEqual(comparison(report), comparison(controlReport), "the same base-and-head comparison as the worktree-made base");
+    assert.equal(report.verdict, "no-regressions");
+    assert.deepEqual(report.outside_gates.test, { base: 0, head: 0 }, "the outside test really ran on both sides");
+    // Every other key keeps its place; `base_checkout` sits after `base_source` (no `base_install` here), the last key.
+    assert.deepEqual(Object.keys(report), [...Object.keys(controlReport), "base_checkout"]);
+    assert.match(
+      r.raw,
+      /git worktree add --detach <base worktree> [0-9a-f]{40} failed: .*making the base checkout with git clone --shared instead/s
+    );
+    const md = readFileSync(join(dir, r.json.render), "utf8");
+    assert.match(md, /base checkout: a `git clone --shared` of the repository, because `git worktree add` failed/);
+    assert.ok(!md.includes(tmpdir()) && !md.includes(realpathSync(tmpdir())), `an absolute temp path leaked into REGRESSION.md:\n${md}`);
+    assert.deepEqual(baseCheckouts(dir), [], "cleanup removed the clone");
+    assert.deepEqual(readdirSync(join(dir, ".git", "worktrees")), ["keep"], "nothing was registered under the refused directory");
+  } finally {
+    if (restore) restore();
+    for (const c of baseCheckouts(dir)) rmSync(c, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("★ 7.32.0 — the clone fallback on a RED case: a declared change breaking an outside test still reads `regressions` (L84)", (t) => {
+  if (RUN_AS_ROOT) return t.skip(ROOT_SKIP);
+  const { dir, base } = repo({ committed: { "src/other.test.js": OUTSIDE_ADD_TEST } });
+  const restore = refuseWorktrees(dir);
+  try {
+    writeFileSync(join(dir, "src", "index.js"), BROKEN_ADD);
+    const r = cli(dir, freshArgs(base));
+    assert.equal(r.code, 0, r.raw);
+    assert.equal(r.json.verdict, "regressions");
+    const report = JSON.parse(readFileSync(join(dir, r.json.report), "utf8"));
+    assert.equal(report.base_checkout, "clone", "the fallback was taken");
+    assert.deepEqual(report.regressions, ["test"]);
+    assert.deepEqual(report.outside_gates.test, { base: 0, head: 1 }, "green at the cloned base, red at head");
+  } finally {
+    restore();
+    for (const c of baseCheckouts(dir)) rmSync(c, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('7.32.0 — a budgeted run pauses after the clone; --resume reads `baseCheckout: "clone"` and its cleanup removes the clone', (t) => {
+  if (RUN_AS_ROOT) return t.skip(ROOT_SKIP);
+  const { dir, base } = repo({ scripts: { test: "node --test", lint: "true" }, committed: { "src/other.test.js": OUTSIDE_ADD_TEST } });
+  const restore = refuseWorktrees(dir);
+  try {
+    writeFileSync(join(dir, "src", "index.js"), "export function add(a, b) { return a + b; }\nexport const k = 1;\n");
+    let r = cli(dir, freshArgs(base, ["--budget-ms", "1"]));
+    let pausedOnClone = false;
+    for (let i = 0; i < 30 && r.code === 5; i++) {
+      const rec = JSON.parse(readFileSync(join(dir, REGRESS_PATHS.stageJson), "utf8"));
+      if (rec.baseCheckout === "clone" && ["install", "base-init", "drain-base"].includes(rec.phase)) pausedOnClone = true;
+      r = cli(dir, ["--resume", "--budget-ms", "1"]);
+    }
+    assert.ok(pausedOnClone, "at least one pause came after the clone was made, with the method in the progress record");
+    assert.equal(r.code, 0, r.raw);
+    const report = JSON.parse(readFileSync(join(dir, r.json.report), "utf8"));
+    assert.equal(report.base_checkout, "clone");
+    assert.equal(report.verdict, "no-regressions");
+    assert.deepEqual(baseCheckouts(dir), [], "the resumed cleanup removed the clone (no worktree registration to remove)");
+    assert.doesNotMatch(readFileSync(join(dir, r.json.render), "utf8"), /FAILED/, "no cleanup failure reported");
+  } finally {
+    restore();
+    for (const c of baseCheckouts(dir)) rmSync(c, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("7.32.0 — when the clone fails too, the stage stops `unusable git-failed` naming both failures, redacted", (t) => {
+  if (RUN_AS_ROOT) return t.skip(ROOT_SKIP);
+  const { dir, base } = repo();
+  const restore = refuseWorktrees(dir);
+  try {
+    writeFileSync(join(dir, "src", "index.js"), "export function add(a, b) { return a + b; }\nexport const q = 3;\n");
+    // `protocol.file.allow=never` refuses a local clone and nothing else this stage runs.
+    const env = { ...CLEAN_ENV, GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "protocol.file.allow", GIT_CONFIG_VALUE_0: "never" };
+    const r = cli(dir, freshArgs(base), { env });
+    assert.equal(r.code, 2, r.raw);
+    assert.equal(r.json.reason_code, "git-failed");
+    assert.match(
+      r.json.detail,
+      /git worktree add --detach <base worktree> .* failed: .*; the clone fallback failed too: git clone --shared --no-checkout failed: /s
+    );
+    assert.ok(!r.json.detail.includes(realpathSync(tmpdir())), `the temp path is redacted: ${r.json.detail}`);
+  } finally {
+    restore();
+    for (const c of baseCheckouts(dir)) rmSync(c, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("7.32.0 — validateProgress: `baseCheckout` absent (a record from before), null or a member resumes; any other value is refused", () => {
+  const { dir, base } = repo();
+  try {
+    writeFileSync(join(dir, "src", "index.js"), "export function add(a, b) { return a + b; }\nexport const p = 4;\n");
+    let r = cli(dir, freshArgs(base, ["--budget-ms", "1"]));
+    assert.equal(r.code, 5, `needs a persisted record: ${r.raw}`);
+    const rec = JSON.parse(readFileSync(join(dir, REGRESS_PATHS.stageJson), "utf8"));
+    assert.ok(Object.hasOwn(rec, "baseCheckout"), "a fresh record carries the field");
+    const before = { ...rec };
+    delete before.baseCheckout;
+    for (const [v, ok] of [
+      [undefined, true],
+      [null, true],
+      ["worktree", true],
+      ["clone", true],
+      ["archive", false],
+      ["", false],
+      [1, false],
+    ]) {
+      const probe = v === undefined ? { ...before } : { ...before, baseCheckout: v };
+      assert.equal(validateProgress(probe).ok, ok, `baseCheckout ${JSON.stringify(v)}`);
+    }
+    for (let i = 0; i < 30 && r.code === 5; i++) r = cli(dir, ["--resume", "--budget-ms", "600000"]);
+    assert.equal(r.code, 0, r.raw);
+  } finally {
+    for (const c of baseCheckouts(dir)) rmSync(c, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

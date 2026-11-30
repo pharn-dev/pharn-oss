@@ -11,7 +11,7 @@ degraded no-`ps` paths are hit by a normal sandboxed loop (answered in `PLAN.md`
 reuse), (b) tests leave no process behind on failure and are load-tolerant (bystanders started through an exiting
 launcher and killed by group in `finally`, each with a 180 s self-exit; seq-based beat check, until-loops with
 ceilings). Its answers: stage-direct stays degraded, run-gates' macOS reap stays degraded with the Linux `/proc` route
-a named follow-up, version 7.31.1. GATE 2: pre-decided as "fix every review finding that is a real defect, then
+a named follow-up, version 7.32.1. GATE 2: pre-decided as "fix every review finding that is a real defect, then
 ship"; the fix round below resolved them.
 
 verdict-grill: exit 0
@@ -25,7 +25,7 @@ run-ended: GATE 2
   anchor (`PLAN.md` § Grill folded in).
 - Build: the beat worker and its two-read decision, the `ps`-free gate-group route through run-gates' `lock.child`
   read after the freeze, headers, ★ AC1 (no `ps` on PATH; a non-executable `ps`), ★ AC2 (never signalled without a
-  verifying beat; the positive twin signalled), the L80 fixture, core unit tests, the guide line, 7.31.1, the badge,
+  verifying beat; the positive twin signalled), the L80 fixture, core unit tests, the guide line, 7.32.1, the badge,
   the regenerated `pharn-install.json`, the CHANGELOG section. L60 negative control: with the beat route disabled AC1
   went red. Floor: `validate.mjs` GREEN (exit 0).
 - Regress (base `66c487cf`): round 1 and round 2 both `no-regressions`; round 2 per test 7,325 passed / 0 failed on
@@ -36,6 +36,13 @@ run-ended: GATE 2
   Attempt 3 PASS, all seven gates exit 0 (`VERIFY.md`, `verify-report.json`). No verifiers registered.
 - Review (advisory): `REVIEW.md` — 0 floor-gate findings; the important P2 finding (the beat is weaker than `ps`
   against a forger: its pid is self-reported) and the P0/P1 findings were fixed in the fix round; two minors deferred.
+
+- After the run: `origin/main` moved to `a3e080f8` (CORE-616, 7.32.0, #520 — `base-worktree.mjs`, `stage-regress*`,
+  `render-regression.mjs`, none of this increment's files). It was merged into the PR branch (no rebase), main's
+  `[7.32.0]` section kept byte for byte, and this release renumbered 7.31.1 → 7.32.1 (SKILLS_VERSION, badge,
+  CHANGELOG section, code and test comments, the guide line; `pharn-install.json` regenerated). `PLAN.md` keeps the
+  7.31.1 it was approved with (its Q3 named the renumber). The verdicts above were measured before the merge; the local
+  gates and the four per-PR gates were re-run on the merged tree.
 
 changelog-entry: exit 0
 lesson: none — the run's one recurrence-prone failure (an isolated worktree without its own `node_modules`, so `npx`

@@ -324,6 +324,19 @@ node pharn/floor/check-regress.mjs verdict --base-stamp <p> --head-stamp <p> --b
 # `unusable install-config-invalid`. Not pinned at /pharn-test (it decides regress's base, not verify's AC gate).
 # THE PER-GATE TIMEOUT (7.22.1, CORE-298): a fresh invocation resolves `gates.timeoutMs` itself (gate-exclusion
 # section above) into the progress record; the budget is not raised; below --timeout-ms is `unusable bad-gate-timeout`.
+# THE CLONE FALLBACK (7.32.0, CORE-616, sandbox-regress-base): Claude Code's Bash sandbox refuses `<git-dir>/worktrees/`
+# and no allowWrite lifts it (.dev/measurements/sandbox-probe-2026-11-29.md, G/G2), so `git worktree add` failed and the
+# stage stopped `unusable git-failed`. On `add`'s non-zero exit (status, never git's text) the "worktree" phase clears,
+# makes a fresh base dir and runs base-worktree.mjs `cloneBaseCheckout`: `git clone --shared --no-checkout` of
+# `rev-parse --show-toplevel` (the same top-level tree `add` checks out, at the same place) + `checkout --detach <base>`;
+# nothing is written under the project's `.git`. The progress record's optional `baseCheckout` (stage-regress-core.mjs
+# BASE_CHECKOUTS; absent = `worktree`, so a pre-7.32.0 `/4` record still resumes) routes "cleanup" to `removeBaseCheckout`
+# (an `isOurBaseDir` path only; a link is unlinked, never followed). The report gains `base_checkout: "clone"` after
+# `base_install`, REGRESSION.md one fixed line; a successful `add` changes no output byte. A failed clone = `git-failed`
+# naming both failures, redacted. Bounds (local config/attributes/hooks not carried, submodules, LFS, shallow sources,
+# `.gitmodules` under the sandbox) in base-worktree.mjs and regression-report.md. Tests simulate the refusal with an
+# unwritable `.git/worktrees` holding an entry (an EMPTY one is removed by the stage's own `worktree prune`); the real
+# sandbox is not re-measured — ADVISORY.
 # Ships: bumps SKILLS_VERSION. Exit: 0 done · 2 unusable · 3 refused · 4 question · 5 continue · anything else
 # (1 included) = crashed.
 node pharn/floor/stage-regress.mjs --feature <name> --timeout-ms <N> [--budget-ms <B>] [--base <ref>] [--gates "<cmd>[::<id>],…"] [--install "<cmd>" | --no-install] [--tests "<pathspec>,…" | --no-tests]
@@ -761,7 +774,7 @@ node pharn/floor/check-entry-context.mjs --feature <name> [--session <id>] [--pr
 # Since 7.16.0 --start uses the project's `gates.timeoutMs` in place of the pinned --timeout-ms when one is declared
 # (runner.json `timeout_ms`, the runner's argv, the cache inputs); below the pinned value → `unusable bad-gate-timeout`,
 # exit 2 (observation `init-refused`). With no declaration every record is byte-identical.
-# Since 7.31.1 (sandbox-ps-free-liveness, CORE-615) `--abort` (and `--start`'s supersede) works when `ps` cannot run
+# Since 7.32.1 (sandbox-ps-free-liveness, CORE-615) `--abort` (and `--start`'s supersede) works when `ps` cannot run
 # (Claude Code's Bash sandbox refuses the setuid /bin/ps on macOS): the runner's worker thread rewrites
 # pharn/.run/pharn-entry/beat.json every 250 ms, and the pid counts as this runner when two reads bound to the record's
 # nonce/feature/pid show a greater seq within 10 s (entry-gates-core.mjs `beatAdvanced`; it verifies, never refutes —

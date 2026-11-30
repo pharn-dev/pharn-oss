@@ -367,7 +367,7 @@ test("killableGroups (review R4): a survivor group is killed only when one of it
   assert.deepEqual(killableGroups(frozen, [], [12, 16]), []);
 });
 
-// ── THE BEAT (7.31.1, CORE-615): the pure rules ──────────────────────────────────────────────────────────────────
+// ── THE BEAT (7.32.1, CORE-615): the pure rules ──────────────────────────────────────────────────────────────────
 const RUNNER_REC = { schema: RUNNER_SCHEMA, feature: FEATURE, nonce: NONCE, pid: 4242, timeout_ms: 1000, d0: DIGEST_ABSENT };
 const beatOf = (over = {}) => ({ schema: BEAT_SCHEMA, feature: FEATURE, nonce: NONCE, pid: 4242, seq: 1, ...over });
 
@@ -793,7 +793,7 @@ test("CLI: --abort never signals a pid that is not this runner (a reused pid) �
   }
 });
 
-// ── THE BEAT (7.31.1, CORE-615): --abort with `ps` unavailable, end to end ───────────────────────────────────────────
+// ── THE BEAT (7.32.1, CORE-615): --abort with `ps` unavailable, end to end ───────────────────────────────────────────
 // `ps` is taken away per call through PATH, in the two ways a sandbox presents it: no `ps` on PATH at all (ENOENT), and
 // a `ps` that is found but cannot be executed (EACCES — the shape of Claude Code's sandbox refusing the setuid
 // `/bin/ps`, which node reports as a spawn error, EPERM, measured with `sandbox-exec`). Each test asserts its PATH
@@ -1220,7 +1220,7 @@ test("CLI cache (AC3): a green clears the slot; a timed-out, a style-only or a p
     cli(dir, "--abort", "--feature", "demo-2");
     cleanup(dir);
   }
-  // LOAD (7.31.1, verify attempt 2 at load 145): at a 1000 ms per-gate timeout the red `test` gate's own npm start
+  // LOAD (7.32.1, verify attempt 2 at load 145): at a 1000 ms per-gate timeout the red `test` gate's own npm start
   // outran it and read unmeasured. 8 s still kills the 30 s `build` gate, so the property under test is unchanged.
   const slow = sandbox({ gates: { test: { exit: 1 }, build: { sleepMs: 30000 } } });
   try {
@@ -1303,7 +1303,7 @@ function peek(dir) {
 }
 
 /** Every file under the entry root, path → bytes (the "writes nothing" witness). */
-/** The entry root's files and bytes — minus the runner's own beat (7.31.1), which a live runner rewrites every 250 ms
+/** The entry root's files and bytes — minus the runner's own beat (7.32.1), which a live runner rewrites every 250 ms
  *  whatever the reader does (and whose tmp file can vanish between the listing and the read). */
 function entryTree(dir) {
   const root = join(dir, ENTRY_PATHS.root);

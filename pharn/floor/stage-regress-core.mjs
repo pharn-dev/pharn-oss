@@ -349,6 +349,11 @@ export function resolveInstall({ explicitInstall = null, noInstall = false, hasP
  *  P1-B): REGRESSION.md warns under it, and `/pharn-ship` and `/pharn-loop` pass `--base`, so their runs read `explicit`. */
 export const BASE_SOURCES = Object.freeze(["explicit", "dirty-head", "merge-base"]);
 
+/** BASE_CHECKOUTS — how the base checkout was made (7.32.0, CORE-616), the closed set the progress record's optional
+ *  `baseCheckout` carries: `worktree` (`git worktree add`) or `clone` (base-worktree.mjs's fallback when that `add`
+ *  fails). The report carries `base_checkout: "clone"` only for the second. */
+export const BASE_CHECKOUTS = Object.freeze(["worktree", "clone"]);
+
 export function resolveBaseSource({ explicitBase = null, workingTreeDirty, hasMergeBase }) {
   if (typeof explicitBase === "string" && explicitBase.length > 0) return { kind: "explicit" };
   if (workingTreeDirty) return { kind: "dirty-head" };
@@ -529,6 +534,11 @@ export function validateProgress(rec) {
     return { ok: false, reason: "progress.baseWorktree must be null or an absolute path" };
   }
   if (typeof rec.installNeeded !== "boolean") return { ok: false, reason: "progress.installNeeded must be a boolean (schema /4)" };
+  // 7.32.0 (CORE-616): how the checkout was made — OPTIONAL, so a `/4` record persisted before it still resumes (it was a
+  // worktree: absent reads as `worktree`, the `installResult.ms` precedent); when present, null or a BASE_CHECKOUTS member.
+  if (Object.hasOwn(rec, "baseCheckout") && rec.baseCheckout !== null && !BASE_CHECKOUTS.includes(rec.baseCheckout)) {
+    return { ok: false, reason: `progress.baseCheckout must be absent, null or one of ${BASE_CHECKOUTS.join(" | ")}` };
+  }
   if (["install", "base-init", "drain-base"].includes(rec.phase) && rec.baseWorktree === null) {
     return { ok: false, reason: `progress.baseWorktree is required at ${rec.phase} — the base checkout exists from the worktree phase on` };
   }
