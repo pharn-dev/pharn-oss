@@ -1,6 +1,6 @@
 --- a/pharn/LIMITS.md
 +++ b/pharn/LIMITS.md
-@@ -358,8 +358,16 @@
+@@ -363,8 +363,16 @@
    below covers it exactly as it covers a `Bash` write, and no more. (b) **`"disableAllHooks": true`** in any settings
    file Claude Code loads turns off every hook, both guards included, while the wiring stays exactly as committed.
    `hook-wiring.test.cjs` RED-fails when either project file (`.claude/settings.json`, or `.claude/settings.local.json`
@@ -19,7 +19,7 @@
  - **The setter's refusals of a plan are early, lexical and reachable through `Bash`.** `set-writes-scope.cjs
    --from-plan` refuses a plan that names memory-bank canon (every project, no opt-in), a CI workflow or local action,
    a git hooks directory or `.mcp.json` (every project), and — in an installed project, or in a dev or unsignalled tree
-@@ -552,7 +560,12 @@
+@@ -557,7 +565,12 @@
    payload that is not an object — and on an uncaught exception, through a handler each registers before its first
    decision. A process killed by a signal, or one that fails before that handler is registered, is a failure that
    `"onFailure": "block"` turns into a block on 2.1.295 or later and that does not block otherwise. The field has no

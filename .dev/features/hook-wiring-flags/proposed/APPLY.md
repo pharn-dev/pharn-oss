@@ -1,14 +1,14 @@
 # APPLY — hook-wiring-flags (CORE-594, human-only patch)
 
-> **STATUS: PROPOSED. Do not apply it yet.** The patch describes what `pharn status` reports from **pharn-cli
-> 0.23.0** on (pharn-dev/pharn-cli#450). That pull request was open and unpublished when this was written, and
-> `npm view @pharn-dev/pharn version` printed `0.22.0`. Apply it **only after 0.23.0 is published on npm**:
+> **STATUS: READY TO APPLY (2026-11-30).** The patch describes what `pharn status` reports from **pharn-cli
+> 0.23.0** on (pharn-dev/pharn-cli#450). When this was first written that pull request was open and
+> `npm view @pharn-dev/pharn version` printed `0.22.0`, so the patch waited. On 2026-11-30 pharn-cli#450 was merged
+> (squash commit `26e0be87a252fd4ba240a7f403712d3cee259063`, tagged `v0.23.0`) and
+> `npm view @pharn-dev/pharn version` printed `0.23.0`. The condition below holds:
 >
 > ```bash
 > npm view @pharn-dev/pharn version   # must print 0.23.0 or later
 > ```
->
-> Before that, the patched text would describe behaviour no published CLI has.
 
 One patch, one target: `pharn/LIMITS.md`, a trusted doc. The write tools are denied it
 (`.claude/hooks/protect-trusted-paths.cjs`), so a human applies it.
@@ -22,13 +22,18 @@ git apply --check .dev/features/hook-wiring-flags/proposed/LIMITS.md.patch
 git apply .dev/features/hook-wiring-flags/proposed/LIMITS.md.patch
 ```
 
-**Pre-image.** The patch was generated against `pharn/LIMITS.md` at `origin/main` `c6b27cf5` (this branch's branch
-point; file sha256 `76951fe018b96bae2741863adc27451fff9e46831ee0b833d79770c063e28f0c`). The post-image sha256 on that
-base is `cd84658980fc8a2291a187ace58a6a7c0dda69251a70e070a362ab4cbdbf7770`. `git apply --check` passed on that base.
+**Pre-image.** The patch was first generated against `pharn/LIMITS.md` at `origin/main` `c6b27cf5` (file sha256
+`76951fe018b96bae2741863adc27451fff9e46831ee0b833d79770c063e28f0c`, post-image
+`cd84658980fc8a2291a187ace58a6a7c0dda69251a70e070a362ab4cbdbf7770`). CORE-598 (#514, 7.29.1) then added five lines to
+§3g, so both hunks moved down 5 lines. On 2026-11-30 the patch was regenerated against `origin/main` `c58b023c`: the
+hunk headers changed (`-358` to `-363`, `-552` to `-557`) and every added, removed and context line is byte-identical
+to the first version. On that base the pre-image sha256 is
+`d94e4bdb5467f74f1f7176b9f878b168ae6ed1e2e1614ea5012c7f96be9e225a` and the post-image sha256 is
+`ce9fa85073b7b29fcb7d535067b2b89d496ba6eda85ad753d5b0b8960c4cd19a`. `git apply --check` passes on it with no offset.
 
-**Other in-flight pull requests also change `pharn/LIMITS.md`**: CORE-598 (§3g), CORE-595 (§3e, §3f) and CORE-596
-(§3a). None of them touches the two hunks here (§6 bullet (b) and the first bullet of §7), but if they land first the
-line offsets move and `git apply` may need `-3` or a re-base of this patch. Re-run `--check` first.
+**Other in-flight pull requests also change `pharn/LIMITS.md`**: CORE-595 (§3e, §3f) and CORE-596 (§3a). Neither
+touches the two hunks here (§6 bullet (b) and the first bullet of §7), but if one lands first the line offsets move.
+Re-run `--check` first.
 
 After applying, this is a trusted-doc change, so it ships: bump `SKILLS_VERSION` (patch: a correction to shipped
 bytes), add a CHANGELOG section, run `npm run docs:generate` (`pharn-install.json` carries every installed file's
@@ -38,8 +43,8 @@ SHA-256) and commit before `npm run check` (`check:reconcile` reads an uncommitt
 
 | hunk           | where (pre-image) | change                                                                                        |
 | -------------- | ----------------- | --------------------------------------------------------------------------------------------- |
-| §6, bullet (b) | `:361-362`        | "nothing PHARN ships checks either file" becomes what `pharn status` reports, with its bounds |
-| §7, bullet 1   | `:555`            | one added passage: the `FAIL-OPEN` report, with the same bounds                               |
+| §6, bullet (b) | `:366-367`        | "nothing PHARN ships checks either file" becomes what `pharn status` reports, with its bounds |
+| §7, bullet 1   | `:560`            | one added passage: the `FAIL-OPEN` report, with the same bounds                               |
 
 The rest of both bullets is unchanged. `pharn/LIMITS.md` is excluded from Prettier and markdownlint, so no style gate
 judges the new lines; they keep the section's 120-column wrap.
@@ -55,6 +60,14 @@ sentence "an agent holding `Bash` can add one at any time" needs a qualifier for
 
 Sources are pharn-cli at the pull request head **`8e9be88`** (`8e9be88eaddd3514bd672a387f888d63358b70fe`), cited as
 `file:line`.
+
+**Re-verified at the published release (2026-11-30).** The pull request took one more commit after `8e9be88` (final
+head `51d4dd7`, which touched `src/lib/hook-wiring.ts` +9 -9 and `docs/commands/status.md` +2 -2) and was
+squash-merged as `26e0be87` (`v0.23.0`). Every claim below was re-read at `26e0be87` and still holds. At that commit
+the citations sit at the same lines, except: `src/lib/hook-wiring.ts` `HOOKS OFF` text at `:423-428`, `FAIL-OPEN`
+text at `:433-441`, the per-file loop at `:396-403`, `HOOK_SETTINGS_SCOPE_LINES` at `:446-448`; `src/lib/cli-args.ts`
+`--strict` help at `:177-181`; `docs/commands/status.md` "an agent with `Bash`, say" at `:199`. In this repository
+`.claude/hooks/protect-trusted-paths.cjs` lists both settings files at `:439-440`.
 
 | claim in the patch                                                                 | source at `8e9be88`                                                                                                                                                                                                                                        |
 | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
