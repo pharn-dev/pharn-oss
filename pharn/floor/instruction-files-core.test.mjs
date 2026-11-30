@@ -9,10 +9,14 @@ import {
   NOTE_CODES,
   REASON_CODES,
   DEFAULT_GROWTH_BYTES,
+  EXCEEDED,
+  TOTAL_CAP_KEY,
   CATCH_ALL_PATTERNS,
   MAX_IMPORT_HOPS,
   shown,
   parseThreshold,
+  parseTotalCap,
+  setTotal,
   classifyRule,
   parseImports,
   targetRel,
@@ -45,13 +49,15 @@ const B = (s) => Buffer.from(s, "latin1");
 
 // ── closed sets ─────────────────────────────────────────────────────────────────────────────────────
 test("closed sets are frozen, duplicate-free, and the exits are 0/1/2", () => {
-  for (const s of [VERDICTS, NOTE_CODES, REASON_CODES, CATCH_ALL_PATTERNS]) {
+  for (const s of [VERDICTS, NOTE_CODES, REASON_CODES, CATCH_ALL_PATTERNS, EXCEEDED]) {
     assert.ok(Object.isFrozen(s));
     assert.equal(new Set(s).size, s.length);
   }
   assert.deepEqual({ ...EXIT }, { ok: 0, over: 1, inconclusive: 2 });
   assert.ok(REASON_CODES.includes("crashed"));
   assert.equal(DEFAULT_GROWTH_BYTES, 2048);
+  assert.deepEqual([...EXCEEDED], ["growth", "total"]);
+  assert.ok(REASON_CODES.includes("submodule-unmeasured"));
 });
 
 test("shown never throws, even on a value whose String() throws (L62) — with the control", () => {
@@ -89,6 +95,49 @@ test("parseThreshold: absent file / budget / key → the default; a valid value 
   }
   // An inherited key is not a budget (own-property test, L15).
   assert.deepEqual(parseThreshold('{"__proto__":{"budget":{"instructionGrowthBytes":1}}}'), { ok: true, value: 2048, source: "default" });
+});
+
+// ── the total cap (7.30.0) ──────────────────────────────────────────────────────────────────────────
+test("parseTotalCap: absent file / budget / key → no cap (`unset`, value null — there is NO default); a valid value is read; malformed is refused", () => {
+  assert.equal(TOTAL_CAP_KEY, "instructionTotalBytes");
+  const unset = { ok: true, value: null, source: "unset" };
+  assert.deepEqual(parseTotalCap(null), unset);
+  assert.deepEqual(parseTotalCap("{}"), unset);
+  assert.deepEqual(parseTotalCap('{"budget":{}}'), unset);
+  assert.deepEqual(parseTotalCap('{"budget":{"instructionGrowthBytes":9000}}'), unset, "the growth key is not a cap");
+  assert.deepEqual(parseTotalCap('{"budget":{"instructionTotalBytes":0}}'), { ok: true, value: 0, source: "config" });
+  assert.deepEqual(parseTotalCap('{"budget":{"instructionTotalBytes":40960}}'), { ok: true, value: 40960, source: "config" });
+  for (const bad of [
+    "not json",
+    "[]",
+    "null",
+    '{"budget":3}',
+    '{"budget":[]}',
+    '{"budget":{"instructionTotalBytes":-1}}',
+    '{"budget":{"instructionTotalBytes":1.5}}',
+    '{"budget":{"instructionTotalBytes":"40960"}}',
+    '{"budget":{"instructionTotalBytes":null}}',
+    '{"budget":{"instructionTotalBytes":1e300}}',
+    '{"budget":{"instructionTotalBytes":{"toString":1}}}',
+  ]) {
+    const r = parseTotalCap(bad);
+    assert.equal(r.ok, false, bad);
+    assert.equal(r.reason_code, "threshold-malformed", bad);
+    assert.equal(typeof r.reason, "string");
+  }
+  // L62 control: the hostile value really does make String() throw, and the refusal still renders.
+  assert.throws(() => String(JSON.parse('{"toString":1}')));
+  assert.match(parseTotalCap('{"budget":{"instructionTotalBytes":{"toString":1}}}').reason, /instructionTotalBytes/);
+  // Inherited or `__proto__`-nested keys are not a cap (own-property tests, L15).
+  assert.deepEqual(parseTotalCap('{"__proto__":{"budget":{"instructionTotalBytes":1}}}'), unset);
+  assert.deepEqual(parseTotalCap('{"budget":{"__proto__":{"instructionTotalBytes":1}}}'), unset);
+});
+
+test("setTotal is the one owner of the set's total: it equals reportBody's total_bytes (L35), and an empty set totals 0", () => {
+  const s = set({ "CLAUDE.md": "12345678", ".claude/rules/a.md": "abc\n", "x.md": "not in the set" });
+  assert.equal(setTotal(s), 8 + 4);
+  assert.equal(setTotal(s), reportBody(s).total_bytes);
+  assert.equal(setTotal(set({})), 0);
 });
 
 // ── rule frontmatter ────────────────────────────────────────────────────────────────────────────────

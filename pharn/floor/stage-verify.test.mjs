@@ -528,6 +528,40 @@ test("6.38.0 ACCEPTANCE ★ ANTI-GAMING — the 5 KB feature that also raises th
   });
 });
 
+// ── 7.30.0 — the total cap, judged by the same injected gate (instruction-total-budget, Linear CORE-595) ──────────────
+const capConfig = (n) => JSON.stringify({ budget: { instructionTotalBytes: n } }) + "\n";
+
+test("7.30.0 ACCEPTANCE — a one-line edit that leaves the set over the base's cap fails verify, naming `instruction-growth` alone", () => {
+  const files = GROWTH_FILES.slice(0, 3);
+  withFixture({ files, committed: { "CLAUDE.md": CLAUDE_BASE, "pharn.config.json": capConfig(20) } }, ({ dir }) => {
+    writeFileSync(join(dir, "CLAUDE.md"), `${CLAUDE_BASE}- prefer pnpm over npm\n`);
+    const r = runCli(dir, fresh());
+    assert.equal(r.code, 0, r.raw);
+    const report = readReport(dir);
+    assert.equal(report.verdict, "FAIL");
+    assert.deepEqual(report.failing_gates, ["instruction-growth"]);
+  });
+});
+
+test("7.30.0 ACCEPTANCE ★ ANTI-GAMING — raising the cap in the change's own tree still fails verify (control: a cap above the total passes)", () => {
+  withFixture({ files: GROWTH_FILES, committed: { "CLAUDE.md": CLAUDE_BASE, "pharn.config.json": capConfig(20) } }, ({ dir }) => {
+    writeFileSync(join(dir, "CLAUDE.md"), `${CLAUDE_BASE}- prefer pnpm over npm\n`);
+    writeFileSync(join(dir, "pharn.config.json"), capConfig(1000000));
+    const r = runCli(dir, fresh());
+    assert.equal(r.code, 0, r.raw);
+    assert.deepEqual(readReport(dir).failing_gates, ["instruction-growth"]);
+  });
+  withFixture(
+    { files: GROWTH_FILES.slice(0, 3), committed: { "CLAUDE.md": CLAUDE_BASE, "pharn.config.json": capConfig(100000) } },
+    ({ dir }) => {
+      writeFileSync(join(dir, "CLAUDE.md"), `${CLAUDE_BASE}- prefer pnpm over npm\n`);
+      const r = runCli(dir, fresh());
+      assert.equal(r.code, 0, r.raw);
+      assert.equal(readReport(dir).verdict, "PASS", JSON.stringify(readReport(dir)));
+    }
+  );
+});
+
 test("6.35.0 OBSERVATIONAL — the work record is written at done; a planted `pharn/.run/cost` link refuses it and changes NOTHING else", () => {
   let control;
   withFixture({}, ({ dir }) => {

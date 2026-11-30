@@ -9,14 +9,16 @@
 //                                    CLAUDE.local.md listed as personal (never counted by --growth). Exit 0, or 2 when
 //                                    the input is unusable.
 //   --growth --base <ref>            FLOOR. The bytes ADDED to that set since <ref> (removals never offset), against
-//   --growth --base-rule             `budget.instructionGrowthBytes` in pharn.config.json AT THE BASE (default 2048).
+//   --growth --base-rule             `budget.instructionGrowthBytes` in pharn.config.json AT THE BASE (default 2048),
+//                                    AND (7.30.0) the set's TOTAL bytes against `budget.instructionTotalBytes` at the
+//                                    same base (no key = no cap); `exceeded` names which budget failed.
 //                                    `--base-rule` is /pharn-verify's form: the gate `instruction-growth` runs it
 //                                    (gate-run-core.mjs). Exit 0 within · 1 over · 2 inconclusive.
 //
 // Run it from the project root (the directory whose instruction files are measured; it may sit below the git top
 // level, as a monorepo package does). JSON on stdout: `{schema, mode, verdict, …}`; an inconclusive document carries a
 // closed `reason_code` (usage-error | git-failed | enumeration-failed | base-unresolved | base-not-commit | unreadable |
-// threshold-malformed | submodule-changed | crashed).
+// threshold-malformed | submodule-changed | submodule-unmeasured | crashed).
 //
 // WHY A SEPARATE ENTRY — check-quick-scope.mjs's pattern (its header has the full reasoning; 6.21.1's check-loop-fresh.mjs
 // before it): node exits 1 when a module cannot load or a throw goes uncaught, and 1 is this checker's OVER. This file

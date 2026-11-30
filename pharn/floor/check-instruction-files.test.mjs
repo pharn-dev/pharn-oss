@@ -449,6 +449,116 @@ test("GATE 2 — an in-root absolute link spelled through the temp-dir alias is 
   });
 });
 
+// ── the total cap (7.30.0, instruction-total-budget) ─────────────────────────────────────────────────────────────
+const capCfg = (n) => JSON.stringify({ budget: { instructionTotalBytes: n } }) + "\n";
+/** The decided document's total fields, so `over` and `within` documents are asserted alike. */
+const totals = (doc) => [doc.verdict, doc.exceeded, doc.total_bytes, doc.total_cap, doc.total_cap_source];
+
+test("ACCEPTANCE total cap: a set over `budget.instructionTotalBytes` is over (exit 1) though its growth is within; the document carries the total and the cap", () => {
+  const body = kb(4); // 4 × 33 B lines
+  withRepo({ "CLAUDE.md": body, "pharn.config.json": capCfg(100) }, (fx) => {
+    const base = commit(fx);
+    writeFileSync(join(fx.dir, "CLAUDE.md"), body + "- use pnpm\n");
+    const r = run(fx.dir, ["--growth", "--base", base]);
+    assert.equal(r.code, 1, r.raw);
+    const total = Buffer.byteLength(body) + "- use pnpm\n".length;
+    assert.deepEqual(totals(r.doc), ["over", ["total"], total, 100, "config"]);
+    assert.ok(r.doc.added_bytes <= r.doc.threshold, "the growth budget alone would pass");
+  });
+  // Control: the same change under a cap above the total is within, and the within document carries both figures too.
+  withRepo({ "CLAUDE.md": body, "pharn.config.json": capCfg(100000) }, (fx) => {
+    const base = commit(fx);
+    writeFileSync(join(fx.dir, "CLAUDE.md"), body + "- use pnpm\n");
+    const r = run(fx.dir, ["--growth", "--base", base]);
+    assert.equal(r.code, 0, r.raw);
+    assert.deepEqual(totals(r.doc), ["within", [], Buffer.byteLength(body) + 11, 100000, "config"]);
+  });
+});
+
+test("★ ANTI-GAMING — the cap is read at the BASE: raising it in the working tree changes nothing (control: the same raise at base does)", () => {
+  withRepo({ "CLAUDE.md": kb(10), "pharn.config.json": capCfg(100) }, (fx) => {
+    const base = commit(fx);
+    writeFileSync(join(fx.dir, "pharn.config.json"), capCfg(1000000));
+    const r = run(fx.dir, ["--growth", "--base", base]);
+    assert.equal(r.code, 1, r.raw);
+    assert.deepEqual([r.doc.total_cap, r.doc.exceeded], [100, ["total"]]);
+  });
+  withRepo({ "CLAUDE.md": kb(10), "pharn.config.json": capCfg(100) }, (fx) => {
+    commit(fx);
+    writeFileSync(join(fx.dir, "pharn.config.json"), capCfg(1000000));
+    const base = commit(fx, "raise the cap on the base branch");
+    const c = run(fx.dir, ["--growth", "--base", base]);
+    assert.equal(c.code, 0, c.raw);
+    assert.equal(c.doc.total_cap, 1000000);
+  });
+});
+
+test("no key means no cap — reached through the CLI with no config file (an install's posture, L41/L80), with no `budget`, and with only the growth key", () => {
+  const big = kb(1600); // ~52 KB, far above any cap a test sets
+  for (const cfg of [null, JSON.stringify({ models: {} }), JSON.stringify({ budget: { instructionGrowthBytes: 2048 } })]) {
+    withRepo({ "CLAUDE.md": big, ...(cfg === null ? {} : { "pharn.config.json": cfg }) }, (fx) => {
+      const base = commit(fx);
+      const r = run(fx.dir, ["--growth", "--base", base]);
+      assert.equal(r.code, 0, `${cfg}: ${r.raw}`);
+      assert.deepEqual(totals(r.doc), ["within", [], Buffer.byteLength(big), null, "unset"], String(cfg));
+    });
+  }
+});
+
+test('a malformed cap at the base is `threshold-malformed` (exit 2), never a pass — `{"toString":1}` included (L62)', () => {
+  for (const v of ["40960", -1, 1.5, null, true, [], { toString: 1 }]) {
+    withRepo({ "CLAUDE.md": "a\n", "pharn.config.json": JSON.stringify({ budget: { instructionTotalBytes: v } }) }, (fx) => {
+      const base = commit(fx);
+      const r = run(fx.dir, ["--growth", "--base", base]);
+      assert.equal(r.code, 2, `${JSON.stringify(v)}: ${r.raw}`);
+      assert.equal(r.doc.reason_code, "threshold-malformed");
+      assert.match(r.doc.reason, /instructionTotalBytes/);
+    });
+  }
+});
+
+test("both budgets exceeded → `exceeded` lists both in EXCEEDED order; a total EQUAL to the cap is within (strict >)", () => {
+  withRepo({ "CLAUDE.md": "a\n", "pharn.config.json": capCfg(100) }, (fx) => {
+    const base = commit(fx);
+    writeFileSync(join(fx.dir, "CLAUDE.md"), "a\n" + "y".repeat(5000) + "\n");
+    const r = run(fx.dir, ["--growth", "--base", base]);
+    assert.equal(r.code, 1, r.raw);
+    assert.deepEqual(r.doc.exceeded, ["growth", "total"]);
+  });
+  withRepo({ "CLAUDE.md": "x".repeat(99) + "\n", "pharn.config.json": capCfg(100) }, (fx) => {
+    const base = commit(fx);
+    const eq = run(fx.dir, ["--growth", "--base", base]);
+    assert.equal(eq.code, 0, eq.raw);
+    assert.deepEqual(totals(eq.doc), ["within", [], 100, 100, "config"]);
+    writeFileSync(join(fx.dir, "CLAUDE.md"), "x".repeat(100) + "\n");
+    const one = run(fx.dir, ["--growth", "--base", base]);
+    assert.equal(one.code, 1, "control: one byte more is over");
+    assert.deepEqual(one.doc.exceeded, ["total"]);
+  });
+});
+
+test("a cap and a submodule the set reaches: under the cap is `submodule-unmeasured` (exit 2); readable bytes over it are over; no cap is unaffected", () => {
+  const sub = repo({ "big.md": "x".repeat(10001) });
+  try {
+    commit(sub);
+    for (const [cap, code, check] of [
+      [1000, 2, (d) => assert.equal(d.reason_code, "submodule-unmeasured")],
+      [1, 1, (d) => assert.deepEqual(d.exceeded, ["total"])],
+      [null, 0, (d) => assert.equal(d.total_cap, null)],
+    ]) {
+      withRepo({ "CLAUDE.md": "a\n", ...(cap === null ? {} : { "pharn.config.json": capCfg(cap) }) }, (fx) => {
+        fx.git("-c", "protocol.file.allow=always", "submodule", "add", "-q", sub.dir, ".claude/rules");
+        const base = commit(fx);
+        const r = run(fx.dir, ["--growth", "--base", base]);
+        assert.equal(r.code, code, `cap ${cap}: ${r.raw}`);
+        check(r.doc);
+      });
+    }
+  } finally {
+    rmSync(sub.dir, { recursive: true, force: true });
+  }
+});
+
 // ── the entry: crash routing ──────────────────────────────────────────────────────────────────────────
 function floorCopy(overrides = {}) {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "ifc-floor-")));

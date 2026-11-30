@@ -218,8 +218,9 @@ either way.
   the window is anchor → reconcile, one worktree per session, no attribution. `CLEAN` means no escape was detected,
   never that none occurred.
 - **Before it, `instruction-growth`** (`check-instruction-files.mjs --growth --base-rule`): FAIL when the always-loaded
-  instruction files grew past `budget.instructionGrowthBytes` (the base commit's `pharn.config.json`; default 2048).
-  Spec: `instruction-files-core.mjs`.
+  instruction files grew past `budget.instructionGrowthBytes` (the base commit's `pharn.config.json`; default 2048),
+  or (7.30.0) when their total is over `budget.instructionTotalBytes` from the same file (no key, no cap). Its output's
+  `exceeded` names which. Spec: `instruction-files-core.mjs`.
 
 ## The verifier plug-in slot (ZERO verifiers authored — P7)
 

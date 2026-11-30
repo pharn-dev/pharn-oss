@@ -71,11 +71,11 @@ Each stage's total must stay at or below its row in `STAGE_LOAD_CEILINGS`, by th
 
 ### Growing `CLAUDE.md`
 
-`CLAUDE.md` is attached to every session in this repo, so CI limits how much one pull request may add to it. The **Instruction-growth check** step runs `node pharn/floor/check-instruction-files.mjs --growth --base HEAD^1` on every pull request. It counts the bytes your PR adds to the always-loaded set (here, `CLAUDE.md`; removals do not offset additions) and fails above `budget.instructionGrowthBytes` in `pharn.config.json` as it stood at the base, 2,048 bytes when unset, so a PR cannot raise its own budget.
+`CLAUDE.md` is attached to every session in this repo, so CI limits how much one pull request may add to it. The **Instruction-growth check** step runs `node pharn/floor/check-instruction-files.mjs --growth --base HEAD^1` on every pull request. It counts the bytes your PR adds to the always-loaded set (here, `CLAUDE.md`; removals do not offset additions) and fails above `budget.instructionGrowthBytes` in `pharn.config.json` as it stood at the base, 2,048 bytes when unset, so a PR cannot raise its own budget. The same step also fails when the set's total is over `budget.instructionTotalBytes`, read at the base too: this repository sets it to 40,960 bytes (`CLAUDE.md` was 31,456 when the cap went in). To grow past it, raise the key in a pull request of its own first.
 
 Locally, `npm run check:instruction-growth` runs the same check with `--base-rule`: a dirty tree is compared with `HEAD` (uncommitted growth only), a clean one with its merge-base with `origin/main`. It is **not** in `npm run check`, because without an `origin/main` it cannot pick a base and exits 2.
 
-The verdict is over the checker's model of what Claude Code loads, not over the loader itself ([`pharn/LIMITS.md`](./pharn/LIMITS.md) §3e). A per-PR budget does not bound growth spread over many PRs. The CI step has the same four bounds as the per-PR CHANGELOG check below:
+The verdict is over the checker's model of what Claude Code loads, not over the loader itself ([`pharn/LIMITS.md`](./pharn/LIMITS.md) §3e). A per-PR budget does not bound growth spread over many PRs; the total cap does. The CI step has the same four bounds as the per-PR CHANGELOG check below:
 
 - it does not see direct pushes to `main`;
 - an admin merge skips the review and can merge past a red verdict here: the step runs in the `check` job, which ruleset 25907495 requires, and since 2026-11-04 the owner is that ruleset's bypass actor (from 2026-10-26 it had none);
