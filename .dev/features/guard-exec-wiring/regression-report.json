@@ -1,0 +1,50 @@
+{
+  "base": "3532024a622ea60d27ef0bffe6284fb97ebc5f26",
+  "inside": [
+    ".claude/hooks/hook-wiring.test.cjs",
+    "CHANGELOG.md",
+    "README.md",
+    "SKILLS_VERSION",
+    "pharn-install.json",
+    "pharn/floor/README.md",
+    ".dev/features/guard-exec-wiring/GRILL.md",
+    ".dev/features/guard-exec-wiring/NOTES.md",
+    ".dev/features/guard-exec-wiring/PLAN.md"
+  ],
+  "outside_gates": {
+    "structural:pharn/pharn-review/trust-fence/evals/expected/expected-injection-comment.json": {
+      "base": 0,
+      "head": 0
+    },
+    "tests": {
+      "base": 1,
+      "head": 0
+    },
+    "validate": {
+      "base": 0,
+      "head": 0
+    }
+  },
+  "regressions": [],
+  "pre_existing": [
+    "tests"
+  ],
+  "verdict": "no-regressions",
+  "per_test": {
+    "gate": "tests",
+    "base": {
+      "passed": 7390,
+      "failed": 4,
+      "skipped": 9,
+      "suite_errors": 0
+    },
+    "head": {
+      "passed": 7402,
+      "failed": 0,
+      "skipped": 1,
+      "suite_errors": 0
+    },
+    "new_failures": [],
+    "still_failing": 0
+  }
+}
