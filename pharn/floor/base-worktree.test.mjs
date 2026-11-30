@@ -332,6 +332,13 @@ test("removeBaseCheckout: removes an own clone; unlinks a link at a well-shaped 
     mkdirSync(foreign);
     assert.deepEqual(removeBaseCheckout(foreign, repo, root), { ok: false, error: "not this project's base directory" });
     assert.ok(existsSync(foreign), "a foreign path is never touched");
+
+    // A well-shaped path holding something the clear's rule leaves alone (a regular file, not a directory or a link): it
+    // stays, and the result says so, never `ok` over a path that is still there.
+    const fileAt = `${dir.path.slice(0, -6)}Ff7Gg6`;
+    writeFileSync(fileAt, "not a checkout\n");
+    assert.deepEqual(removeBaseCheckout(fileAt, repo, root), { ok: false, error: "the cloned base checkout could not be removed" });
+    assert.ok(existsSync(fileAt), "the entry the rule skips is left in place");
   } finally {
     rmSync(root, { recursive: true, force: true });
     rmSync(repo, { recursive: true, force: true });
