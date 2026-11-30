@@ -1,0 +1,23 @@
+{
+  "feature": "sandbox-ps-free-liveness",
+  "gates": {
+    "format:check": 0,
+    "instruction-growth": 0,
+    "lint": 0,
+    "lint:md": 0,
+    "reconcile": 0,
+    "test": 0,
+    "validate": 0
+  },
+  "verdict": "PASS",
+  "failing_gates": [],
+  "gate_run": {
+    "stamp_sha256": "3436ac4b899716b8d3d743976f34666ef555bf1f4fc75d44f25075097cdaa022",
+    "source": "explicit",
+    "fingerprint": {
+      "algo": "worktree-fingerprint/3+sha256",
+      "final": "4134bf45046756b4454b46bd191dd70d59df31c87b8719a1b744f4bfcf4cedbc"
+    }
+  },
+  "verifiers": { "registered": 0, "findings": [] }
+}

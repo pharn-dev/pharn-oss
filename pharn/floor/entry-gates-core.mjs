@@ -77,8 +77,27 @@
 //   • Provenance (L43). The stamp, the result record and the digests live under `pharn/.run/`, which Bash reaches; a
 //     self-consistent forged set passes. Agreement between the stamp, its digest and the result is all that is checked.
 //
+// ============================== THE BEAT (7.32.2, sandbox-ps-free-liveness — CORE-615) ==============================
+// `--abort` signals the runner only once it knows the recorded pid is THIS runner. `ps` showing the nonce in its argv
+// is the first way; `ps` cannot run inside Claude Code's Bash sandbox on macOS (`/bin/ps` is setuid root, its exec is
+// refused — .dev/measurements/sandbox-probe-2026-11-29.md, L3's stop), so the runner also writes its own witness: a
+// worker thread rewrites `beat.json` = {schema, feature, nonce, pid, seq} every 250 ms, `seq` counting up, for as long
+// as the process lives (a worker, because the runner's main thread is blocked in `spawnSync` while a gate runs; it
+// dies with the process). `beatAdvanced` is the one decision over it: two reads bound to the runner record (same
+// nonce, feature and pid), the later with a greater seq. It VERIFIES and never refutes: no beat, a beat that does not
+// advance, or one bound to anything else leaves the pid unverifiable, and an unverifiable pid is never signalled.
+// `gateChildGroup` reads run-gates' own `lock.child` (the running gate's group) for the abort's `ps`-free path.
+// WHAT THIS IS (P0): a tested deterministic rule over UNAUTHENTICATED records — both live under `pharn/.run/`, which
+// Bash reaches, so agreement is checked, never provenance. It is WEAKER than `ps` against a forger, and not only
+// equal: under `ps` a forged `runner.json` can aim `--abort` only at a process whose kernel-held argv carries the
+// nonce, while the beat's `pid` is self-reported, so a writer of `pharn/.run/` (a `runner.json` naming any pid plus a
+// beat it keeps advancing for that pid) can aim the `ps`-free `--abort`'s SIGSTOP / SIGKILL at any process group this
+// user owns. Such a writer gains nothing it lacks — it can signal that group itself — but the beat is not the kernel's
+// word. The liveness it infers is bounded in entry-gates.mjs's header.
+//
 // TRUST (P2): gate ids are ALLOWLIST members from a validated stamp; digests are hex; `ps` output is read as three
-// integer columns. Nothing here is evaluated, spawned or interpolated into a shell. A value quoted into a detail goes
+// integer columns; a beat or `lock.child` record contributes only integers and slug/hex strings, compared, never
+// quoted. Nothing here is evaluated, spawned or interpolated into a shell. A value quoted into a detail goes
 // through `shown()`, which cannot throw (L62).
 
 import {
@@ -104,11 +123,16 @@ export const ENTRY_PATHS = Object.freeze({
   log: `${ENTRY_ROOT}/runner.log`,
   // 6.49.0 — the base:test slot's file list, handed to run-gates init (`--base-tests`).
   baseTests: `${ENTRY_ROOT}/base-tests.json`,
+  // 7.32.2 (CORE-615) — the runner's beat (header, "THE BEAT"), and run-gates' record of the gate it is running
+  // (run-gates.mjs `lock.child`, read only — its writer and shape are run-gates').
+  beat: `${ENTRY_ROOT}/beat.json`,
+  gateChild: `${ENTRY_ROOT}/gates/lock.child`,
 });
 
 export const RUNNER_SCHEMA = "pharn-entry-runner/1";
 export const RESULT_SCHEMA = "pharn-entry-result/1";
 export const PROGRESS_SCHEMA = "pharn-entry-progress/1";
+export const BEAT_SCHEMA = "pharn-entry-beat/1";
 export const DOC_SCHEMA = "pharn-entry-gates/1";
 
 /** `--wait`'s statuses and their exit codes. `1` is never chosen, so node's own crash exit is never a verdict. */
@@ -413,6 +437,53 @@ export function documentDefect(d) {
   const verdict = VERDICT_STATUSES.includes(d.status);
   if (verdict ? !CHANGES_RECORD.includes(d.changes_record) : d.changes_record !== null) return "changes_record";
   return null;
+}
+
+/** A process id this module will act on: a safe integer above 1 (never 0, 1 or a negative, which `kill` reads as a
+ *  group or as every process). */
+function isPid(v) {
+  return Number.isSafeInteger(v) && v > 1;
+}
+
+const BEAT_KEYS = Object.freeze(["schema", "feature", "nonce", "pid", "seq"]);
+
+/** Why `b` is not a beat record, or null. Closed both ways; total over any parsed JSON (L62). */
+export function beatRecordDefect(b) {
+  if (!isPlainObject(b)) return "is not an object";
+  if (!exactKeys(b, BEAT_KEYS)) return `does not have exactly the keys ${BEAT_KEYS.join(", ")}`;
+  if (b.schema !== BEAT_SCHEMA) return `schema is not ${BEAT_SCHEMA}`;
+  if (typeof b.feature !== "string" || !FEATURE_SLUG_RE.test(b.feature)) return "feature is not a slug";
+  if (typeof b.nonce !== "string" || !NONCE_RE.test(b.nonce)) return "nonce is not 32 hex characters";
+  if (!isPid(b.pid)) return "pid is not a process id above 1";
+  if (!Number.isSafeInteger(b.seq) || b.seq < 1) return "seq is not a positive integer";
+  return null;
+}
+
+/** Is beat `b` well-formed AND written by the runner `rec` names — its nonce, feature and pid? */
+export function beatBound(b, rec) {
+  return (
+    beatRecordDefect(b) === null &&
+    isPlainObject(rec) &&
+    isPid(rec.pid) &&
+    b.nonce === rec.nonce &&
+    b.feature === rec.feature &&
+    b.pid === rec.pid
+  );
+}
+
+/** THE BEAT'S ONE DECISION: two reads, both bound to `rec`, the later with a greater `seq` — the runner wrote between
+ *  them, so it was alive then. It can only VERIFY; nothing here ever says "not this runner" (header, "THE BEAT"). */
+export function beatAdvanced(first, next, rec) {
+  return beatBound(first, rec) && beatBound(next, rec) && next.seq > first.seq;
+}
+
+/** What run-gates' `lock.child` record names for the gate it is running — `{pgid, runnerPid}` (the gate's process group
+ *  and the run-gates process that spawned it) — or null: both integers above 1, and a `pgid` that is not the entry
+ *  runner's own group (killed anyway). Total over parsed JSON. */
+export function gateChildGroup(v, rec) {
+  if (!isPlainObject(v) || !isPid(v.pgid) || !isPid(v.runner_pid)) return null;
+  if (!isPlainObject(rec) || v.pgid === rec.pid) return null;
+  return { pgid: v.pgid, runnerPid: v.runner_pid };
 }
 
 /** `ps -A -o pid=,ppid=,pgid=` → rows of three positive integers; any other line is skipped (never guessed). */

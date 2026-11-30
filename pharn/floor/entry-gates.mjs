@@ -15,7 +15,7 @@
 // `--peek` after the plan stage, the same `--wait` point, `--abort` at every STOP.
 //
 // --start  supersedes an earlier runner of this tree (one per tree, L38: `--abort` first; review R6 — an earlier pid
-//          that is alive but cannot be verified, with no `ps`, refuses `runner-unverifiable` and wipes nothing), wipes
+//          that is alive but that neither `ps` nor its beat verifies refuses `runner-unverifiable` and wipes nothing), wipes
 //          `pharn/.run/pharn-entry/` (containment-walked; a symlink at any component refuses — L54) and an earlier run's
 //          entry-gate changes record, records `runner.json` with a fresh nonce BEFORE anything else (pid null), runs
 //          `run-gates.mjs init --stage entry` synchronously, then spawns the runner (`detached`, so `setsid`: it outlives
@@ -33,7 +33,8 @@
 //          exit 2 as "go on" (Step 1a) and a `--wait` exit 2 the same way, so a below-pinned declaration first STOPS that
 //          run at regress (stage-direct.mjs `timeout-unusable`), after the build — the named follow-up
 //          `entry-timeout-refusal-stop`; /pharn-ship asks at its entry read.
-// --runner INTERNAL. Refuses unless `runner.json` names its nonce and feature. One `run-gates.mjs run --next` per gate,
+// --runner INTERNAL. Refuses unless `runner.json` names its nonce and feature. Starts its beat (7.32.2: a worker thread
+//          rewriting `beat.json` every 250 ms; entry-gates-core.mjs header, "THE BEAT"). One `run-gates.mjs run --next` per gate,
 //          the feature-directory digest AND the changed-path listing (scope-inputs.mjs `changedPaths(HEAD)` minus the
 //          feature directory, each path through pre-run-snapshot.mjs `pathDigest`) before and after each, then
 //          `result.json` LAST (tmp + rename), carrying the nonce, the stamp's sha256, the per-gate digests and the
@@ -67,14 +68,33 @@
 //          `ps -A -o pid=,ppid=,pgid=` and SIGSTOP every descendant's process group, re-listing until the set is stable;
 //          SIGTERM + SIGCONT those groups, wait a grace, SIGKILL a survivor group only when one of its processes still
 //          matches a listed `(pid, ppid, pgid)` (entry-gates-core.mjs `killableGroups`), then SIGKILL the runner's group
-//          and record an `aborted` result. No signal is sent until `ps -ww -p <pid> -o args=` shows this runner's nonce,
-//          so a reused pid is never signalled. Its exit never changes the stop it runs at.
+//          and record an `aborted` result. No signal is sent until the pid is verified as this runner: `ps -ww -p <pid>
+//          -o args=` shows its nonce, or — when `ps` cannot run (7.32.2, CORE-615: Claude Code's Bash sandbox refuses the
+//          setuid `/bin/ps`) — its beat advances (two reads bound to the record's nonce, feature and pid, the later with
+//          a greater seq, within 10 s). Neither → nothing is signalled. With no `ps -A` listing, the gates to stop are the
+//          group run-gates' own `gates/lock.child` names, read AFTER the runner's group is frozen and only while the
+//          run-gates it names is alive: that run-gates is frozen with the runner, so the gate's leader, its child,
+//          cannot be reaped and its group id cannot be reused; that group is TERM'd, then KILLed if it survives the
+//          grace. When an earlier listing froze groups and a later one fails, those stay in the set and get TERM + CONT
+//          too (none is left stopped), but only the `lock.child` group may be KILLed without a listing.
+//          Its exit never changes the stop it runs at.
 //
 // ================================ BOUNDS, NAMED ================================
 //   • Descendants are found by parent pid, so a process a gate starts in its own group or session (`detached`, `setsid`)
 //     IS found and killed while its parent is alive at the listing (review R5, reproduced). Only a process that was
 //     reparented before the listing — a double-forked daemon whose parent already exited — escapes `--abort`. With no
-//     `ps` on PATH, `--abort` signals nothing and says so; `--wait` then reads a live pid as alive.
+//     `ps` (7.32.2): only the group `lock.child` names is reached — a gate's own detached or `setsid` groups are not,
+//     nor a gate spawned in the one synchronous write between run-gates' spawn and its `lock.child` (run-gates' own
+//     bound); a runner whose worker never beat (it could not start, or the runner is frozen) is unverifiable and nothing
+//     is signalled, as before; and a beat that advanced shows the runner alive THEN — a runner that dies after its last
+//     beat and whose pid the OS reuses before the SIGSTOP (a pid wrap inside the 10 s window plus the signal time) would
+//     be misread, the same class as the gap between the `ps` read and the signal. `--wait` keeps reading a live pid as
+//     alive when `ps` cannot run (the beat could only confirm that).
+//   • THE BEAT is a tested deterministic rule over unauthenticated records (entry-gates-core.mjs header, "THE BEAT"):
+//     `beat.json` and `lock.child` live under `pharn/.run/`, which Bash reaches, so agreement is checked, never
+//     provenance — and the beat's pid is self-reported, so unlike `ps` a writer of those records can aim the `ps`-free
+//     abort at any process group this user owns (one it could signal itself; the core header says it). Both sit in the state root, which the entry fingerprint and the changed-path listing exclude, so a beat
+//     written during a gate is never a tree change or a gate's change.
 //   • The recorded gate changes are what the listings saw DURING a `mutated` gate: a front-stage write outside the
 //     feature directory that lands during such a gate is recorded with it (and so not counted at regress while it keeps
 //     its bytes). A gate re-run after a takeover is listed from the takeover's own start, so a write its killed first
@@ -116,7 +136,8 @@
 //     time of every gate that finished.
 //
 // TRUST (P2): gate output is never read (run-gates.mjs reduces it to a sha256). Every value quoted into a detail goes
-// through entry-gates-core.mjs `shown` (L62). `ps` output is parsed as integer columns only.
+// through entry-gates-core.mjs `shown` (L62). `ps` output is parsed as integer columns only; a beat or `lock.child`
+// record is parsed by a total function and contributes integers and slug/hex strings, compared, never quoted.
 
 import "./runtime-floor.mjs";
 import { randomBytes, createHash } from "node:crypto";
@@ -124,6 +145,7 @@ import { mkdirSync, openSync, closeSync, readdirSync, renameSync, rmSync, writeF
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn, spawnSync } from "node:child_process";
+import { Worker } from "node:worker_threads";
 import { containmentWalk, flag, gitSync, has, lstatSafe, parseBudgetMs, parseTimeoutMs, scanFlags } from "./stage-runtime.mjs";
 import { readInProject } from "./regress-base-reuse.mjs";
 import { hashFile } from "./reconcile-baseline.mjs";
@@ -137,6 +159,10 @@ import {
   RUNNER_SCHEMA,
   RESULT_SCHEMA,
   PROGRESS_SCHEMA,
+  BEAT_SCHEMA,
+  beatBound,
+  beatAdvanced,
+  gateChildGroup,
   progressRecordDefect,
   EXIT,
   DIGEST_ABSENT,
@@ -183,6 +209,31 @@ const FEATURE_DIR_MAX_ENTRIES = 10000;
 /** The base:test slot's argv budget (grill G5): a longer list is no slot, never an E2BIG that would make the whole entry
  *  check unusable. Regress hands the same list to its BASE and HEAD `test`, so such a project already pays that limit. */
 const BASE_TESTS_MAX_ARGV_BYTES = 64 * 1024;
+/** THE BEAT (7.32.2; entry-gates-core.mjs header, "THE BEAT"): the runner's worker rewrites `beat.json` every
+ *  BEAT_INTERVAL_MS; with no `ps`, `--abort` polls it every BEAT_POLL_MS for up to BEAT_WINDOW_MS for a bound beat and
+ *  then a greater seq. A beat that advances returns at once (about one interval); only the unverifiable case waits the
+ *  whole window, which is sized for a loaded machine (load 100+), not for the success path. */
+const BEAT_INTERVAL_MS = 250;
+const BEAT_POLL_MS = 50;
+const BEAT_WINDOW_MS = 10_000;
+/** The beat writer, run in a worker thread of the runner. A CONSTANT: every value it uses arrives through `workerData`,
+ *  never through this text. A failed write is skipped (the next one may land); nothing in the runner waits on it. */
+const BEAT_WORKER = [
+  'const { workerData } = require("node:worker_threads");',
+  'const { writeFileSync, renameSync } = require("node:fs");',
+  "const { file, tmp, record, intervalMs } = workerData;",
+  "let seq = 0;",
+  "const beat = () => {",
+  "  try {",
+  '    writeFileSync(tmp, JSON.stringify({ ...record, seq: ++seq }) + "\\n");',
+  "    renameSync(tmp, file);",
+  "  } catch {",
+  "    /* a missed beat only delays a verification */",
+  "  }",
+  "};",
+  "beat();",
+  "setInterval(beat, intervalMs);",
+].join("\n");
 
 const USAGE =
   "usage: entry-gates.mjs --start [--refresh] --feature <name> --timeout-ms <N> | --wait --feature <name> --budget-ms <B> | --peek --feature <name> | --abort --feature <name>";
@@ -305,17 +356,63 @@ function psRows() {
 
 const FREEZE_PASSES = 5;
 
+/** The runner's own beat (entry-gates-core.mjs header, "THE BEAT"): true when, within BEAT_WINDOW_MS, a beat bound to
+ *  `rec` was read and then a bound beat with a greater seq — the runner wrote in between, so it is alive. Otherwise
+ *  null (cannot tell): no beat yet or at all, a beat that stopped (a dead or a frozen runner), or one bound to anything
+ *  else. NEVER false: the beat verifies, it does not refute. It polls for the FIRST bound beat too, so an `--abort`
+ *  right after `--start`, while the runner is still starting, is not read unverifiable at once. */
+function beatShowsRunner(rec) {
+  const until = Date.now() + BEAT_WINDOW_MS;
+  let first = null;
+  for (;;) {
+    const read = readRecord(ENTRY_PATHS.beat);
+    const b = read.state === "ok" ? read.value : null;
+    if (first === null) {
+      if (beatBound(b, rec)) first = b;
+    } else if (beatAdvanced(first, b, rec)) {
+      return true;
+    }
+    if (Date.now() >= until || !pidAlive(rec.pid)) return null;
+    sleepMs(BEAT_POLL_MS);
+  }
+}
+
+/** Is the recorded pid this runner? `{mine: true|false|null, via}`: a dead pid is not (`kill 0`); else `ps`'s answer
+ *  when `ps` runs, exactly as before 7.32.2; else the beat's, which is true or null, never false. */
+function runnerIdentity(rec) {
+  if (!pidAlive(rec.pid)) return { mine: false, via: "kill" };
+  const viaPs = psShowsNonce(rec.pid, rec.nonce);
+  if (viaPs !== null) return { mine: viaPs, via: "ps" };
+  return { mine: beatShowsRunner(rec), via: "beat" };
+}
+
+/** With no `ps -A` listing: the group of the gate the FROZEN runner's run-gates is running, from run-gates' own
+ *  `lock.child` (this run's `gates/`, which `--start` created empty), or null. Read only after the runner's group was
+ *  SIGSTOPped, and only while the run-gates it names is alive: that process is a child of the runner, frozen with it,
+ *  so the gate's leader — its child — cannot be reaped, and its pid and group id cannot be reused, even if it exits. */
+function frozenGateGroup(rec) {
+  const r = readRecord(ENTRY_PATHS.gateChild);
+  if (r.state !== "ok") return null;
+  const g = gateChildGroup(r.value, rec);
+  if (g === null || !pidAlive(g.runnerPid) || !groupAlive(g.pgid)) return null;
+  return g.pgid;
+}
+
 /** Stop a verified runner and every gate it started (review R4). Returns `{killed, unverifiable, how}`, `how` a short,
- *  fixed-vocabulary text; `unverifiable` when the pid is alive but `ps` cannot say whose it is (review R6). */
+ *  fixed-vocabulary text; `unverifiable` when the pid is alive but neither `ps` nor the runner's beat can say whose it
+ *  is (review R6) — then nothing is signalled. */
 function killRunner(rec) {
   if (rec.pid === null) return { killed: false, unverifiable: false, how: "no runner process was recorded" };
-  const mine = psShowsNonce(rec.pid, rec.nonce);
-  if (mine !== true) {
-    const unverifiable = mine === null && pidAlive(rec.pid);
+  const id = runnerIdentity(rec);
+  if (id.mine !== true) {
+    // A pid that died while the beat was being watched is no runner: say that, not "could not be verified" (REVIEW).
+    const unverifiable = id.mine === null && pidAlive(rec.pid);
     return {
       killed: false,
       unverifiable,
-      how: mine === null ? "ps is unavailable, so the recorded pid could not be verified; nothing was signalled" : "no runner is running",
+      how: unverifiable
+        ? "ps is unavailable and the runner's beat did not advance, so the recorded pid could not be verified; nothing was signalled"
+        : "no runner is running",
     };
   }
   // Freeze the runner (it starts nothing new), then every descendant group, re-listing until the set is stable.
@@ -330,21 +427,63 @@ function killRunner(rec) {
     if (stable) break;
     rows = psRows();
   }
-  // TERM + CONT so each gate can handle TERM; then KILL only a survivor that still matches the frozen listing.
+  // 7.32.2: no (or no further) listing — ADD the running gate's group from run-gates' own record, read while the
+  // runner is frozen. Groups an earlier listing froze stay in the set, so they get TERM + CONT too and none is left
+  // stopped (PR #521 review); only this group carries the no-listing KILL authorization below.
+  let heldGate = null;
+  if (rows === null) {
+    heldGate = frozenGateGroup(rec);
+    if (heldGate !== null && !groups.includes(heldGate)) {
+      signalGroup(heldGate, "SIGSTOP");
+      groups = [...groups, heldGate];
+    }
+  }
+  // TERM + CONT so each gate can handle TERM; then KILL only a survivor that is provably still the gate's group: one
+  // still matching the frozen listing, or — with no listing — the one group whose leader the frozen run-gates holds.
   for (const g of groups) {
     signalGroup(g, "SIGTERM");
     signalGroup(g, "SIGCONT");
   }
   const until = Date.now() + KILL_GRACE_MS;
   while (Date.now() < until && groups.some(groupAlive)) sleepMs(50);
-  const now = groups.some(groupAlive) ? psRows() : [];
-  if (rows !== null && now !== null) for (const g of killableGroups(rows, now, groups)) signalGroup(g, "SIGKILL");
+  if (groups.some(groupAlive)) {
+    if (rows !== null) {
+      const now = psRows();
+      if (now !== null) for (const g of killableGroups(rows, now, groups)) signalGroup(g, "SIGKILL");
+    } else if (heldGate !== null && groupAlive(heldGate)) {
+      signalGroup(heldGate, "SIGKILL");
+    }
+  }
   signalGroup(rec.pid, "SIGKILL");
+  const verified = id.via === "beat" ? "the runner verified by its beat" : "the runner verified by ps";
   const how =
     rows === null
-      ? "the runner's group was killed; ps -A failed, so its gates may survive"
-      : `the runner and ${groups.length} gate group(s) were stopped`;
+      ? `the runner and ${groups.length} gate group(s) were stopped (${verified}; ps -A unavailable, so the running gate's group was read from run-gates' record and a gate's own detached groups are not reached)`
+      : `the runner and ${groups.length} gate group(s) were stopped${id.via === "beat" ? ` (${verified})` : ""}`;
   return { killed: true, unverifiable: false, how };
+}
+
+/** The runner's beat writer (entry-gates-core.mjs header, "THE BEAT"): one worker thread, `unref`'d so it never keeps
+ *  the runner alive, gone when the runner exits. Best-effort and silent: a worker that cannot start, or that fails
+ *  later (its `error` is swallowed here, so it never reaches the runner's thread — GRILL), leaves no advancing beat,
+ *  and the pid is then only as verifiable as `ps` makes it — the behaviour before 7.32.2. */
+function startBeat(feature, nonce) {
+  try {
+    const cwd = process.cwd();
+    const worker = new Worker(BEAT_WORKER, {
+      eval: true,
+      workerData: {
+        file: join(cwd, ENTRY_PATHS.beat),
+        tmp: join(cwd, `${ENTRY_PATHS.beat}.tmp-${process.pid}`),
+        record: { schema: BEAT_SCHEMA, feature, nonce, pid: process.pid },
+        intervalMs: BEAT_INTERVAL_MS,
+      },
+    });
+    worker.on("error", () => {});
+    worker.unref();
+  } catch {
+    /* no beat: the pid stays verifiable by `ps` only */
+  }
 }
 
 /** ---------------------------------------------------------------------------------------------------------------
@@ -501,7 +640,7 @@ function startRun({ feature, timeoutMs: pinnedMs, refresh = false }, obs) {
     if (k.unverifiable) {
       return refuse(
         "runner-unverifiable",
-        `an earlier runner's pid ${prior.value.pid} is alive but ps cannot verify it; nothing was wiped — stop it, or remove ${ENTRY_PATHS.root}, then start again`
+        `an earlier runner's pid ${prior.value.pid} is alive but neither ps nor its beat can verify it; nothing was wiped — stop it, or remove ${ENTRY_PATHS.root}, then start again`
       );
     }
     if (k.killed) superseded = k.how;
@@ -784,6 +923,7 @@ function runner({ feature, timeoutMs, nonce }) {
     process.stderr.write("entry-gates --runner: no runner record names this nonce; nothing was run\n");
     return EXIT.unusable;
   }
+  startBeat(feature, nonce);
   // One execution segment: its begin first, its end only AFTER result.json (the control record never waits on it). A
   // runner killed between the two leaves the segment incomplete — reported as such, never given an end.
   const segment = freshId();
