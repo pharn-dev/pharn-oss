@@ -76,7 +76,7 @@
     {"path":"LICENSE","dest":"pharn/LICENSE","surface":"license","policy":"managed","sha256":"e2755429887162b697bc86e3c5fcb70937ed9ecaa944a4988e221ad95c29736e"},
     {"path":"pharn/ARCHITECTURE.md","dest":"pharn/ARCHITECTURE.md","surface":"trusted-doc","policy":"managed","sha256":"8566b4432ed6cc7035de5d925dafe3755086e23b12acacde0dcdda07a43a9167"},
     {"path":"pharn/CONSTITUTION.md","dest":"pharn/CONSTITUTION.md","surface":"trusted-doc","policy":"managed","sha256":"8f0c7cad7d2c7350da2bcb1674509f2a75955c5152fcf411db75db3730674104"},
-    {"path":"pharn/LIMITS.md","dest":"pharn/LIMITS.md","surface":"trusted-doc","policy":"managed","sha256":"ed477e63770613e4f1531fcca9abe91770d0371b609a913320ae7d50ad024b28"},
+    {"path":"pharn/LIMITS.md","dest":"pharn/LIMITS.md","surface":"trusted-doc","policy":"managed","sha256":"91db8313334556c823ad5449f783f5e5060fb2385f9fc546edcee28e9bc6f776"},
     {"path":"pharn/THREAT-MODEL.md","dest":"pharn/THREAT-MODEL.md","surface":"trusted-doc","policy":"managed","sha256":"1e3eaad07ee9c1ae993147c8939bda9316718e9cf907f8408c343468c047552b"},
     {"path":"pharn/features/README.md","dest":"pharn/features/README.md","surface":"features-readme","policy":"managed","sha256":"31295eed6b3c8310b987cf86150c37ec485aa7e30f419a4f4eb11d12fc9b0b23"},
     {"path":"pharn/floor/README.md","dest":"pharn/floor/README.md","surface":"floor","policy":"managed","sha256":"5f4bba69418ed133168f61471fa54f8fcc2c5571a38dcbce028fde0ca85675df"},
