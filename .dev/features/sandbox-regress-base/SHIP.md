@@ -54,5 +54,14 @@ deferred: `base-worktree-header-label` — label the "nothing lands under the pr
 assert that the project's `.git` listing is unchanged (REVIEW.md, first advisory finding). Not done after verify,
 because the stamp binds the tree.
 
+## After GATE 2
+
+The regress and verify verdicts above are for the tree at `9d98df4f`. PR #520's first CI run (`check`, run 46406251830)
+was red on one step only, the pharn-ci diff coverage gate (99.21% < 100%). The one added line no test executed was
+`removeBaseCheckout`'s "could not be removed" result (`pharn/floor/base-worktree.mjs:230`). One case was added to
+`pharn/floor/base-worktree.test.mjs` (a declared `## Files` path, written under the plan's own scope, commit
+`d02001cc`): a well-shaped path holding a regular file, which the clear's rule leaves alone. No product byte changed
+after verify. `origin/main` was still `a5a10181` (7.31.0), so no merge or renumber was needed.
+
 Chain ran; the named floor verdicts are as shown. This is NOT a judgment that the increment is good or wise; that is
 the human's call at the post-review gate.
