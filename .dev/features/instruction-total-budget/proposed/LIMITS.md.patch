@@ -1,0 +1,37 @@
+--- a/pharn/LIMITS.md
++++ b/pharn/LIMITS.md
+@@ -221,14 +221,22 @@
+   `budget.instructionGrowthBytes` read from `pharn.config.json` at that base (default 2048). It measures
+   changed-since-base, not written-by-the-build; with a dirty working tree only uncommitted growth is
+   seen; and a per-change budget does not bound growth accumulated across changes that each stay under it.
++- **The total cap:** the same verdict also fails when the modelled set's total bytes in the working tree
++  exceed `budget.instructionTotalBytes`, read from `pharn.config.json` at the same base, so a change cannot
++  raise its own cap. It bounds accumulated growth only where a project sets the key: with no key there is
++  no cap, so an existing install behaves as before. A set already over its cap fails every verify until a
++  person raises the cap or shrinks the set in a commit on the base branch. While a cap is set, a set that
++  reaches a git submodule is inconclusive unless the bytes it can read already exceed the cap, because
++  the submodule's content is not read.
+ - **Under-count routes, known so far and never a complete list:** a catch-all `paths:` pattern spelled
+   another way, a YAML error the line reader does not recognise beside `paths:`, an always-loaded file
+   made git-ignored, and an uncommitted edit inside an initialised submodule.
+ - **Not counted:** git-ignored files, `CLAUDE.local.md`, subdirectory `CLAUDE.md` files, directories
+   above the project root, `~/.claude/**`, managed policy files, and auto memory.
+ - `--report` is advisory, and its token figure is bytes/4 (§1c). Whether `pharn update` preserves the
+-  `budget` key in `pharn.config.json` is not verifiable from this repository; a dropped key falls back to
+-  the default, which is the strict direction.
++  `budget` key in `pharn.config.json` is not verifiable from this repository; a dropped growth threshold
++  falls back to the default, which is the strict direction, and a dropped total cap means no cap, which
++  is the permissive one.
+ 
+ ### 3f. What goes into an instruction file is a planning choice, and the rule that steers it is advisory
+ 
+@@ -238,7 +246,8 @@
+ installed project, unless the operator passes `--allow-instruction-files` before the mode (§6 states the refusals'
+ bounds); no behavioural eval covers `/pharn-plan`. With the flag, the deterministic backstop is §3e's
+ `instruction-growth` gate at `/pharn-verify`. It bounds the bytes one change adds to the modelled set, never what a plan
+-names, and never growth accumulated across changes that each stay under budget.
++names. Growth accumulated across changes that each stay under budget is bounded only by the total cap, where a project
++sets one (§3e).
+ 
+ ### 3g. What was measured: a prefix per fresh context, times fan-out, plus the orchestrator's re-sends
+ 

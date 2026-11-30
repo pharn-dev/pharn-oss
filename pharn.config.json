@@ -16,5 +16,6 @@
       "ac-test": { "model": "opus", "effort": "high" }
     }
   },
-  "ship": { "requireAttestation": false }
+  "ship": { "requireAttestation": false },
+  "budget": { "instructionTotalBytes": 40960 }
 }

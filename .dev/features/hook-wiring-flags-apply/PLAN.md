@@ -6,9 +6,11 @@
   `.dev/features/hook-wiring-flags/proposed/` (#515). §6's "nothing PHARN ships checks either file" now says what
   `pharn status` reports from pharn-cli 0.23.0 on (`HOOKS OFF`, `--strict` exits 1) and its bounds; §7's `onFailure`
   bullet gains the `FAIL-OPEN` report with the same bounds. pharn-cli 0.23.0 is published: on 2026-11-30 the npm
-  registry listed `0.23.0` as the package's version. This increment bumps `SKILLS_VERSION` to 7.29.2 (patch:
-  a correction to shipped bytes), the README badge with it, adds the CHANGELOG section (moving the `[Unreleased]`
-  entry #515 left) and regenerates `pharn-install.json`, which records the SHA-256 of `pharn/LIMITS.md`.
+  registry listed `0.23.0` as the package's version. This increment bumps `SKILLS_VERSION` to 7.30.1 (patch:
+  a correction to shipped bytes), the README badge with it, adds the CHANGELOG section and regenerates
+  `pharn-install.json`, which records the SHA-256 of `pharn/LIMITS.md`. It was first numbered 7.29.2; #516 (CORE-595,
+  7.30.0) merged first, so this branch merged `origin/main` and renumbered. #516 had already moved #515's
+  `[Unreleased]` entry into its own section, so the 7.30.1 section holds only this increment's entry.
 - layer(s): version files, the install manifest.
 - constitution_refs: [P0, P6]
 - approval: NOT a `/pharn-dev-plan` output. It is a direct task (Linear CORE-594). The orchestrator, acting under
@@ -36,7 +38,10 @@
 
 - `pharn/LIMITS.md` is not in `## Files`: the agent never writes it. The human-applied post-image sha256 is
   `ce9fa85073b7b29fcb7d535067b2b89d496ba6eda85ad753d5b0b8960c4cd19a`. The orchestrator checked it after the user
-  ran the script, and the agent checked it again before committing.
+  ran the script, and the agent checked it again before committing. After the merge of `origin/main` `87563af6`
+  (#516's §3e/§3f edit, other hunks) git merged the file cleanly; its diff against `origin/main` is exactly the
+  proposed patch's lines, and the merged file's sha256 is
+  `749e36ffea42bc993ffdb2c8cae2a242ff435c07bfc6e1e4d0e6cc8025cabd00`.
 - `.dev/features/hook-wiring-flags/proposed/` (the rebased patch and `APPLY.md`) is in the default safe set and was
   committed before the script ran.
 - `check:ship-record` exempts the four trusted docs (`HUMAN_ONLY`, `.dev/floor/check-ship-record.mjs`), and the
