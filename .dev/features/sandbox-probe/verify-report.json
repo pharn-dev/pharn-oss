@@ -1,0 +1,24 @@
+{
+  "feature": "sandbox-probe",
+  "gates": {
+    "eval:trust-fence": 0,
+    "format:check": 0,
+    "instruction-growth": 0,
+    "lint": 0,
+    "lint:md": 0,
+    "reconcile": 0,
+    "test": 0,
+    "validate": 0
+  },
+  "verdict": "PASS",
+  "failing_gates": [],
+  "gate_run": {
+    "stamp_sha256": "73908ad97c12cb7e0b6b0a97ae6884645d23145efc3f71fba22fc277ed332cd1",
+    "source": "explicit",
+    "fingerprint": {
+      "algo": "worktree-fingerprint/3+sha256",
+      "final": "09d1f2955c064a1c981695bfa685df17da452a937607776fc7a43149a96c4e0e"
+    }
+  },
+  "verifiers": { "registered": 0, "findings": [] }
+}

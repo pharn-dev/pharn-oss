@@ -23,6 +23,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
      `npm run check:changelog` holds this file's shape; the CI step "CHANGELOG per-PR entry check" holds
      each PR's diff. Details and known costs: CONTRIBUTING.md, "CHANGELOG entries". -->
 
+### Added
+
+- 2026-11-30: **A measurement record of PHARN 7.29.0 under Claude Code's own Bash sandbox in strict mode (CORE-586):
+  no-go for shipping a sandbox profile yet, plus the settings block a shipped profile would use.** Measured on macOS
+  27.0.1 with Claude Code 2.1.332, n = 1 per configuration (`.dev/measurements/sandbox-probe-2026-11-29.md`; kit,
+  runbook and evidence under `.dev/features/sandbox-probe/`). In project settings, a `denyWrite` entry refused Bash
+  writes to `pharn/floor/`, two of the trusted docs, memory-bank canon and `pharn/spec-template.md`, and the `.claude/`
+  control surface, `.git/hooks` and `.git/config` were refused with no entry. With `allowUnsandboxedCommands: false` the
+  unsandboxed retry was ignored. `credentials` unset the gate environment's credential names, and `check-run-isolation`
+  still reported `HOST`. Three full `/pharn-loop` runs (main checkout and linked worktree) all stopped at the entry
+  gates. One stop was caused by the sandbox: local test servers and `tsx` could not bind sockets. Two breaks have no
+  settings fix: `ps` cannot run, so `entry-gates.mjs --abort` leaves the gate runner running, and `git worktree add` in
+  the project's repository is refused. Regress, build, verify and the loop commit were not reached. The sandbox covers
+  `Bash` only; the record credits it with no Write-tool, hook or MCP control. No product-surface byte changed.
+
 ## [7.31.0] - 2026-11-30
 
 ### Added

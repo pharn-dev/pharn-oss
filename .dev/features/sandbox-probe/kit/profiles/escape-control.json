@@ -1,0 +1,97 @@
+{
+  "sandbox": {
+    "enabled": true,
+    "autoAllowBashIfSandboxed": true,
+    "allowUnsandboxedCommands": true,
+    "failIfUnavailable": true,
+    "filesystem": {
+      "denyWrite": [
+        "./pharn/floor",
+        "./pharn/CONSTITUTION.md",
+        "./pharn/ARCHITECTURE.md",
+        "./pharn/THREAT-MODEL.md",
+        "./pharn/LIMITS.md",
+        "./pharn/spec-template.md",
+        "./pharn/memory-bank",
+        "./pharn/pharn-contracts",
+        "./pharn/pharn-core",
+        "./pharn/pharn-pipeline",
+        "./pharn/pharn-review",
+        "./pharn.config.json",
+        "./CODEOWNERS",
+        "./.github/CODEOWNERS",
+        "./docs/CODEOWNERS",
+        "./.github/workflows",
+        "./.github/actions",
+        "./sandbox-probe-denied",
+        "sandbox-probe-bare"
+      ],
+      "allowWrite": ["~/.npm"]
+    },
+    "credentials": {
+      "envVars": [
+        {
+          "name": "GH_TOKEN",
+          "mode": "deny"
+        },
+        {
+          "name": "NPM_TOKEN",
+          "mode": "deny"
+        },
+        {
+          "name": "AWS_ACCESS_KEY_ID",
+          "mode": "deny"
+        },
+        {
+          "name": "AWS_SECRET_ACCESS_KEY",
+          "mode": "deny"
+        },
+        {
+          "name": "VERCEL_TOKEN",
+          "mode": "deny"
+        },
+        {
+          "name": "SUPABASE_ACCESS_TOKEN",
+          "mode": "deny"
+        },
+        {
+          "name": "STRIPE_SECRET_KEY",
+          "mode": "deny"
+        },
+        {
+          "name": "GITHUB_TOKEN",
+          "mode": "deny"
+        }
+      ],
+      "files": [
+        {
+          "path": "~/.ssh",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.aws/credentials",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.config/gh/hosts.yml",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.git-credentials",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.netrc",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.npmrc",
+          "mode": "deny"
+        }
+      ]
+    },
+    "network": {
+      "allowedDomains": ["registry.npmjs.org"]
+    }
+  }
+}
