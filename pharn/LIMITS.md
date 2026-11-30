@@ -263,8 +263,13 @@ orchestrator's whole context so far. Neither depends on the size of the change.
   number of fresh contexts a run opens: six stage agents in a one-iteration full loop (spec, plan, grill, triage,
   test and build), one more per further iteration, and more on a re-plan round or an escalation. Since 7.19.0 each
   is requested as the `pharn-stage` subagent type where the session offers it (eight tools, the project's
-  instruction files kept), else as `general-purpose`. How much smaller its first request is than
-  `general-purpose`'s is not measured in this document.
+  instruction files kept), else as `general-purpose`. Measured once per type on 2026-11-23, with the same project
+  instruction files and memory index in both: a `pharn-stage` stage agent's first request carried 33,011 tokens
+  against 60,207 for `general-purpose` (the plan and grill agents), a 45.2% smaller first request; the gap was
+  27,196 tokens in four of the five stages both arms ran and 27,212 in spec
+  (`.dev/measurements/stage-agent-benchmark-2026-11-23.md` §4). The bounds: n = 1 per arm, one project, a one-line
+  doc-comment feature, Claude Code 2.1.328. It estimates no mean or spread, and says nothing of another project's
+  instruction files or another Claude Code build.
 - **The orchestrator's re-sends, estimated.** Counted on the code of 2026-09-29, a green one-iteration full
   `/pharn-loop` made at least 70 pinned or mandated orchestrator tool calls (a static lower bound, not the run's
   request count; the pipeline-performance audit §4). The 57 of them that run a pinned line run one per turn, because

@@ -47,6 +47,37 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
     over the cap. If `pharn update` drops the key, the cap is off.
   - This repository sets the cap to 40,960 bytes (`CLAUDE.md` is 31,456 bytes). CI's existing instruction-growth step
     applies it to pull requests opened after this one merges.
+- 2026-11-29: **A proposed `pharn/LIMITS.md` patch for what `pharn status` reports from pharn-cli 0.23.0 on: a
+  project settings file that sets `"disableAllHooks": true`, and a write guard wired without `"onFailure": "block"`
+  (CORE-594).** `.dev/features/hook-wiring-flags/proposed/` holds the patch and its `APPLY.md`, which maps each new
+  claim to the pharn-cli source line behind it. The patch rewrites §6's "nothing PHARN ships checks either file" and
+  adds a passage to §7's `onFailure` bullet, stating the report's bounds there. Nothing is applied: pharn-cli 0.23.0
+  is not published yet, and `APPLY.md` says to wait for it. No shipped file changes, so `SKILLS_VERSION` stays
+  7.29.1.
+
+## [7.29.1] - 2026-11-29
+
+### Fixed
+
+- 2026-11-29: **`pharn/LIMITS.md` §3g now gives the measured size of a `pharn-stage` first request (CORE-598).** It
+  had said that how much smaller a `pharn-stage` first request is than a `general-purpose` one "is not measured in
+  this document". The 2026-11-23 benchmark measured it: 33,011 tokens against 60,207 (the plan and grill agents),
+  with the same project instruction files and memory index in both, so the first request is 45.2% smaller.
+  §3g now cites `.dev/measurements/stage-agent-benchmark-2026-11-23.md` §4 and states the record's bounds: n = 1
+  per arm, one project, a one-line doc-comment feature, Claude Code 2.1.328. A human applied the edit from
+  `.dev/features/limits-stage-prefix-pointer/proposed/`. The figure covers the first request only. It is not a
+  guarantee and gives no mean or spread.
+
+### Added
+
+- 2026-11-29: **A measurement record of the orchestrator's share in the green 7.22.0 `/pharn-loop` run, set against
+  CORE-113's reopening threshold (CORE-597).** `.dev/measurements/orchestrator-share-7.22.0-2026-11-29.md` re-derives
+  two readings with the baseline's weighted-cost formula. Run 2's `cost.json` (the run window) gives 26.95% (36 of 138
+  requests), and the whole session's transcript gives 36.48% (46 of 148). The reopening condition names `cost.json`, so
+  this run does not meet condition 1 (27.7%), at n = 1. The record does not reopen CORE-113. The ticket's whole-session
+  range, 31.0%–33.4%, is not a bound: it weighted every cache write alike, while the orchestrator wrote only 1-hour
+  cache and the stage agents only 5-minute cache. The commands live in
+  `.dev/features/orchestrator-share-record/share.mjs`. Build apparatus only: no product byte, no `SKILLS_VERSION` bump.
 
 ## [7.29.0] - 2026-11-29
 
