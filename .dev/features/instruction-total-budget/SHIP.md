@@ -30,5 +30,17 @@ failed.
 
 deferred: none
 
+## After GATE 2 — merging `origin/main`
+
+`origin/main` moved during the run, to `c58b023c` (7.29.1, CORE-598 and CORE-594). It was merged with `git merge`,
+with no rebase. `SKILLS_VERSION` stays 7.30.0. Main's CHANGELOG sections are kept byte for byte, and its one
+`[Unreleased]` entry (CORE-594) moved into the 7.30.0 section, as CONTRIBUTING requires of a bumping PR.
+`pharn-install.json` was regenerated. `pharn/LIMITS.md` now holds both human-applied edits (§3e/§3f here and §3g from
+CORE-598), merged by git with no conflict. The verdicts above were measured before the merge. Afterwards,
+`check:changelog-entry`, `check:surface-bump`, `check:ship-record`, `docs:check`, `check:changelog` and `check:badge`
+are GREEN. A local `check:reconcile` now reads `pharn/LIMITS.md` as an escape, because the merged bytes equal neither
+side's, and lists main's other files under `merged`. That is expected after a merge (reconcile has no attribution), and
+the baseline was not touched. CI runs reconcile on a fresh clone, where there is no epoch.
+
 chain ran; the named floor verdicts are as shown — this is NOT a judgment that the increment is good or wise; that is the
 human's call at the post-review gate.
