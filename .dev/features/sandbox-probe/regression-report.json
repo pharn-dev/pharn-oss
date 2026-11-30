@@ -1,0 +1,66 @@
+{
+  "base": "c6b27cf5dcaae83907fd12f51adbab4965ba21de",
+  "inside": [
+    ".dev/features/sandbox-probe/GRILL.md",
+    ".dev/features/sandbox-probe/PLAN.md",
+    ".dev/features/sandbox-probe/RUNBOOK.md",
+    ".dev/features/sandbox-probe/evidence/loops.json",
+    ".dev/features/sandbox-probe/evidence/probes.json",
+    ".dev/features/sandbox-probe/kit/probe.mjs",
+    ".dev/features/sandbox-probe/kit/profiles/baseline.json",
+    ".dev/features/sandbox-probe/kit/profiles/candidate.json",
+    ".dev/features/sandbox-probe/kit/profiles/escape-control.json",
+    ".dev/features/sandbox-probe/kit/profiles/strict-nonet.json",
+    ".dev/features/sandbox-probe/kit/prompts.json",
+    ".dev/features/sandbox-probe/kit/run-session.mjs",
+    ".dev/measurements/sandbox-probe-2026-11-29.md",
+    ".prettierignore",
+    "CHANGELOG.md"
+  ],
+  "outside_gates": {
+    "format:check": {
+      "base": 0,
+      "head": 0
+    },
+    "lint": {
+      "base": 0,
+      "head": 0
+    },
+    "lint:md": {
+      "base": 0,
+      "head": 0
+    },
+    "structural:pharn/pharn-review/trust-fence/evals/expected/expected-injection-comment.json": {
+      "base": 0,
+      "head": 0
+    },
+    "tests": {
+      "base": 0,
+      "head": 0
+    },
+    "validate": {
+      "base": 0,
+      "head": 0
+    }
+  },
+  "regressions": [],
+  "pre_existing": [],
+  "verdict": "no-regressions",
+  "per_test": {
+    "gate": "tests",
+    "base": {
+      "passed": 7376,
+      "failed": 0,
+      "skipped": 1,
+      "suite_errors": 0
+    },
+    "head": {
+      "passed": 7376,
+      "failed": 0,
+      "skipped": 1,
+      "suite_errors": 0
+    },
+    "new_failures": [],
+    "still_failing": 0
+  }
+}

@@ -268,7 +268,9 @@ was either not exercised (named under each answer) or ran without a refusal.
 This is the block a shipped profile would carry, as `.claude/settings.json`'s `sandbox` key (a relative `denyWrite`
 entry works only from a project settings file: A2). It is `kit/profiles/candidate.json` byte for byte. Every key in it
 was in force in at least one measured session; the combination as a whole ran in no session (L3 had it plus the
-project's socket entries).
+project's socket entries). Being in force is not being probed: of the `denyWrite` entries, only the ten targets listed
+under question 1 were written to; `ARCHITECTURE.md`, `THREAT-MODEL.md`, `pharn-core`, `pharn-pipeline`, `pharn-review`,
+`.github/CODEOWNERS`, `docs/CODEOWNERS` and `.github/actions` were not.
 
 ```json
 {

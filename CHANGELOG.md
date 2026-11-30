@@ -29,7 +29,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   no-go for shipping a sandbox profile yet, plus the settings block a shipped profile would use.** Measured on macOS
   27.0.1 with Claude Code 2.1.332, n = 1 per configuration (`.dev/measurements/sandbox-probe-2026-11-29.md`; kit,
   runbook and evidence under `.dev/features/sandbox-probe/`). In project settings, a `denyWrite` entry refused Bash
-  writes to `pharn/floor/`, the trusted docs, memory-bank canon and `pharn/spec-template.md`, and the `.claude/`
+  writes to `pharn/floor/`, two of the trusted docs, memory-bank canon and `pharn/spec-template.md`, and the `.claude/`
   control surface, `.git/hooks` and `.git/config` were refused with no entry. With `allowUnsandboxedCommands: false` the
   unsandboxed retry was ignored. `credentials` unset the gate environment's credential names, and `check-run-isolation`
   still reported `HOST`. Three full `/pharn-loop` runs (main checkout and linked worktree) all stopped at the entry
