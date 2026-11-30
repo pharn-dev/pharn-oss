@@ -627,6 +627,11 @@ node pharn/floor/check-quick-scope.mjs --feature <name> --base <40-hex>
 # with no origin/main would turn INCONCLUSIVE. Wiring pinned and the CI line executed: .dev/floor/instruction-growth-wiring.test.mjs W1–W3.
 # 6.65.0 (audit CTX-14): /pharn-loop Step 1a runs `--report` into pharn/.run/pharn-loop/<name>/instruction-files.json, and
 # RUN-REPORT.md's ## Tokens shows its estimate (advisory; /pharn-ship records none — follow-up ship-instruction-set).
+# 7.30.0 (instruction-total-budget, CORE-595): `--growth` also judges the HEAD set's TOTAL against
+# `budget.instructionTotalBytes` read at the same base (no key = no cap; malformed = threshold-malformed); `exceeded`
+# lists which budget failed (["growth","total"] order); a reached submodule under a cap the readable bytes do not exceed
+# is `submodule-unmeasured`. Not wired at /pharn-loop entry (an over-cap base fails every verify — stated bound).
+# THIS REPO sets 40960 in pharn.config.json, so the CI step caps CLAUDE.md for PRs after the one that added the key.
 # Exit: 0 within/reported · 1 over · 2 inconclusive (closed reason_code).
 node pharn/floor/check-instruction-files.mjs --report
 node pharn/floor/check-instruction-files.mjs --growth (--base <ref> | --base-rule)
