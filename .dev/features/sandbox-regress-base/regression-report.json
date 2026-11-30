@@ -3,6 +3,12 @@
   "inside": [
     ".dev/features/sandbox-regress-base/GRILL.md",
     ".dev/features/sandbox-regress-base/PLAN.md",
+    ".dev/features/sandbox-regress-base/REGRESSION.md",
+    ".dev/features/sandbox-regress-base/REVIEW.md",
+    ".dev/features/sandbox-regress-base/SHIP.md",
+    ".dev/features/sandbox-regress-base/VERIFY.md",
+    ".dev/features/sandbox-regress-base/regression-report.json",
+    ".dev/features/sandbox-regress-base/verify-report.json",
     ".dev/guides/floor-gates.md",
     "CHANGELOG.md",
     "README.md",
