@@ -17,7 +17,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { checkRecord } from "./check-review-assignments.mjs";
+import { checkRecord, totalSizeOverrideProblem } from "./check-review-assignments.mjs";
 import { SKIP_REASON_ENUM, SCANNER_FAILURE_ENUM } from "./render-review-assignments.mjs";
 
 // A deliberately SMALL registered set — three lenses, two scanner-bound and one fallback — so every
@@ -554,5 +554,17 @@ test("i10_shape: every malformed override is RED naming I10 — one mutant per a
     assert.equal(out.ok, false, JSON.stringify(value));
     assert.match(out.reason, /^I10 total-size-override: /);
     assert.match(out.reason, re, JSON.stringify(value));
+    // The exported predicate (CORE-617, the one copy render-review.mjs imports) returns checkRecord's exact reason.
+    assert.equal(totalSizeOverrideProblem(value), out.reason, JSON.stringify(value));
   }
+});
+
+test('i10_predicate: totalSizeOverrideProblem returns null for the valid shape, and is total over {"toString":1} (L62)', () => {
+  assert.equal(totalSizeOverrideProblem({ target_bytes: 1048577, cap_bytes: 1048576 }), null);
+  assert.equal(totalSizeOverrideProblem({ cap_bytes: 1048576, target_bytes: 1048577 }), null, "key order is not shape");
+  const h = JSON.parse('{"toString":1}');
+  assert.throws(() => String(h), TypeError, "control: String() really throws on it");
+  assert.match(totalSizeOverrideProblem(h), /^I10 total-size-override: the field has keys \["toString"\]/);
+  assert.match(totalSizeOverrideProblem({ target_bytes: h, cap_bytes: 1 }), /`target_bytes` is \{"toString":1\}/);
+  assert.match(totalSizeOverrideProblem(undefined), /^I10 total-size-override: the field is undefined, not /);
 });

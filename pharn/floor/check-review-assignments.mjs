@@ -41,6 +41,8 @@
 //                                 target_bytes > cap_bytes. Absent is every under-cap record, so a DELETED field is
 //                                 indistinguishable from an under-cap run, and the sizes are not re-read from disk
 //                                 (L42: the target may have changed since emission).
+//                                 The shape test is the exported totalSizeOverrideProblem(), which render-review.mjs
+//                                 also imports (review-override-render): one copy of the shape (L35).
 //   I8 and I9 are REQUIRED, like I7's field: an absent field is not "nothing skipped" / "nothing failed". A
 //   record written before review-fanout lacks both and REDs here, and the message says the record predates
 //   them. Nothing re-checks an old record: /pharn-review runs this on the record it has just emitted.
@@ -121,6 +123,27 @@ function setsEqual(a, b) {
 
 function diff(a, b) {
   return [...a].filter((v) => !b.has(v)).sort();
+}
+
+/**
+ * I10's shape test for a PRESENT `total_size_override` value: `null` when it is exactly {target_bytes, cap_bytes},
+ * both positive safe integers, target_bytes > cap_bytes; else the I10 reason string `checkRecord` returns. The one
+ * copy of the shape (L35): render-review.mjs imports it to decide whether REVIEW.md may show the two figures inline.
+ * Total over parsed JSON: every value it quotes goes through `quoted` (JSON.stringify), never String() (L62).
+ */
+export function totalSizeOverrideProblem(o) {
+  const shape = "an object holding exactly `target_bytes` and `cap_bytes`, both positive safe integers";
+  if (!o || typeof o !== "object" || Array.isArray(o)) return `I10 total-size-override: the field is ${quoted(o)}, not ${shape}.`;
+  const keys = Object.keys(o).sort();
+  if (keys.length !== 2 || keys[0] !== "cap_bytes" || keys[1] !== "target_bytes")
+    return `I10 total-size-override: the field has keys ${quoted(keys)}, not ${shape}.`;
+  for (const k of ["target_bytes", "cap_bytes"]) {
+    if (!Number.isSafeInteger(o[k]) || o[k] <= 0)
+      return `I10 total-size-override: \`${k}\` is ${quoted(o[k])}, not a positive safe integer.`;
+  }
+  if (o.target_bytes <= o.cap_bytes)
+    return `I10 total-size-override: \`target_bytes\` ${o.target_bytes} is not over \`cap_bytes\` ${o.cap_bytes} — the emitter writes the field only for a target over the cap.`;
+  return null;
 }
 
 // `scanners` is the lens-scanner-map's `scanners` object. It is REQUIRED, not optional-with-a-skip: an
@@ -404,27 +427,8 @@ export function checkRecord(record, registeredLenses, scanners) {
 
   // --- I10 total-size override: OPTIONAL; when present, exactly {target_bytes, cap_bytes}, target over cap ---
   if (Object.prototype.hasOwnProperty.call(record, "total_size_override")) {
-    const o = record.total_size_override;
-    const shape = "an object holding exactly `target_bytes` and `cap_bytes`, both positive safe integers";
-    if (!o || typeof o !== "object" || Array.isArray(o)) {
-      return { ok: false, code: 1, reason: `I10 total-size-override: the field is ${quoted(o)}, not ${shape}.` };
-    }
-    const keys = Object.keys(o).sort();
-    if (keys.length !== 2 || keys[0] !== "cap_bytes" || keys[1] !== "target_bytes") {
-      return { ok: false, code: 1, reason: `I10 total-size-override: the field has keys ${quoted(keys)}, not ${shape}.` };
-    }
-    for (const k of ["target_bytes", "cap_bytes"]) {
-      if (!Number.isSafeInteger(o[k]) || o[k] <= 0) {
-        return { ok: false, code: 1, reason: `I10 total-size-override: \`${k}\` is ${quoted(o[k])}, not a positive safe integer.` };
-      }
-    }
-    if (o.target_bytes <= o.cap_bytes) {
-      return {
-        ok: false,
-        code: 1,
-        reason: `I10 total-size-override: \`target_bytes\` ${o.target_bytes} is not over \`cap_bytes\` ${o.cap_bytes} — the emitter writes the field only for a target over the cap.`,
-      };
-    }
+    const problem = totalSizeOverrideProblem(record.total_size_override);
+    if (problem !== null) return { ok: false, code: 1, reason: problem };
   }
 
   return { ok: true };
