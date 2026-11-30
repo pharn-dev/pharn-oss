@@ -961,6 +961,47 @@ test("CLI ★ (CORE-615 AC2): with ps unavailable, a live pid the beat does not 
   }
 });
 
+test("CLI (CORE-615): a runner whose beat worker cannot start still runs its gates and decides — it only has no beat", () => {
+  const dir = sandbox({ gates: { test: {} } });
+  // A preload, inherited by every node process of the run through NODE_OPTIONS (as FROZEN_CLOCK is for --wait), makes
+  // `new Worker` throw — the shape of a thread that cannot be created. Only the runner constructs one.
+  const pre = mkdtempSync(join(tmpdir(), "entry-noworker-"));
+  const preload = join(pre, "no-worker.cjs");
+  writeFileSync(
+    preload,
+    [
+      'const wt = require("node:worker_threads");',
+      'wt.Worker = class { constructor() { throw new Error("no worker thread for this test"); } };',
+      'require("node:module").syncBuiltinESMExports();',
+    ].join("\n")
+  );
+  const env = { ...process.env, NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --require ${preload}`.trim() };
+  const probe = spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      'import { Worker } from "node:worker_threads"; try { new Worker("1", { eval: true }); } catch (e) { process.stdout.write(e.message); }',
+    ],
+    { env, encoding: "utf8" }
+  );
+  assert.equal(probe.stdout, "no worker thread for this test", "control: an ESM import of Worker really throws under the preload");
+  try {
+    const s = spawnSync(process.execPath, [CLI, "--start", "--feature", FEATURE, "--timeout-ms", GATE_TIMEOUT_MS], {
+      cwd: dir,
+      encoding: "utf8",
+      env,
+    });
+    assert.equal(s.status, 0, s.stderr);
+    const { status, doc } = wait(dir);
+    assert.equal(status, 0, JSON.stringify(doc));
+    assert.ok(!existsSync(join(dir, ENTRY_PATHS.beat)), "no worker, so no beat — and the run was not hurt by it");
+  } finally {
+    cleanup(dir);
+    rmSync(pre, { recursive: true, force: true });
+  }
+});
+
 test("CLI (CORE-615, L80): with pharn/.run/ VISIBLE to git (an install that never ignored it), the beat written during a gate is no gate's change — no mutated gate, no beat path in gate_changes", () => {
   const dir = sandbox({ gates: { test: { sleepMs: 1500 } }, ignoreStateRoot: false });
   try {

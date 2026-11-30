@@ -43,6 +43,11 @@ run-ended: GATE 2
   CHANGELOG section, code and test comments, the guide line; `pharn-install.json` regenerated). `PLAN.md` keeps the
   7.31.1 it was approved with (its Q3 named the renumber). The verdicts above were measured before the merge; the local
   gates and the four per-PR gates were re-run on the merged tree.
+- CI on the merged head: the pharn-ci diff coverage gate read 99.11% (222/224); the two uncovered added lines were
+  `startBeat`'s catch (a Worker that cannot be created). One test was added in `entry-gates.test.mjs` (inside
+  `## Files`, test-only, no production byte changed): a preload makes `new Worker` throw, and the run still decides
+  green with no beat. Its lines were checked covered locally in the lcov output; the entry-gates suite and the per-PR
+  gates were re-run before the push.
 
 changelog-entry: exit 0
 lesson: none — the run's one recurrence-prone failure (an isolated worktree without its own `node_modules`, so `npx`
