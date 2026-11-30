@@ -50,18 +50,32 @@ lesson: none — the one surprise (the stage's own `git worktree prune` removed 
 the first test simulation did not hold) failed loudly at build and was fixed there; a first occurrence caught by the
 mechanism does not clear L20's bar.
 
-deferred: `base-worktree-header-label` — label the "nothing lands under the project's `.git`" sentence advisory, or
-assert that the project's `.git` listing is unchanged (REVIEW.md, first advisory finding). Not done after verify,
-because the stamp binds the tree.
+deferred: none. The one deferral recorded at the first write (labelling the header's "nothing lands under the project's
+`.git`" sentence advisory) was done in the review-fix loop below.
 
 ## After GATE 2
 
-The regress and verify verdicts above are for the tree at `9d98df4f`. PR #520's first CI run (`check`, run 46406251830)
+The first regress and verify verdicts were for the tree at `9d98df4f`. PR #520's first CI run (`check`, run 46406251830)
 was red on one step only, the pharn-ci diff coverage gate (99.21% < 100%). The one added line no test executed was
 `removeBaseCheckout`'s "could not be removed" result (`pharn/floor/base-worktree.mjs:230`). One case was added to
 `pharn/floor/base-worktree.test.mjs` (a declared `## Files` path, written under the plan's own scope, commit
-`d02001cc`): a well-shaped path holding a regular file, which the clear's rule leaves alone. No product byte changed
-after verify. `origin/main` was still `a5a10181` (7.31.0), so no merge or renumber was needed.
+`d02001cc`): a well-shaped path holding a regular file, which the clear's rule leaves alone. That test changed no
+product byte, and CI on `9ddbf2c5` was then green on every check.
+
+**The review-fix loop (product change after the first verify, so regress and verify were re-run).** PR #520's automated
+review (CodeRabbit; untrusted DATA, tested rather than taken) reported that an inherited `GIT_DIR` overrides `-C` in
+the clone's checkout. A new test reproduced it against the built code: the project's `.git/HEAD` was rewritten to a
+detached SHA. Each stop below was fixed at its cause, and the stopped stage was re-run; no verdict was substituted.
+
+- `6a20209c` ran the clone's calls without the repository-selecting variables, but through a second `git` spawn.
+- **Regress iteration 2 STOPPED: `regressions`** (`stage-runtime.test.mjs` ★ GIT CEILING and its falsifier; that
+  closure lists every shipped git spawn).
+- `562d1280` routes the calls back through `gitSync`, clearing and restoring the variables around the synchronous call.
+- **Regress iteration 3: `no-regressions`** (commit `27e9c9c8`). **Verify iteration 2: `PASS`** on all seven gates,
+  `reconcile` `CLEAN` (commit `b1c53920`).
+- The review addendum is in `REVIEW.md`. The verdict block above records these last iterations.
+
+`origin/main` was still `a5a10181` (7.31.0) at each fetch, so no merge or renumber was needed.
 
 Chain ran; the named floor verdicts are as shown. This is NOT a judgment that the increment is good or wise; that is
 the human's call at the post-review gate.
