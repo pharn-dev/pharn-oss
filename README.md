@@ -24,7 +24,7 @@ model or human judgment remains advisory.
 npx @pharn-dev/pharn@latest init
 ```
 
-[![pharn](https://img.shields.io/badge/pharn-7.32.2-blue)](./CHANGELOG.md)
+[![pharn](https://img.shields.io/badge/pharn-7.33.0-blue)](./CHANGELOG.md)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-green)](./LICENSE)
 [![CI](https://github.com/pharn-dev/pharn-oss/actions/workflows/ci.yml/badge.svg)](https://github.com/pharn-dev/pharn-oss/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/pharn-dev/pharn-oss/actions/workflows/codeql.yml/badge.svg)](https://github.com/pharn-dev/pharn-oss/actions/workflows/codeql.yml)
@@ -302,12 +302,14 @@ and it fails open. It does nothing unless your settings register it under `Stop`
 `settings.json` the installer preserved still needs that entry copied by hand — `pharn update` never
 edits it.
 
-Copy the wiring **as it ships**, anchored on the project-directory placeholder and set to block on failure:
+Copy the wiring **as it ships**: exec form (`command` plus `args`, no shell), anchored on the project-directory
+placeholder and set to block on failure. The same entry for `enforce-writes-scope.cjs` follows it:
 
 ```json
 {
   "type": "command",
-  "command": "node \"${CLAUDE_PROJECT_DIR}\"/.claude/hooks/protect-trusted-paths.cjs",
+  "command": "node",
+  "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/protect-trusted-paths.cjs"],
   "onFailure": "block"
 }
 ```
@@ -316,8 +318,21 @@ Claude Code runs a hook in Claude's _current_ directory, so a relative `node .cl
 starting after any `cd` into a subdirectory: node exits 1. Without `onFailure`, Claude Code treats that as a
 non-blocking error, and **both guards are then silently off**. That was the shipped form until `6.1.0`, and it is
 measured, not theorised. Upgrading an older install is ordered: run `pharn update` first, then change
-these two commands — the anchored wiring over pre-`6.1.0` hooks regresses both guards, so roll back in the
-reverse order. Each guard judges the git working tree that contains Claude's current directory, which it reads
+these two handlers — the anchored wiring over pre-`6.1.0` hooks regresses both guards, so roll back in the
+reverse order.
+
+Since `7.33.0` both guards are wired in exec form, as the `Stop` hook has been since `6.12.0`. From `6.1.0` to `7.32.x`
+they were wired in shell form, `node "${CLAUDE_PROJECT_DIR}"/.claude/hooks/<guard>.cjs`, where a project path
+containing `"`, a backtick, `$` or `\` could stop the guard from starting. In exec form Claude Code starts `node`
+directly, with the path as one argument. **Exec form needs Claude Code 2.1.139 or later**, the release that added
+`args`. An older client was not measured; if it ignores `args`, it starts bare `node`, which exits 1, and the write
+goes through. On such a client, upgrade Claude Code, or keep your shell-form lines (they still work, with that path
+bound). An install still in shell form is reported by `pharn status` as `missing` for both guards, with a `REPLACE`
+note showing your line and the shipped one, and `pharn status --strict` exits 1 until you replace them. That was
+measured by running pharn-cli's own hook-wiring comparison from a local checkout at version 0.23.0, whose commit was
+not checked against the published package. The comparison is textual, so if you keep the shell form on purpose,
+`pharn status --strict` keeps exiting 1, and a CI step that runs it fails until you switch. Each guard judges the git
+working tree that contains Claude's current directory, which it reads
 from the hook payload's `cwd` (since 7.26.2: a desktop-app worktree session starts the hook in the main checkout);
 [`pharn/LIMITS.md` §7](./pharn/LIMITS.md) states the bounds that remain.
 

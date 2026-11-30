@@ -101,8 +101,12 @@ never evaluates a `judge` string (no LLM).
 ## Wire the write-guard hooks
 
 Two `PreToolUse` hooks are wired in `.claude/settings.json` (committed), both on
-`Write|Edit|MultiEdit|NotebookEdit`; a deny from **either** blocks. **Wire them with the command form that
-ships** — `node "${CLAUDE_PROJECT_DIR}"/.claude/hooks/<guard>.cjs`. Claude Code runs a hook in Claude's
+`Write|Edit|MultiEdit|NotebookEdit`; a deny from **either** blocks. **Wire them in the exec form that ships**
+(`7.33.0`) — `"command": "node"`, `"args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/<guard>.cjs"]`,
+`"onFailure": "block"` — so Claude Code starts `node` with no shell and a project path holding a space, `"`, a
+backtick or `$` reaches the guard as one argument; it needs Claude Code 2.1.139 or later (`pharn/LIMITS.md §7`).
+The shell form shipped from `6.1.0` to `7.32.x`, `node "${CLAUDE_PROJECT_DIR}"/.claude/hooks/<guard>.cjs`, still
+starts, with the path-character bound §7 names. Claude Code runs a hook in Claude's
 _current_ directory, so a relative `node .claude/hooks/…` stops starting after any `cd` into a
 subdirectory: node exits 1, which Claude Code treats as a non-blocking error, and both guards go silently
 off (measured; the shipped form until `6.1.0`). Each guard then judges the **git working tree that contains

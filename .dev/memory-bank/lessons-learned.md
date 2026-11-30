@@ -2589,3 +2589,18 @@ type: process · concepts: [human-only-patch, reconciliation, trusted-docs, less
 - commit: 76188fa152ccca159811848bef3b3ed947ea521f
 - source: .dev/features/loop-host-execution-consent/REVIEW.md § Lesson candidate (proposed, not canon); .dev/features/loop-host-execution-consent/VERIFY.md § History — Run 3
 - promoted: 2026-11-26 via gated `/pharn-dev-memory-promote` (human-approved).
+
+## L89 — A human-only patch landed before build Step 0 must also sit at or below regress's base — the regress scope check has no attribution either
+
+type: process · concepts: [human-only-patch, regress-base, attribution, sequencing, lesson-recurrence]
+
+**Lesson.** CORE-625 (`guard-exec-wiring`) followed [[L68]] and [[L88]]: the maintainer's `.claude/settings.json` and `pharn/LIMITS.md` patch was applied and committed on its own (`3532024a`) before `/pharn-dev-build` Step 0 anchored, so `reconcile` read CLEAN. But the PLAN, approved at GATE 1, also pinned `/pharn-dev-regress --base b89bb3b2` — the commit BELOW the patch — to keep the base's `tests` gate green. At that base, `check-regress.mjs scope` computes every path changed since the base, and `.claude/settings.json` was changed and not in the build's `## Files`, so the maintainer's own patch would have been reported as the build escaping its scope: a scope exit 1, a STOP. `--feature` exempts only the four trusted docs and the feature's own artifacts, never another human-only path. It was caught only by reading `check-regress.mjs` before running it, and the run used the command's own default base (`HEAD`, the patch commit). Remedy: when a plan lands a human-only patch before Step 0, its regress base is that patch commit or later — never a commit below it — and a worry that the patch makes the base red is answered by the per-test comparison and by the patched area's tests being inside the feature, not by moving the base down.
+
+**Why it matters.** [[L68]] and [[L88]] sequence a human-only patch against reconcile's anchor→verify window. Regress has a second checker without attribution, keyed to a different reference point (its base, not the anchor), and a correctly sequenced patch still trips it when the plan moves the base below it. Distinct from both: here the timing was right and the hand-over was right, and the base choice is what would have broken it. **Trigger (P7):** no STOP occurred. The plan's choice was caught by reading the checker before running regress. Promoted at the human's explicit choice at the ship-stage lesson gate.
+
+**Provenance.**
+
+- feature: guard-exec-wiring
+- commit: 3532024a622ea60d27ef0bffe6284fb97ebc5f26
+- source: .dev/features/guard-exec-wiring/REVIEW.md § Proposed lesson candidate; .dev/features/guard-exec-wiring/REGRESSION.md § Base (Deviation from the PLAN)
+- promoted: 2026-11-30 via gated `/pharn-dev-memory-promote` (human-approved).

@@ -10,7 +10,7 @@ lessons to fetch; canon stays the source of truth and the floor's verification t
 applied, without fetching its full `## L<n>` entry from canon, is the P0 disease. "The index was
 consulted" never means "the relevant lessons were read".
 
-88 lessons · 88 tagged · 0 malformed · 0 untagged · ~61099 tokens total
+89 lessons · 89 tagged · 0 malformed · 0 untagged · ~61714 tokens total
 
 Columns: `id | type | concepts | title | promoted | ~tokens`. `-` is rendered in THREE columns
 and does NOT mean the same thing in each — read it against the column it sits in. In `type`/`concepts`:
@@ -112,4 +112,5 @@ L85 | scoping  | reconciliation,upstream-merge,re-anchor,reconcile-window,false-
 L86 | process  | source-archive,install-path,dev-product-boundary,apparatus-only,non-file-entry                 | An apparatus-only change can still break the download — what decides whether a change can break installs is the archive's bytes, not the dev/product split | 2026-11-25 | ~887
 L87 | process  | command-prose,pinned-text,plan-shape,test-blindspot,false-red                                  | A command sentence can be pinned verbatim by a test outside the plan's ## Files — before planning a command edit, match every sentence it changes against the test files | 2026-11-26 | ~684
 L88 | process  | human-only-patch,reconciliation,trusted-docs,lesson-recurrence,sequencing                      | L68 recurred with its remedy followed — a human-only patch script handed over before verify passes gets run at once, so the script must refuse until verify has passed | 2026-11-26 | ~643
+L89 | process  | human-only-patch,regress-base,attribution,sequencing,lesson-recurrence                         | A human-only patch landed before build Step 0 must also sit at or below regress's base — the regress scope check has no attribution either | 2026-11-30 | ~615
 ```

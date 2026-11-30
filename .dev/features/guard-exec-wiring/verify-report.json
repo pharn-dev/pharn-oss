@@ -1,0 +1,23 @@
+{
+  "feature": "guard-exec-wiring",
+  "gates": {
+    "format:check": 0,
+    "instruction-growth": 0,
+    "lint": 0,
+    "lint:md": 0,
+    "reconcile": 0,
+    "test": 0,
+    "validate": 0
+  },
+  "verdict": "PASS",
+  "failing_gates": [],
+  "gate_run": {
+    "stamp_sha256": "a9f2c3374e90c21e5454532c9e53b26276207f3bf3ba9d6a7e6aee1c8ed7ac07",
+    "source": "explicit",
+    "fingerprint": {
+      "algo": "worktree-fingerprint/3+sha256",
+      "final": "e3b83063cfa448cb3f9e81637032dbf4ffa1a71682057e779222f1292b595c8c"
+    }
+  },
+  "verifiers": { "registered": 0, "findings": [] }
+}
