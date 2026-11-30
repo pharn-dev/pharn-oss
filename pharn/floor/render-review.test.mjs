@@ -715,7 +715,9 @@ test("★ the override needs a usable record: with no usable assignments.json it
 });
 
 // ── LOAD GRAPH (grill G4) ───────────────────────────────────────────────────────────────────────────────────────────
-test("★ LOAD GRAPH — runtime-floor first, then quote-core, gate-run-core, merge-findings and check-review-assignments, and node builtins only", () => {
+// The title predates CORE-617 and is kept as it was so the test keeps its identity; since CORE-617 the set below also
+// names check-review-assignments.mjs (I10's one copy, L35).
+test("★ LOAD GRAPH — runtime-floor first, then quote-core, gate-run-core and merge-findings, and node builtins only", () => {
   const src = readFileSync(CLI, "utf8");
   // A side-effect import has no `from`; a named one may span lines. Neither form can cross a `;`.
   const imports = [...src.matchAll(/^import\s+(?:[^;"']*?\s*from\s*)?["']([^"']+)["'];/gm)].map((m) => m[1]);

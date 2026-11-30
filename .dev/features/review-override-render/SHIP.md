@@ -70,6 +70,11 @@ gate on the merged tree.
 - **Renumbered** 7.31.1 → 7.32.1: `SKILLS_VERSION`, the README badge and `pharn-install.json`, regenerated with
   `docs:generate`. `docs:check`, `check:changelog`, `check:badge` and `check:changelog-entry` are GREEN, and
   `validate.mjs` is GREEN on the merged tree.
+- **One post-gate test edit.** The PR's first CI run (#522, `check`) failed pharn-ci's test-integrity block. Renaming
+  the load-graph test (its title gained "check-review-assignments") read as a removed test with no replacement. The
+  original title is restored, and the test body keeps the new import pin and the no-spawn assertion. The edit is in
+  `pharn/floor/render-review.test.mjs`, a declared `## Files` path, made under the plan's own scope: 33/33 pass,
+  prettier and eslint clean. No product byte changed after verify.
 
 Chain ran; the named floor verdicts are as shown. This is NOT a judgment that the increment is good or wise; that is
 the human's call at the post-review gate.
