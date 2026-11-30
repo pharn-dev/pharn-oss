@@ -78,12 +78,11 @@
 //   reboot ends in `child-refused` at the next base step, and a TMPDIR changed between invocations in
 //   `progress-malformed`. Both stop; the remedy is a fresh run.
 
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { lstatSync, mkdtempSync, readdirSync, realpathSync, rmSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
-import { gitFailureDetail, gitSync } from "./stage-runtime.mjs";
+import { gitSync } from "./stage-runtime.mjs";
 
 export const NAME_STEM = "pharn-regress-base-";
 const SUFFIX_RE = /^[A-Za-z0-9]{6}$/;
@@ -217,14 +216,22 @@ const REPO_SELECTING_ENV = Object.freeze([
   "GIT_PREFIX",
 ]);
 
-/** `gitSync`'s result shape, for a git call on the clone: the same argv-only spawn, minus REPO_SELECTING_ENV. */
+/** `gitSync` for a git call on the clone, with REPO_SELECTING_ENV absent from the environment it inherits. It goes through
+ *  `gitSync` itself (its spawn, ceiling and failure detail — the one git spawn `stage-runtime.test.mjs`'s ★ GIT CEILING
+ *  lists for it), so the variables are removed from `process.env` for the synchronous call and restored after it; no
+ *  other code runs in between. */
 function gitInClone(args) {
-  const env = { ...process.env };
-  for (const k of REPO_SELECTING_ENV) delete env[k];
+  const saved = [];
+  for (const k of REPO_SELECTING_ENV) {
+    if (Object.hasOwn(process.env, k)) {
+      saved.push([k, process.env[k]]);
+      delete process.env[k];
+    }
+  }
   try {
-    return { ok: true, stdout: execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env }) };
-  } catch (e) {
-    return { ok: false, detail: gitFailureDetail(e) };
+    return gitSync(args);
+  } finally {
+    for (const [k, v] of saved) process.env[k] = v;
   }
 }
 
