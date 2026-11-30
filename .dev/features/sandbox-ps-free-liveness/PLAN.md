@@ -115,6 +115,19 @@ direction; a beat could only confirm what it already assumes). run-gates and sta
     `--start` deletes `pharn/.run/pharn-entry/` with `rmSync`, not through the reap.
   - So neither refusal fires on every stage of a normal run; the cost appears only after a crash or a pid reuse.
 
+## Grill folded in before the build (GRILL.md, all advisory; within the same `## Files`)
+
+- The Worker gets an `error` listener (and nothing waits on its `exit`), so a beat that fails can never crash the
+  runner; it only leaves the pid unverifiable.
+- The check polls for the FIRST bound beat as well as for its advance, so an `--abort` right after `--start`, while
+  the runner is still booting, is not read unverifiable at once; the window is 10 s instead of 5 s (the success path
+  returns at the first advance, about 250 ms, so the longer window costs only the unverifiable case). This supersedes
+  the "5 s" above.
+- One CLI fixture leaves `pharn/.run/` visible to git (no `.gitignore` entry) and asserts no beat path reaches
+  `progress.json`'s `gate_changes` and no gate reads `mutated`.
+- The guarantee audit's "FLOOR-class primitive #3" is reworded in shipped text as "a tested deterministic rule over
+  unauthenticated records".
+
 ## Applied lessons
 
 - L31 — `stage-direct.mjs`'s `psShowsRunner` is a declared copy of `psShowsNonce`. `psShowsNonce` is left byte-identical
