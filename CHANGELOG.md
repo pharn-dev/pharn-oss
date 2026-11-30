@@ -23,6 +23,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
      `npm run check:changelog` holds this file's shape; the CI step "CHANGELOG per-PR entry check" holds
      each PR's diff. Details and known costs: CONTRIBUTING.md, "CHANGELOG entries". -->
 
+## [7.29.1] - 2026-11-29
+
+### Fixed
+
+- 2026-11-29: **`pharn/LIMITS.md` §3g now gives the measured size of a `pharn-stage` first request (CORE-598).** It
+  had said that how much smaller a `pharn-stage` first request is than a `general-purpose` one "is not measured in
+  this document". The 2026-11-23 benchmark measured it: 33,011 tokens against 60,207 (the plan and grill agents),
+  with the same project instruction files and memory index in both, so the first request is 45.2% smaller.
+  §3g now cites `.dev/measurements/stage-agent-benchmark-2026-11-23.md` §4 and states the record's bounds: n = 1
+  per arm, one project, a one-line doc-comment feature, Claude Code 2.1.328. A human applied the edit from
+  `.dev/features/limits-stage-prefix-pointer/proposed/`. The figure covers the first request only. It is not a
+  guarantee and gives no mean or spread.
+
 ### Added
 
 - 2026-11-29: **A measurement record of the orchestrator's share in the green 7.22.0 `/pharn-loop` run, set against
