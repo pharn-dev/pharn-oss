@@ -27,14 +27,15 @@ beside the human-facing `REGRESSION.md`. It is `pharn/floor/check-regress.mjs`'s
 stdout, plus — in the product report — three additive advisory blocks, `base_evidence` (6.33.0; its `source` and
 `entry` keys 6.49.0),
 `pre_run_snapshot` (6.37.0) and `head_install` (6.40.0), the key `base_source` (regress-base-integrity), only when the
-project's declaration decided this invocation's fresh base install, `base_install` (6.66.0), and, only
-when the run's entry gates recorded changes, `entry_gate_changes` (6.42.0), all below.
+project's declaration decided this invocation's fresh base install, `base_install` (6.66.0), only when `git worktree add`
+failed and the base checkout was cloned instead, `base_checkout` (7.32.0), and, only when the run's entry gates recorded
+changes, `entry_gate_changes` (6.42.0), all below.
 
 **Since `stage-regress-script` (6.23.0), the WRITER is `pharn/floor/stage-regress.mjs`, not the model.** The
 product stage script shells `check-regress.mjs verdict` and writes its output atomically (a tmp file under
 `pharn/.run/pharn-regress/`, then `rename`), so no stray tmp file lands in the feature directory. Since 6.33.0 it
 appends `base_evidence`, since 6.37.0 `pre_run_snapshot` after it, since 6.40.0 `head_install`, then `base_source`
-(regress-base-integrity), since 6.66.0, when present, `base_install`, and since 6.42.0, when present, `entry_gate_changes` last, as the object's last keys and re-serializes with the same `JSON.stringify(…, null, 2)`
+(regress-base-integrity), since 6.66.0, when present, `base_install`, since 7.32.0, when present, `base_checkout`, and since 6.42.0, when present, `entry_gate_changes` last, as the object's last keys and re-serializes with the same `JSON.stringify(…, null, 2)`
 the checker prints with, so every key the checker printed keeps its bytes: the report minus those blocks is the
 checker's stdout, byte for byte (`stage-regress.test.mjs` pins it). The dev
 twin (`/pharn-dev-regress`) is unchanged: the model writes the checker's bytes by hand and adds no block.
@@ -80,6 +81,7 @@ twin (`/pharn-dev-regress`) is unchanged: the model writes the checker's bytes b
 | `head_timed_out` | gate-ids whose HEAD run timed out (6.59.0) — stamp path, present only when non-empty                                                         | ADVISORY — the verdict already reflects it                                            |
 | `per_test`       | the opt-in per-test comparison of one gate (6.72.0 dev path; 7.17.0 product path, `test`) — below                                            | ADVISORY — no floor op reads it; its ids are untrusted DATA                           |
 | `base_source`    | **enum** — `explicit` · `dirty-head` · `merge-base` (product report only)                                                                    | ADVISORY — no floor op reads it                                                       |
+| `base_checkout`  | **enum** — `clone`, present only when `git worktree add` failed and the BASE checkout was cloned (7.32.0, product report only) — below       | ADVISORY — no floor op reads it                                                       |
 
 **`regressions` being empty is not the guarantee — `verdict` is.** The two always agree in emitter
 output, but only one of them is read, so a hand-edited report with `regressions: []` beside
@@ -619,6 +621,36 @@ decision, never copied from the file. **`head-node-modules` is an APPROXIMATION 
 base gates ran over the project's own installed `node_modules`, so a regression caused purely by a dependency change is
 red on both sides and reads `pre_existing` — not attributed. It does not weaken `/pharn-verify`, whose threshold is
 absolute over every gate at HEAD. Nothing gates on this block. Trust: fixed strings selected by membership; no path.
+
+## The conditional `base_checkout` key (7.32.0, CORE-616, advisory)
+
+Present only when THIS invocation made a fresh BASE side and `git worktree add` in the project's repository failed, so the
+stage made the checkout with `git clone --shared --no-checkout` of the repository's top level plus a detached checkout of
+the base commit (`pharn/floor/base-worktree.mjs`, "THE CLONE FALLBACK"); absent when `add` succeeded and when the BASE
+evidence was reused or came from the entry gates, so every other report keeps its bytes. It sits after `base_install`
+(or `base_source`) and before `entry_gate_changes`:
+
+```json
+"base_checkout": "clone"
+```
+
+**Why it exists.** Claude Code's Bash sandbox refuses `<git-dir>/worktrees/`, and no `allowWrite` entry lifts it
+(`.dev/measurements/sandbox-probe-2026-11-29.md`, sessions G and G2), so a regress that had to make its base checkout
+stopped `unusable git-failed`. A local clone writes only its destination in the temp root, nothing under the project's
+`.git`. The fallback is taken on `add`'s non-zero exit status — git's text is never parsed — so it also covers an `add`
+that failed for another reason; if the clone fails too, the stage stops `git-failed` as before, naming both failures.
+That a clone succeeds under the real sandbox is inferred from that record's H2 (a scratch repository used under the temp
+dir), not measured for `git clone` itself — ADVISORY.
+
+**Same tree, same place; NOT claimed: the same environment.** Both methods put the base commit's top-level tree at the
+checkout's root, where the base gates run, so the stage still assumes the project root is the repository's top level. A
+clone does NOT carry the repository's own `.git/config` (a local `core.autocrlf`, or a `filter.*` such as an LFS smudge
+set only there), `.git/info/attributes` or `info/exclude`; it runs the user's `init.templateDir` hooks where
+`worktree add` ran the project's post-checkout hook; it initializes no submodules (nor does `add`); LFS content, a
+shallow source and a source that borrows objects through alternates are unmeasured; its `origin` is the project's path;
+and under the sandbox a base commit holding a `.gitmodules` file fails its checkout, as `add` would. `REGRESSION.md`
+states the configuration and hook bounds in one fixed line. Nothing gates on the key. Trust: a fixed enum member; no
+path, no git text.
 
 ## The conditional `entry_gate_changes` block (6.42.0, advisory shape)
 

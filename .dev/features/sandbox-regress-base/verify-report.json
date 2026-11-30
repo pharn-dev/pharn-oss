@@ -1,0 +1,26 @@
+{
+  "feature": "sandbox-regress-base",
+  "gates": {
+    "format:check": 0,
+    "instruction-growth": 0,
+    "lint": 0,
+    "lint:md": 0,
+    "reconcile": 0,
+    "test": 0,
+    "validate": 0
+  },
+  "verdict": "PASS",
+  "failing_gates": [],
+  "gate_run": {
+    "stamp_sha256": "e8bcc7622f3d70d406288f094ee4b6a3b127ddbb3a46444ae537307ff90013e0",
+    "source": "explicit",
+    "fingerprint": {
+      "algo": "worktree-fingerprint/3+sha256",
+      "final": "4eb4f6da5001e9119c7bc5350b1fee24c1d184a2e9ddbbbc98ba1bf305ba811e"
+    }
+  },
+  "verifiers": {
+    "registered": 0,
+    "findings": []
+  }
+}

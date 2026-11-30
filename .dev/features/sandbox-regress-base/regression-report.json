@@ -1,0 +1,60 @@
+{
+  "base": "a5a1018193b2b2642989ac230459da46b39a1641",
+  "inside": [
+    ".dev/features/sandbox-regress-base/GRILL.md",
+    ".dev/features/sandbox-regress-base/PLAN.md",
+    ".dev/features/sandbox-regress-base/REGRESSION.md",
+    ".dev/features/sandbox-regress-base/REVIEW.md",
+    ".dev/features/sandbox-regress-base/SHIP.md",
+    ".dev/features/sandbox-regress-base/VERIFY.md",
+    ".dev/features/sandbox-regress-base/regression-report.json",
+    ".dev/features/sandbox-regress-base/verify-report.json",
+    ".dev/guides/floor-gates.md",
+    "CHANGELOG.md",
+    "README.md",
+    "SKILLS_VERSION",
+    "pharn-install.json",
+    "pharn/floor/base-worktree.mjs",
+    "pharn/floor/base-worktree.test.mjs",
+    "pharn/floor/render-regression.mjs",
+    "pharn/floor/render-regression.test.mjs",
+    "pharn/floor/stage-regress-core.mjs",
+    "pharn/floor/stage-regress.mjs",
+    "pharn/floor/stage-regress.test.mjs",
+    "pharn/pharn-contracts/regression-report.md"
+  ],
+  "outside_gates": {
+    "structural:pharn/pharn-review/trust-fence/evals/expected/expected-injection-comment.json": {
+      "base": 0,
+      "head": 0
+    },
+    "tests": {
+      "base": 0,
+      "head": 0
+    },
+    "validate": {
+      "base": 0,
+      "head": 0
+    }
+  },
+  "regressions": [],
+  "pre_existing": [],
+  "verdict": "no-regressions",
+  "per_test": {
+    "gate": "tests",
+    "base": {
+      "passed": 7226,
+      "failed": 0,
+      "skipped": 8,
+      "suite_errors": 0
+    },
+    "head": {
+      "passed": 7233,
+      "failed": 0,
+      "skipped": 1,
+      "suite_errors": 0
+    },
+    "new_failures": [],
+    "still_failing": 0
+  }
+}

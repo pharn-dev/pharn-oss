@@ -23,10 +23,62 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
      `npm run check:changelog` holds this file's shape; the CI step "CHANGELOG per-PR entry check" holds
      each PR's diff. Details and known costs: CONTRIBUTING.md, "CHANGELOG entries". -->
 
-## [7.31.1] - 2026-11-30
+## [7.32.1] - 2026-11-30
+
+### Changed
+
+- 2026-11-30: **REVIEW.md now says when a review target went over the 1 MiB total size cap and `--allow-large-target`
+  let it through (CORE-617).** Since 7.31.0 the assignment record carries
+  `total_size_override: {target_bytes, cap_bytes}` for such a run, and stderr says so, but
+  `pharn/floor/render-review.mjs` never read the field. A person reading only REVIEW.md could not tell the target was
+  over the cap, or by how much.
+  - With the field present and well formed, the `## Assignment summary` gains one line after the `Target:` line: the
+    target's bytes, the cap's bytes, and that `--allow-large-target` let it through.
+  - With no field, REVIEW.md is byte-identical to before. A test pins the SHA-256 of two renders taken from the renderer
+    as it stood before the change (unchanged since 7.31.0).
+  - With a malformed field, the line says the field is not in the shape the emitter writes and that I10 refuses the
+    record. It shows no number, key or value from the field, and repairs nothing (a numeric string is not read as a
+    number).
+  - The shape test exists once: `pharn/floor/check-review-assignments.mjs` exports I10's test as
+    `totalSizeOverrideProblem()`, `checkRecord` calls it with its reasons unchanged, and the renderer imports it. So
+    the renderer now loads the checker and, through it, the emitter module and `node:child_process`; it calls no
+    process-spawning function. The figures are shown only when the shape test passes, and the renderer prints them as
+    digits.
+  - CORE-596's review raised this, and its plan deferred it as a follow-up. Bound: the line shows what the record says.
+    It does not re-measure the target, and it cannot tell who passed the flag.
+
+## [7.32.0] - 2026-11-30
 
 ### Added
 
+- 2026-11-30: **`/pharn-regress` makes its base checkout with `git clone --shared` when `git worktree add` fails, so a
+  regress run under Claude Code's Bash sandbox can still reach a base-and-head verdict (CORE-616).** The sandbox refuses
+  `.git/worktrees/` in the project's repository, and no `allowWrite` entry lifts it
+  (`.dev/measurements/sandbox-probe-2026-11-29.md`, sessions G and G2). So the stage's `git worktree add` failed and the
+  stage stopped `unusable git-failed` with no verdict. That was predicted from probes; no loop got as far as regress.
+  - `pharn/floor/stage-regress.mjs` tries `git worktree add` first, as before. If it exits non-zero, the stage clears
+    what it left, makes a fresh base directory in the temp root, and runs `pharn/floor/base-worktree.mjs`
+    `cloneBaseCheckout`: `git clone --shared --no-checkout` of the repository's top level, then a detached checkout of
+    the base commit. A local clone writes only its destination, so nothing lands under the project's `.git`; that is
+    git's behaviour, and the tests check it (advisory). The clone's git calls run without `GIT_DIR`, `GIT_WORK_TREE`,
+    `GIT_INDEX_FILE` and the other repository-selecting variables. A stage started from a git hook inherits them, and
+    with them the checkout rewrote the project's HEAD. The branch reads the exit status and never parses git's text, so
+    the clone also covers an `add` that failed for another reason. If the clone fails too, the stage stops `git-failed`
+    as before, and the detail names both failures.
+  - When `add` succeeds, no output byte changes. The report gains `base_checkout: "clone"` only when the clone path
+    ran, after `base_install`, and `REGRESSION.md` gains one fixed line. The progress record's optional `baseCheckout`
+    tells `--resume` and cleanup which method made the checkout. A record written before 7.32.0 lacks it and is read as
+    a worktree, so it still resumes. Cleanup removes a clone's directory, because a clone has no registration.
+  - Both methods put the base commit's top-level tree at the checkout's root, where the base gates run. A clone does not
+    carry the repository's own `.git/config`, `.git/info/attributes` or `info/exclude`. It runs the user's
+    `init.templateDir` hooks instead of the project's post-checkout hook. Submodules are not initialized either way.
+    LFS content and shallow sources are unmeasured. Under the sandbox, a base commit holding a `.gitmodules` file still
+    fails its checkout. `pharn/pharn-contracts/regression-report.md` documents the key and these bounds.
+  - Measured on a temp copy of this repository (4,329 files, 3 runs): `git worktree add` took 1,236–1,690 ms, and clone
+    plus checkout took 1,327–1,618 ms. The tests simulate the sandbox's refusal with an unwritable `.git/worktrees`,
+    which produces the same git error. That a clone succeeds under the real sandbox is inferred from the record (a
+    scratch repository used under the temp dir) and has not been re-measured. Reusing the entry gates' base evidence
+    (6.49.0) was not chosen as the fix, because a miss, or a standalone regress, still needs a checkout.
 - 2026-11-30: **A measurement record of PHARN 7.29.0 under Claude Code's own Bash sandbox in strict mode (CORE-586):
   no-go for shipping a sandbox profile yet, plus the settings block a shipped profile would use.** Measured on macOS
   27.0.1 with Claude Code 2.1.332, n = 1 per configuration (`.dev/measurements/sandbox-probe-2026-11-29.md`; kit,
@@ -39,28 +91,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   settings fix: `ps` cannot run, so `entry-gates.mjs --abort` leaves the gate runner running, and `git worktree add` in
   the project's repository is refused. Regress, build, verify and the loop commit were not reached. The sandbox covers
   `Bash` only; the record credits it with no Write-tool, hook or MCP control. No product-surface byte changed.
-
-### Changed
-
-- 2026-11-30: **REVIEW.md now says when a review target went over the 1 MiB total size cap and `--allow-large-target`
-  let it through (CORE-617).** Since 7.31.0 the assignment record carries
-  `total_size_override: {target_bytes, cap_bytes}` for such a run, and stderr says so, but
-  `pharn/floor/render-review.mjs` never read the field. A person reading only REVIEW.md could not tell the target was
-  over the cap, or by how much.
-  - With the field present and well formed, the `## Assignment summary` gains one line after the `Target:` line: the
-    target's bytes, the cap's bytes, and that `--allow-large-target` let it through.
-  - With no field, REVIEW.md is byte-identical to 7.31.0's. A test pins the SHA-256 of two renders taken from the
-    7.31.0 renderer before the change.
-  - With a malformed field, the line says the field is not in the shape the emitter writes and that I10 refuses the
-    record. It shows no number, key or value from the field, and repairs nothing (a numeric string is not read as a
-    number).
-  - The shape test exists once: `pharn/floor/check-review-assignments.mjs` exports I10's test as
-    `totalSizeOverrideProblem()`, `checkRecord` calls it with its reasons unchanged, and the renderer imports it. So
-    the renderer now loads the checker and, through it, the emitter module and `node:child_process`; it calls no
-    process-spawning function. The figures are shown only when the shape test passes, and the renderer prints them as
-    digits.
-  - CORE-596's review raised this, and its plan deferred it as a follow-up. Bound: the line shows what the record says.
-    It does not re-measure the target, and it cannot tell who passed the flag.
 
 ## [7.31.0] - 2026-11-30
 

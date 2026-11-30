@@ -324,6 +324,19 @@ node pharn/floor/check-regress.mjs verdict --base-stamp <p> --head-stamp <p> --b
 # `unusable install-config-invalid`. Not pinned at /pharn-test (it decides regress's base, not verify's AC gate).
 # THE PER-GATE TIMEOUT (7.22.1, CORE-298): a fresh invocation resolves `gates.timeoutMs` itself (gate-exclusion
 # section above) into the progress record; the budget is not raised; below --timeout-ms is `unusable bad-gate-timeout`.
+# THE CLONE FALLBACK (7.32.0, CORE-616, sandbox-regress-base): Claude Code's Bash sandbox refuses `<git-dir>/worktrees/`
+# and no allowWrite lifts it (.dev/measurements/sandbox-probe-2026-11-29.md, G/G2), so `git worktree add` failed and the
+# stage stopped `unusable git-failed`. On `add`'s non-zero exit (status, never git's text) the "worktree" phase clears,
+# makes a fresh base dir and runs base-worktree.mjs `cloneBaseCheckout`: `git clone --shared --no-checkout` of
+# `rev-parse --show-toplevel` (the same top-level tree `add` checks out, at the same place) + `checkout --detach <base>`;
+# nothing is written under the project's `.git`. The progress record's optional `baseCheckout` (stage-regress-core.mjs
+# BASE_CHECKOUTS; absent = `worktree`, so a pre-7.32.0 `/4` record still resumes) routes "cleanup" to `removeBaseCheckout`
+# (an `isOurBaseDir` path only; a link is unlinked, never followed). The report gains `base_checkout: "clone"` after
+# `base_install`, REGRESSION.md one fixed line; a successful `add` changes no output byte. A failed clone = `git-failed`
+# naming both failures, redacted. Bounds (local config/attributes/hooks not carried, submodules, LFS, shallow sources,
+# `.gitmodules` under the sandbox) in base-worktree.mjs and regression-report.md. Tests simulate the refusal with an
+# unwritable `.git/worktrees` holding an entry (an EMPTY one is removed by the stage's own `worktree prune`); the real
+# sandbox is not re-measured — ADVISORY.
 # Ships: bumps SKILLS_VERSION. Exit: 0 done · 2 unusable · 3 refused · 4 question · 5 continue · anything else
 # (1 included) = crashed.
 node pharn/floor/stage-regress.mjs --feature <name> --timeout-ms <N> [--budget-ms <B>] [--base <ref>] [--gates "<cmd>[::<id>],…"] [--install "<cmd>" | --no-install] [--tests "<pathspec>,…" | --no-tests]
