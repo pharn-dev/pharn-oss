@@ -576,8 +576,9 @@ read off the wiring:
   so an older client most likely ignores the field and stays fail-open, but no older client was measured. The field
   reaches an install only through its own `settings.json`, as the anchoring did (next bullet). A running guard still
   controls its own exit: both deny (exit 2) on input they cannot use — an empty or unreadable stdin, invalid JSON, a
-  payload that is not an object — and on an uncaught exception, through a handler each registers before its first
-  decision. A process killed by a signal, or one that fails before that handler is registered, is a failure that
+  payload that is not an object, and (since 7.33.1) a write call that carries no path they can read or an empty one
+  (below, "The guards judge four tool names") — and on an uncaught exception, through a handler each registers before
+  its first decision. A process killed by a signal, or one that fails before that handler is registered, is a failure that
   `"onFailure": "block"` turns into a block on 2.1.295 or later and that does not block otherwise. The field has no
   effect on the `Stop` hook, which fails open by design (below). From pharn-cli 0.23.0, `pharn status` reports a
   `FAIL-OPEN` line for each hook a project settings file wires without `"onFailure": "block"` where the shipped
@@ -597,6 +598,30 @@ read off the wiring:
   take Claude's directory from `cwd` when it names an existing absolute directory, and from their own process
   directory otherwise. When Claude's own directory no longer exists, `cwd` names nothing usable and the guards
   judge the directory Claude Code started them in: the session-start directory, the project root, home or temp.
+- **The guards judge four tool names, and a write call must carry a path they can read (7.33.1).** Each guard decides
+  a call whose `tool_name` is `Write`, `Edit`, `MultiEdit` or `NotebookEdit` in any letter case, or that names no
+  tool; every other tool name is allowed without a look, so a guard wired under a wider matcher leaves `Read` and
+  `Bash` alone. A harness that starts the guards under another name for its write tool gets no protection from them.
+  A call they decide must carry a non-empty string path in `file_path`, `path`, `notebook_path` or
+  `edits[].file_path`; otherwise both deny with a fixed message that echoes nothing from the payload. Measured
+  2026-12-01 (exit codes, protect / enforce, in a dev checkout and in an installed project alike):
+
+  | payload                                     | 7.33.0 | 7.33.1 |
+  | ------------------------------------------- | ------ | ------ |
+  | `Write`, no `tool_input`                    | 0 / 0  | 2 / 2  |
+  | `Write`, `file_path` is a number            | 0 / 0  | 2 / 2  |
+  | `Write`, `file_path` is `""`                | 0 / 2  | 2 / 2  |
+  | `Write`, path under `target_file`           | 0 / 0  | 2 / 2  |
+  | `MultiEdit`, no path anywhere               | 0 / 0  | 2 / 2  |
+  | no tool name, no path                       | 0 / 0  | 2 / 2  |
+  | no tool name, `file_path` a trusted doc     | 2 / 2  | 2 / 2  |
+  | `write_file`, `file_path` a trusted doc     | 0 / 0  | 0 / 0  |
+  | `Read`, `file_path` `.claude/settings.json` | 0 / 0  | 0 / 0  |
+
+  Claude Code's four write tools carry `file_path` or `notebook_path`, so no Claude Code route to the denied rows is
+  known. Another harness that reads `.claude/settings.json` starts the guards with its own payload: one that sends
+  the path under another key is now denied every write, where before it was allowed every write without a word.
+  Which harnesses do so is not measured here.
 - **Since 7.33.0 both guards are wired in exec form, which needs Claude Code 2.1.139 or later.** Each handler is
   `"command": "node"` with the script path in `args`, as the `Stop` guard's has been since 6.12.0. Claude Code
   substitutes the placeholder into that one argument and starts `node` without a shell. A project path containing a
