@@ -1399,6 +1399,11 @@ if (isWrite) {
   if (writePaths.length === 0)
     denyMalformedHookInput("a write call carries no path in file_path, path, notebook_path or edits[].file_path");
   if (writePaths.some((p) => p === "")) denyMalformedHookInput("a write call carries an empty path");
+  // A NUL byte in any payload path denies before the decision judges it (guard-nul-parity, 7.33.2), as
+  // protect-trusted-paths.cjs has since audit SEC-11. No file has such a name (Node's `fs` refuses it), and the install
+  // posture's permissive default allowed `x\u0000y.md` where protect denied it, so the two guards disagreed. Fixed
+  // text; never echoed.
+  if (writePaths.some((p) => p.includes("\0"))) denyMalformedHookInput("a path contains a NUL byte");
   // THE WHOLE DECISION runs inside this try/catch: an error while deciding denies with a fixed message
   // (exit 2) rather than exiting 1, which Claude Code reads as a non-blocking error that would let the
   // write through — see the header, "A GUARD ERROR DENIES".
