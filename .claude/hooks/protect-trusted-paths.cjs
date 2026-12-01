@@ -909,9 +909,19 @@ if (!payload || typeof payload !== "object" || Array.isArray(payload)) denyMalfo
 
 const toolName = payload.tool_name || payload.toolName || "";
 const toolInput = payload.tool_input || payload.toolInput || {};
-const isWrite = /^(Write|Edit|MultiEdit|NotebookEdit)$/i.test(toolName) || (!toolName && extractPaths(toolInput).length);
+// A write call must carry a path this hook can read (guard-pathless-write, 7.33.1). A call whose tool name is one of
+// the four write tools, or that names no tool, is judged. With no string path in file_path, path, notebook_path or
+// edits[].file_path (a renamed key, a number, no tool_input) the decision below has nothing to judge, and the hook used
+// to allow it. It now denies, like the other input it cannot use, with fixed text. An empty path names no file either,
+// and the two guards disagreed on it; it denies in both (enforce-writes-scope.cjs carries the same rule). A tool name
+// outside the four stays allowed unread, so a guard wired under a wider matcher leaves Read and Bash alone
+// (pharn/LIMITS.md §7).
+const isWrite = /^(Write|Edit|MultiEdit|NotebookEdit)$/i.test(toolName) || !toolName;
 
 if (isWrite) {
+  if (extractPaths(toolInput).length === 0)
+    denyMalformedHookInput("a write call carries no path in file_path, path, notebook_path or edits[].file_path");
+  if (extractPaths(toolInput).some((p) => p === "")) denyMalformedHookInput("a write call carries an empty path");
   // A NUL byte in any payload path denies before either pass judges it (audit SEC-11, 2026-10-12). No file has such a
   // name — Node's `fs` refuses it — so the passes below would judge a name that is no file a write can reach:
   // `pharn/LIMITS.md\u0000x` resolved to itself, matched no trusted path, and was allowed. Fixed text; never echoed.

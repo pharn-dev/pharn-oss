@@ -1,0 +1,26 @@
+{
+  "feature": "guard-pathless-write",
+  "gates": {
+    "format:check": 0,
+    "instruction-growth": 0,
+    "lint": 0,
+    "lint:md": 0,
+    "reconcile": 0,
+    "test": 0,
+    "validate": 0
+  },
+  "verdict": "PASS",
+  "failing_gates": [],
+  "gate_run": {
+    "stamp_sha256": "ead80dc4898c54a82f6654ba5e59216b82d0cd8e892ab4d73a3826734073b3a2",
+    "source": "explicit",
+    "fingerprint": {
+      "algo": "worktree-fingerprint/3+sha256",
+      "final": "b6f87b9aa97092144259e8671228504afbcf6ea1c6dacacdca3da2256bc2dab3"
+    }
+  },
+  "verifiers": {
+    "registered": 0,
+    "findings": []
+  }
+}
