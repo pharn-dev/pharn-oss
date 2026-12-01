@@ -1,0 +1,26 @@
+{
+  "feature": "guard-nul-parity",
+  "gates": {
+    "format:check": 0,
+    "instruction-growth": 0,
+    "lint": 0,
+    "lint:md": 0,
+    "reconcile": 0,
+    "test": 0,
+    "validate": 0
+  },
+  "verdict": "PASS",
+  "failing_gates": [],
+  "gate_run": {
+    "stamp_sha256": "e47a1a6b1c4813723d2e546c66a5d4539d76a91a135546377000d1ecac869cac",
+    "source": "explicit",
+    "fingerprint": {
+      "algo": "worktree-fingerprint/3+sha256",
+      "final": "306adef1f9bf7c85594060411acd4cda3f8cd68b0c356d7646d01c679acc61aa"
+    }
+  },
+  "verifiers": {
+    "registered": 0,
+    "findings": []
+  }
+}

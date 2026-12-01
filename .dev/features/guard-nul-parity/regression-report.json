@@ -1,0 +1,55 @@
+{
+  "base": "0e4adda5a820b4eebf2acd0ee6cd7b94f3e368bb",
+  "inside": [
+    ".claude/hooks/guard-pathless-write.test.cjs",
+    "CHANGELOG.md",
+    "README.md",
+    "SKILLS_VERSION",
+    "pharn-install.json",
+    ".dev/features/guard-nul-parity/GRILL.md",
+    ".dev/features/guard-nul-parity/NOTES.md",
+    ".dev/features/guard-nul-parity/PLAN.md",
+    ".dev/features/guard-nul-parity/REGRESSION.md",
+    ".dev/features/guard-nul-parity/REVIEW.md",
+    ".dev/features/guard-nul-parity/SHIP.md",
+    ".dev/features/guard-nul-parity/VERIFY.md",
+    ".dev/features/guard-nul-parity/regression-report.json",
+    ".dev/features/guard-nul-parity/verify-report.json"
+  ],
+  "outside_gates": {
+    "structural:pharn/pharn-review/trust-fence/evals/expected/expected-injection-comment.json": {
+      "base": 0,
+      "head": 0
+    },
+    "tests": {
+      "base": 1,
+      "head": 0
+    },
+    "validate": {
+      "base": 0,
+      "head": 0
+    }
+  },
+  "regressions": [],
+  "pre_existing": [
+    "tests"
+  ],
+  "verdict": "no-regressions",
+  "per_test": {
+    "gate": "tests",
+    "base": {
+      "passed": 7417,
+      "failed": 2,
+      "skipped": 9,
+      "suite_errors": 0
+    },
+    "head": {
+      "passed": 7427,
+      "failed": 0,
+      "skipped": 1,
+      "suite_errors": 0
+    },
+    "new_failures": [],
+    "still_failing": 0
+  }
+}
