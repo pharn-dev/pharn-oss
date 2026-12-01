@@ -10,6 +10,11 @@
 // One ROWS table is the deliverable (L29): every rule below iterates it, in both postures, against BOTH guards, so the
 // copy-pair cannot drop the rule in one copy (L31). Each pathless deny row has a twin that differs only by carrying a
 // readable in-scope path and must be allowed, so the deny is attributed to the missing path (L40).
+//
+// 7.33.2 (guard-nul-parity): a path holding a NUL byte is denied by both guards in both postures. Until then the table
+// carried one parity exception, enforce allowing `x\u0000y.md` in the installed posture (audit SEC-11 had added the NUL
+// deny to protect only); the rows below now hold a NUL-bearing path in each field the guards read, plus one in-scope
+// path whose exit code moves in both postures, with no exception.
 
 "use strict";
 
@@ -26,6 +31,7 @@ const GUARDS = {
 };
 const NO_PATH = "a write call carries no path in file_path, path, notebook_path or edits[].file_path";
 const EMPTY = "a write call carries an empty path";
+const NUL = "a path contains a NUL byte";
 const TRUSTED = "pharn/CONSTITUTION.md";
 
 // Each posture is a scratch project with its own `.git` entry and its own copy of both guards, started from that copy:
@@ -127,14 +133,52 @@ const ROWS = [
   { name: "control: Write, trusted doc", payload: { tool_name: "Write", tool_input: { file_path: TRUSTED } }, code: 2 },
   { name: "control: NotebookEdit, trusted doc", payload: { tool_name: "NotebookEdit", tool_input: { notebook_path: TRUSTED } }, code: 2 },
   { name: "control: no tool name, trusted doc", payload: { tool_input: { file_path: TRUSTED } }, code: 2 },
-  // A pre-existing difference this increment records and does not change: enforce's install posture outside a run
-  // (permissive) allows a NUL-bearing path that protect denies (audit SEC-11 added the NUL deny to protect only).
-  // Node's fs refuses such a name, so no file is written either way. Measured 2026-12-01; NOTES.md.
+  // A NUL byte in a path (7.33.2): denied by both guards in both postures, in each field they read. Before 7.33.2 enforce
+  // judged such a path by its scope like any other name: it allowed every NUL row below in the installed posture (exit 0),
+  // and in the dev posture it allowed the in-scope row and denied the others only because `x\u0000y.md` is outside the
+  // default-safe-set, so there the reason string, not the exit code, attributes the deny. Node's fs refuses such a name,
+  // so no file was written either way.
   {
-    name: "control: Write, a path holding a NUL byte",
+    name: "Write, an in-scope path with a NUL byte added",
+    payload: (inScope) => ({ tool_name: "Write", tool_input: { file_path: `${inScope}\u0000` } }),
+    code: 2,
+    reason: NUL,
+    twin: { tool_name: "Write" },
+  },
+  {
+    name: "Write, file_path holds a NUL byte",
     payload: { tool_name: "Write", tool_input: { file_path: "x\u0000y.md" } },
     code: 2,
-    except: { installed: { enforce: 0 } },
+    reason: NUL,
+    twin: { tool_name: "Write" },
+  },
+  {
+    name: "Edit, path holds a NUL byte",
+    payload: { tool_name: "Edit", tool_input: { path: "x\u0000y.md" } },
+    code: 2,
+    reason: NUL,
+    twin: { tool_name: "Edit" },
+  },
+  {
+    name: "NotebookEdit, notebook_path holds a NUL byte",
+    payload: { tool_name: "NotebookEdit", tool_input: { notebook_path: "x\u0000y.ipynb" } },
+    code: 2,
+    reason: NUL,
+    twin: { tool_name: "NotebookEdit" },
+  },
+  {
+    name: "MultiEdit, edits[].file_path holds a NUL byte",
+    payload: { tool_name: "MultiEdit", tool_input: { edits: [{ file_path: "x\u0000y.md", old_string: "a", new_string: "b" }] } },
+    code: 2,
+    reason: NUL,
+    twin: { tool_name: "MultiEdit" },
+  },
+  {
+    name: "no tool name, file_path holds a NUL byte",
+    payload: { tool_input: { file_path: "x\u0000y.md" } },
+    code: 2,
+    reason: NUL,
+    twin: {},
   },
   { name: "control: Write, in scope", payload: (inScope) => ({ tool_name: "Write", tool_input: { file_path: inScope } }), code: 0 },
   { name: "control: no tool name, in scope", payload: (inScope) => ({ tool_input: { file_path: inScope } }), code: 0 },
@@ -142,23 +186,28 @@ const ROWS = [
   { name: "bound: Read, a control file", payload: { tool_name: "Read", tool_input: { file_path: ".claude/settings.json" } }, code: 0 },
   { name: "bound: Read, no path", payload: { tool_name: "Read", tool_input: {} }, code: 0 },
   { name: "bound: write_file, trusted doc", payload: { tool_name: "write_file", tool_input: { file_path: TRUSTED } }, code: 0 },
+  // The NUL deny is for a WRITE call only (pharn/LIMITS.md §7, "a write call whose path holds a NUL byte"): a read tool
+  // carrying a NUL path is allowed unread like any other non-write call (REVIEW.md, the L37 excluded member).
+  {
+    name: "bound: Read, a path holding a NUL byte",
+    payload: { tool_name: "Read", tool_input: { file_path: "x\u0000y.md", path: "x\u0000y" } },
+    code: 0,
+  },
 ];
 
 const payloadOf = (row, posture) => (typeof row.payload === "function" ? row.payload(POSTURES[posture].inScope) : row.payload);
-const expected = (row, posture, guard) => row.except?.[posture]?.[guard] ?? row.code;
 
-test("★ NON-VACUOUS (L34): the table holds deny rows, allow rows, attribution twins and both reasons", () => {
-  assert.ok(ROWS.some((r) => r.code === 2 && r.reason === NO_PATH));
-  assert.ok(ROWS.some((r) => r.code === 2 && r.reason === EMPTY));
+test("★ NON-VACUOUS (L34): the table holds deny rows, allow rows, attribution twins and all three reasons", () => {
+  for (const reason of [NO_PATH, EMPTY, NUL]) {
+    assert.ok(
+      ROWS.some((r) => r.code === 2 && r.reason === reason),
+      reason
+    );
+  }
   assert.ok(ROWS.some((r) => r.code === 0));
   assert.ok(ROWS.filter((r) => r.twin).length >= 8);
-  // The parity exception is narrow: one row, one posture, one guard, and never a row this increment changed.
-  const excepted = ROWS.filter((r) => r.except);
-  assert.deepEqual(
-    excepted.map((r) => [r.name, JSON.stringify(r.except)]),
-    [["control: Write, a path holding a NUL byte", '{"installed":{"enforce":0}}']]
-  );
-  assert.ok(excepted.every((r) => !r.reason && !r.twin));
+  // No row is exempt from parity (7.33.2): every row names one exit code that both guards must give.
+  assert.ok(ROWS.every((r) => Object.keys(r).every((k) => ["name", "payload", "code", "reason", "twin"].includes(k))));
   assert.deepEqual(Object.keys(POSTURES), ["dev", "installed"]);
   assert.deepEqual(Object.keys(GUARDS), ["protect", "enforce"]);
 });
@@ -171,11 +220,10 @@ for (const posture of Object.keys(POSTURES)) {
       for (const guard of Object.keys(GUARDS)) {
         const r = run(guard, root, payloadOf(row, posture));
         got[guard] = r.status;
-        const want = expected(row, posture, guard);
-        assert.equal(r.status, want, `${guard} on "${row.name}": exit ${r.status}, expected ${want}\n${r.stderr}`);
+        assert.equal(r.status, row.code, `${guard} on "${row.name}": exit ${r.status}, expected ${row.code}\n${r.stderr}`);
         if (row.reason) assert.ok(r.stderr.includes(row.reason), `${guard} on "${row.name}" names "${row.reason}"\n${r.stderr}`);
       }
-      if (!row.except?.[posture]) assert.equal(got.protect, got.enforce, `the two guards disagree on "${row.name}"`);
+      assert.equal(got.protect, got.enforce, `the two guards disagree on "${row.name}"`);
     }
   });
 
@@ -203,5 +251,21 @@ test("★ FIXED TEXT: a pathless deny echoes nothing from the payload, from eith
     const decision = JSON.parse(r.stdout);
     assert.equal(decision.hookSpecificOutput.permissionDecision, "deny", guard);
     assert.ok(decision.hookSpecificOutput.permissionDecisionReason.includes(NO_PATH), guard);
+  }
+});
+
+test("★ FIXED TEXT (7.33.2): a NUL deny echoes nothing from the path, from either guard, in both postures", () => {
+  const marker = "NUL-PATH-MARKER-4b1e";
+  for (const posture of Object.keys(POSTURES)) {
+    const root = project(posture);
+    const payload = { tool_name: "Write", tool_input: { file_path: `${marker}\u0000${marker}.md`, content: marker } };
+    for (const guard of Object.keys(GUARDS)) {
+      const r = run(guard, root, payload);
+      assert.equal(r.status, 2, `${guard}, ${posture}`);
+      assert.ok(!r.stdout.includes(marker) && !r.stderr.includes(marker), `${guard} echoed the path (${posture})`);
+      const decision = JSON.parse(r.stdout);
+      assert.equal(decision.hookSpecificOutput.permissionDecision, "deny", `${guard}, ${posture}`);
+      assert.ok(decision.hookSpecificOutput.permissionDecisionReason.includes(NUL), `${guard}, ${posture}`);
+    }
   }
 });
