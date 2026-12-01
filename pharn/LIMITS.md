@@ -578,7 +578,7 @@ read off the wiring:
   controls its own exit: both deny (exit 2) on input they cannot use — an empty or unreadable stdin, invalid JSON, a
   payload that is not an object, (since 7.33.1) a write call that carries no path they can read or an empty one
   (below, "The guards judge four tool names"), and (since 7.33.2; `protect-trusted-paths.cjs` alone since 6.73.1) a
-  path holding a NUL byte, which names no file — and on an uncaught exception, through a handler each registers before
+  write call whose path holds a NUL byte — and on an uncaught exception, through a handler each registers before
   its first decision. A process killed by a signal, or one that fails before that handler is registered, is a failure that
   `"onFailure": "block"` turns into a block on 2.1.295 or later and that does not block otherwise. The field has no
   effect on the `Stop` hook, which fails open by design (below). From pharn-cli 0.23.0, `pharn status` reports a
