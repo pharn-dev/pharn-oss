@@ -82,3 +82,13 @@ regress and verify ran again.
 `guard-pathless-write.test.cjs` as built, run against the `f9431d27` guards: 4 pass, 3 fail. Both ROWS + PARITY tests
 fail first on "Write, an in-scope path with a NUL byte added" (enforce exit 0, expected 2), and the 7.33.2 FIXED TEXT
 test fails on "enforce echoed the path (dev)". On the patched guards: 7 pass, 0 fail.
+
+## CI fix after the PR opened (Auto-fix)
+
+PR #525's `check` job went red at `a3082920` on the pharn-ci diff coverage gate's test-integrity rule: "This change
+removes tests from test files that stay … `.claude/hooks/guard-pathless-write.test.cjs`". The NON-VACUOUS test had been
+renamed ("… and both reasons" → "… and all three reasons"), which reads as a removal. The original test is back under
+its original name, asserting the two reasons it names; a new test, "★ NON-VACUOUS (7.33.2): the table holds NUL deny
+rows, and no row is exempt from parity", carries the NUL and no-exemption assertions. Every test name on `main` is
+present on the branch. Locally: 8 pass on the patched guards; against the `f9431d27` guards 5 pass, 3 fail (the same
+three deciding tests). Test-only (never ships): no bump, no guard or LIMITS byte changed.

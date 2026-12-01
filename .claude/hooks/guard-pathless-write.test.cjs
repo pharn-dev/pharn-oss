@@ -197,19 +197,23 @@ const ROWS = [
 
 const payloadOf = (row, posture) => (typeof row.payload === "function" ? row.payload(POSTURES[posture].inScope) : row.payload);
 
-test("★ NON-VACUOUS (L34): the table holds deny rows, allow rows, attribution twins and all three reasons", () => {
-  for (const reason of [NO_PATH, EMPTY, NUL]) {
-    assert.ok(
-      ROWS.some((r) => r.code === 2 && r.reason === reason),
-      reason
-    );
-  }
+test("★ NON-VACUOUS (L34): the table holds deny rows, allow rows, attribution twins and both reasons", () => {
+  assert.ok(ROWS.some((r) => r.code === 2 && r.reason === NO_PATH));
+  assert.ok(ROWS.some((r) => r.code === 2 && r.reason === EMPTY));
   assert.ok(ROWS.some((r) => r.code === 0));
   assert.ok(ROWS.filter((r) => r.twin).length >= 8);
-  // No row is exempt from parity (7.33.2): every row names one exit code that both guards must give.
-  assert.ok(ROWS.every((r) => Object.keys(r).every((k) => ["name", "payload", "code", "reason", "twin"].includes(k))));
   assert.deepEqual(Object.keys(POSTURES), ["dev", "installed"]);
   assert.deepEqual(Object.keys(GUARDS), ["protect", "enforce"]);
+});
+
+test("★ NON-VACUOUS (7.33.2): the table holds NUL deny rows, and no row is exempt from parity", () => {
+  assert.ok(ROWS.filter((r) => r.code === 2 && r.reason === NUL).length >= 6);
+  assert.ok(
+    ROWS.some((r) => r.code === 0 && /NUL/.test(r.name)),
+    "a non-write row carrying a NUL path stays allowed"
+  );
+  // Every row names one exit code that both guards must give: a key such as 7.33.1's `except` cannot come back.
+  assert.ok(ROWS.every((r) => Object.keys(r).every((k) => ["name", "payload", "code", "reason", "twin"].includes(k))));
 });
 
 for (const posture of Object.keys(POSTURES)) {
