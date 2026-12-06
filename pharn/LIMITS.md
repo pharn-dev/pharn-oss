@@ -98,7 +98,7 @@ but the gate's integrity here rests on _who may write the enum field_, and in pu
   floor holds the intent, the scope and every earlier criterion line for line equal to the archived SPEC (the `##`
   heading lines and trailing blank lines aside) and names the added criteria in the commit; it does not hold that the added criteria are right, and the
   run's approval stays a model's (this section's residual), never a person's.
-- **A fix run (7.34.0)** is a model-approved quick run built from a hosted service's fix task: the model approves
+- **A fix run (7.35.0)** is a model-approved quick run built from a hosted service's fix task: the model approves
   the SPEC the floor's fragments went into, and the run's approval stays a model's (this section's residual). The
   floor adds that the SPEC holds the witnessed incident, the rendered fragments and AC-1's fixed line
   (`fix-task.mjs --check-spec`, at the spec stage and again at the closeout), and that the commit's
@@ -963,7 +963,7 @@ that points elsewhere.
 
 ## 12. An unattended fix run proves a red reproduction, not a fix
 
-`/pharn-loop --fix <task-file>` (7.34.0) commits a green quick run whose last commit paragraph is
+`/pharn-loop --fix <task-file>` (7.35.0) commits a green quick run whose last commit paragraph is
 `Pharn-Incident: <id>` and the agent trailer. What a green fix run checked: the task passed the closed schema at
 `pharn/floor/fix-task.mjs --intake` before any model step; the approved SPEC holds the witnessed incident, the
 floor-rendered fragments and AC-1's fixed line; AC-1's test failed before the build with a message naming the

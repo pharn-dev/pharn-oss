@@ -111,7 +111,7 @@ memory, is an agent operating on hostile input. The concrete surface:
     byte, opens the pull request as a draft with no option to turn that off, never merges, never force-pushes,
     never creates a label, and refuses while any PHARN run marker is present. Its refusal inside a Claude Code
     session (`CLAUDECODE` set) catches accidents only. The person who reviews the draft is the gate.
-12. **the fix task** (`/pharn-loop --fix <task-file>`, 7.34.0) — a JSON file from a hosted service whose strings
+12. **the fix task** (`/pharn-loop --fix <task-file>`, 7.35.0) — a JSON file from a hosted service whose strings
     come from a stack trace in somebody's production, one step further from the user than the prose `/pharn-spec`
     structures. `pharn/floor/fix-task.mjs --intake` checks it against a closed schema before any model step: every
     field has a fixed grammar, and no string may hold a backtick, a backslash or a line break, so no value can
@@ -250,7 +250,7 @@ Since 7.10.0 the supervisor may decide `amend-spec`, and `/pharn-spec` writes ne
 same findings: an injected finding can steer what the amended SPEC asks for. The floor holds that the intent,
 the scope and every earlier criterion are line for line equal to the archived SPEC (the `##` heading lines and
 trailing blank lines aside), that at least one criterion is added, and that it happens once per run while the
-run's `SPEC.a1.md` stays on disk; the added criteria are named in the commit message and `RUN-REPORT.md`. (7) The **fix task** channel (7.34.0): a
+run's `SPEC.a1.md` stays on disk; the added criteria are named in the commit message and `RUN-REPORT.md`. (7) The **fix task** channel (7.35.0): a
 `/pharn-loop --fix` run builds from a hosted service's match of a production error. Its strings pass a closed schema
 and reach the model only inside the SPEC's fence, but a value inside its grammar can still be worded to steer the
 model, and the facts themselves (the class, the frames, the commit) are never checked as true. The floor holds the
