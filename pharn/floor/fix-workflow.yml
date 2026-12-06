@@ -1,0 +1,144 @@
+# PHARN fix workflow — a TEMPLATE (pharn/floor/fix-workflow.yml, added in PHARN 7.35.0, CORE-537).
+#
+# COPY IT BY HAND. pharn-cli installs this file below pharn/ and never writes into .github/: an installer that can add
+# a workflow could run code in your CI. From your project root:
+#
+#   mkdir -p .github/workflows && cp pharn/floor/fix-workflow.yml .github/workflows/pharn-fix.yml
+#
+# STATUS: UNMEASURED. No dispatch of this workflow has run yet. It needs the pharn.dev route that serves a fix task
+# (pharn-app CORE-508, not live) and `/pharn-loop --fix <task-file>` (CORE-655). CORE-536 makes the first headless run.
+#
+# WHAT IT DOES, for one incident id (the one input), in three jobs:
+#   fetch    no model. Checks the id (^[A-Za-z0-9_-]{1,64}$) and that the run is on the default branch, before any
+#            network call; stops if origin already has this incident's pharn-loop/ branch; then fetches the fix task
+#            from pharn.dev with the job's OIDC token and hands it on as a file, with build-ref.json: the ref and commit
+#            every job builds on, beside the task's production commit (the loop builds on that commit, never on the
+#            production commit).
+#   fix      the model. `/pharn-loop --fix <task file>` headless with your model key. This job holds no permission
+#            that can write to the repository, no id-token permission, no persisted git credential and no GitHub
+#            token in any environment. On a GitHub-hosted runner a process can read what the runner holds for its own
+#            job, so the `permissions:` block is the bound that matters: any token reachable here can only read.
+#   publish  no model. Pushes the green branch and opens a DRAFT pull request (pharn/floor/loop-publish.mjs, run from
+#            this job's own checkout of the default branch, never from the model's branch), only when the run's feature
+#            is this incident's slug.
+#
+# ONE MODEL RUN PER INCIDENT. The concurrency group runs one dispatch per incident at a time and never cancels the
+# running one; GitHub keeps at most one waiting run per group (a newer dispatch replaces a waiting one). A queued second
+# dispatch stops in job `fetch` once the first has pushed its branch, before any model runs. A first run that ended
+# blocked pushed no branch, so a later dispatch retries.
+#
+# SETUP: a repository secret ANTHROPIC_API_KEY (a team may switch the step to CLAUDE_CODE_OAUTH_TOKEN instead), and
+# Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests". A pull request opened with
+# the job token starts no workflow run of its own (GitHub's rule): run your checks on the draft by hand or by a push.
+# Claude Code is pinned below; update it deliberately. A global npm install is not pinned by a lockfile.
+# Every action is pinned to a full commit sha.
+
+name: pharn-fix
+
+on:
+  workflow_dispatch:
+    inputs:
+      incident:
+        description: The pharn.dev incident id (letters, digits, _ and -, at most 64)
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: pharn-fix-${{ inputs.incident }}
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      # The default persist-credentials keeps a read-only token for `git ls-remote origin`; this job runs no model.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - name: Check the incident and the ref, then fetch the fix task
+        env:
+          PHARN_INCIDENT: ${{ inputs.incident }}
+          PHARN_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: node pharn/floor/fix-workflow.mjs --fetch --out "$RUNNER_TEMP/pharn-fix-task"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pharn-fix-task
+          path: ${{ runner.temp }}/pharn-fix-task
+          if-no-files-found: error
+          retention-days: 7
+
+  fix:
+    needs: fetch
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pharn-fix-task
+          path: pharn/.run/fix-workflow
+      - name: Install the project's dependencies (edit for your project)
+        if: hashFiles('package-lock.json') != ''
+        run: npm ci
+      - name: Set the identity of the loop's commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: Install Claude Code (pinned; update deliberately)
+        run: npm install --global @anthropic-ai/claude-code@2.1.333
+      # The task reaches the loop as a fixed file path, never as content on a command line.
+      - name: Run the fix loop
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: claude -p "/pharn-loop --fix pharn/.run/fix-workflow/task.json" --permission-mode auto
+      - name: Hand the green branch to the publish job
+        env:
+          PHARN_INCIDENT: ${{ inputs.incident }}
+        run: node pharn/floor/fix-workflow.mjs --handoff --out "$RUNNER_TEMP/pharn-fix-handoff"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pharn-fix-handoff
+          path: ${{ runner.temp }}/pharn-fix-handoff
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: fix
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pharn-fix-handoff
+          path: ${{ runner.temp }}/pharn-fix-handoff
+      - name: Publish the green branch as a draft pull request
+        env:
+          PHARN_INCIDENT: ${{ inputs.incident }}
+          GH_TOKEN: ${{ github.token }}
+        run: node pharn/floor/fix-workflow.mjs --publish --from "$RUNNER_TEMP/pharn-fix-handoff" --worktree "$RUNNER_TEMP/pharn-fix-publish"
