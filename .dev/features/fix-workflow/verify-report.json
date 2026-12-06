@@ -1,0 +1,26 @@
+{
+  "feature": "fix-workflow",
+  "gates": {
+    "format:check": 0,
+    "instruction-growth": 0,
+    "lint": 0,
+    "lint:md": 0,
+    "reconcile": 0,
+    "test": 0,
+    "validate": 0
+  },
+  "verdict": "PASS",
+  "failing_gates": [],
+  "gate_run": {
+    "stamp_sha256": "52c1ab7b8891a265bf9ab148bce4879748a9fa7252a9c90eb845b67b2ad7f4af",
+    "source": "explicit",
+    "fingerprint": {
+      "algo": "worktree-fingerprint/3+sha256",
+      "final": "839d2e4ee43017f75c3957c0ff0cada50f6fa4d4dc377e13f6bafbf8f370ef5e"
+    }
+  },
+  "verifiers": {
+    "registered": 0,
+    "findings": []
+  }
+}
