@@ -111,6 +111,15 @@ memory, is an agent operating on hostile input. The concrete surface:
     byte, opens the pull request as a draft with no option to turn that off, never merges, never force-pushes,
     never creates a label, and refuses while any PHARN run marker is present. Its refusal inside a Claude Code
     session (`CLAUDECODE` set) catches accidents only. The person who reviews the draft is the gate.
+12. **the fix task** (`/pharn-loop --fix <task-file>`, 7.34.0) — a JSON file from a hosted service whose strings
+    come from a stack trace in somebody's production, one step further from the user than the prose `/pharn-spec`
+    structures. `pharn/floor/fix-task.mjs --intake` checks it against a closed schema before any model step: every
+    field has a fixed grammar, and no string may hold a backtick, a backslash or a line break, so no value can
+    close the SPEC's fence or start a line in it. The model's only view of its content is the fenced block the
+    floor renders into the SPEC; the fix part tells it never to read the file, which is advisory. A task string
+    can still steer a model in words inside its grammar (a function name, say), and so steer which code the run
+    changes. The commit names only an id inside the incident grammar, the run commits only to a local branch, and
+    a person decides at merge (`pharn/LIMITS.md §12`).
 
 ---
 
@@ -130,6 +139,7 @@ Every answer reduces to the floor (P0) or is labeled a limit (`pharn/LIMITS.md`)
 | user-installed skill    | Enumerated deterministically, then fed to three stages as untrusted DATA. **Partial bound only:** for a lens whose `pharn/floor/lens-scanner-map.json` entry names a scanner, that scanner's MATCH is a regex verdict a skill cannot erase — but that covers only that it matched, never that the lens REPORTS it, and it does not exist at all for the scanner-less entries (read that membership from the map, not from here). See `.claude/commands/pharn-review.md` Step 3b | enum/regex — **ENUMERATION ONLY** (`scan-installed-skills.mjs`; its catalogue `catalogue-installed-skills.mjs` shares the discovery), and it **GATES NOTHING**: no proceed/stop/scope in any stage reads its output. **No primitive is specified or planned for this row** |
 | project SPEC template   | one fixed path, never read from config — a configurable pointer would itself be unguarded, agent-writable state; `check-spec.mjs` validates a MINIMUM shape before printing its reference and never authenticates the guidance text | pre-write hook — `protect-trusted-paths.cjs` denies it by path, whether or not the file exists, on `Write`/`Edit`/`MultiEdit`/`NotebookEdit` only. A `Bash` write reaches it and is detected only inside a build's anchor-to-verify window, which opens after `/pharn-spec` ran, and only for a non-adversarial writer on a file that is not git-ignored (`pharn/LIMITS.md §1d`, §6). A change landed by a merge, a pull or a human editor is obeyed as-is |
 | plan as write-scope input | the setter refuses a plan naming the control surface, a CI workflow or a git hooks directory and, in an installed project, PHARN's installed files; both write guards then enforce the scope it emits | enum/regex membership in a setter run through `Bash` — an opt-in, a forged record or a `Bash` write passes it (`pharn/LIMITS.md §6`). Hook managers configured elsewhere, files a workflow or hook runs from elsewhere, and `package.json` scripts are not refused; a changed gate command is at most detected, by the AC lock's pin (`pharn/LIMITS.md §9`) |
+| fix task | the task is checked against a closed schema before any model step and enters the SPEC only as a floor-rendered fence; the closeout re-checks the task copy, its witness and the SPEC's `incident:` line before it writes `Pharn-Incident: <id>` | enum/regex — the schema and the incident grammar (`fix-task.mjs --intake`, `--check-spec`). The witness is run-writable state under `pharn/.run/`, so its agreement with the copy is never provenance, and that a model never reads the task file is advisory (`pharn/LIMITS.md §12`) |
 
 ---
 
@@ -240,7 +250,13 @@ Since 7.10.0 the supervisor may decide `amend-spec`, and `/pharn-spec` writes ne
 same findings: an injected finding can steer what the amended SPEC asks for. The floor holds that the intent,
 the scope and every earlier criterion are line for line equal to the archived SPEC (the `##` heading lines and
 trailing blank lines aside), that at least one criterion is added, and that it happens once per run while the
-run's `SPEC.a1.md` stays on disk; the added criteria are named in the commit message and `RUN-REPORT.md`. The quantifier is corrected in the heading
+run's `SPEC.a1.md` stays on disk; the added criteria are named in the commit message and `RUN-REPORT.md`. (7) The **fix task** channel (7.34.0): a
+`/pharn-loop --fix` run builds from a hosted service's match of a production error. Its strings pass a closed schema
+and reach the model only inside the SPEC's fence, but a value inside its grammar can still be worded to steer the
+model, and the facts themselves (the class, the frames, the commit) are never checked as true. The floor holds the
+shape, the id, the fence, and that AC-1's test failed before the build with a message naming the task's class and
+frame-1 file; it does not hold that the change fixes the production error, and a test can print the class and the
+frame itself (`pharn/LIMITS.md §12`). The quantifier is corrected in the heading
 rather than contradicted by a paragraph beneath it: an unchanged "the one residual" would have left
 a false quantifier standing above text that disagrees with it. It is replaced by an OPEN form rather
 than by a new count — "two" would be exactly as brittle as "one" the day a third is found, and
