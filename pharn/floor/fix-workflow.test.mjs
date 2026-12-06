@@ -769,6 +769,7 @@ function greenDoc(over = {}) {
     freshness: "FRESH",
     excluded_gates: null,
     known_risk: null,
+    incident: ID, // 7.35.0 (CORE-655): a green fix run's closeout names its checked incident
     left_dirty: null,
     branch: BRANCH,
     commit: "c".repeat(40),

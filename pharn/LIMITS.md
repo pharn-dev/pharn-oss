@@ -98,6 +98,11 @@ but the gate's integrity here rests on _who may write the enum field_, and in pu
   floor holds the intent, the scope and every earlier criterion line for line equal to the archived SPEC (the `##`
   heading lines and trailing blank lines aside) and names the added criteria in the commit; it does not hold that the added criteria are right, and the
   run's approval stays a model's (this section's residual), never a person's.
+- **A fix run (7.35.0)** is a model-approved quick run built from a hosted service's fix task: the model approves
+  the SPEC the floor's fragments went into, and the run's approval stays a model's (this section's residual). The
+  floor adds that the SPEC holds the witnessed incident, the rendered fragments and AC-1's fixed line
+  (`fix-task.mjs --check-spec`, at the spec stage and again at the closeout), and that the commit's
+  `Pharn-Incident:` trailer names that id; what the trailer does not say is in §12.
 
 A related bound on the same checker: a valid AC grammar means the AC is PHRASED testably — not that
 any test exists, runs, or passes. That bound is `check-spec.mjs`'s, not the pipeline's: for a
@@ -953,3 +958,32 @@ that points elsewhere.
     no tag of its own.
 - **Backstop:** pharn-cli refuses a draft or prerelease, a tag that does not match `v<X.Y.Z>`, and a tagged tree
   whose root `SKILLS_VERSION` differs from the tag (pharn-cli `src/lib/release.ts`, `src/lib/repo.ts`).
+
+---
+
+## 12. An unattended fix run proves a red reproduction, not a fix
+
+`/pharn-loop --fix <task-file>` (7.35.0) commits a green quick run whose last commit paragraph is
+`Pharn-Incident: <id>` and the agent trailer. What a green fix run checked: the task passed the closed schema at
+`pharn/floor/fix-task.mjs --intake` before any model step; the approved SPEC holds the witnessed incident, the
+floor-rendered fragments and AC-1's fixed line; AC-1's test failed before the build with a message naming the
+task's error class and a frame in its frame-1 file (`check-red-run.mjs --verdict`; otherwise the run stops
+`blocked: no-red-reproduction`); every criterion passed after it; and at the closeout the task copy, its witness
+and the SPEC's `incident:` line still agree.
+
+- **Struck claim:** "a commit with `Pharn-Incident: <id>` fixes that production incident."
+- **True statement:** the trailer says which incident the run was for, and that its regression test failed for
+  the reported reason before the build and passed after. It does not say the change fixes the production error.
+- **Bounds.**
+  - The task's facts are not checked as true. They are the hosted service's match, read as data, and nothing
+    proves the task came from that service.
+  - The reason check matches the class and the file, not the line: a run builds on its checkout, not on the
+    production commit. It catches accidents, not an adversary: the test's own code can print the class and a
+    frame in the file.
+  - The witness, the copy and the SPEC are run-writable state under `pharn/.run/` and `pharn/features/`. Their
+    agreement is string equality, never provenance, and a `Bash` write reaches all of them (§6).
+  - That the model never reads the task file is the fix part's instruction (advisory); the Read tool reaches it.
+  - No live, model-driven fix run had happened when this shipped. How often a model finds an input that reaches
+    the reported frame is measured by CORE-536 (headless-fix-e2e).
+- **Backstop:** the run commits only to a local `pharn-loop/` branch and merges nothing; `loop-publish.mjs` opens
+  a pull request only as a draft. A person decides at merge.

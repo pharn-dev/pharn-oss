@@ -15,8 +15,8 @@
 //   bootstrap (4) → `ac-tests-lock.mjs --check <name> --require-red-run --allow-bootstrap`       → READY bootstrap
 //   legacy    (3) → no AC ids, nothing to test first; an AC-TESTS.md or a lock present is RED      → NOT-APPLICABLE
 // In both non-legacy branches the lock's recorded `mode` must MATCH the SPEC's (`lock-mode-mismatch`): a test-first
-// lock's own `--check` never reads SPEC.md, so without it a SPEC re-approved as test-infra beside an old test-first
-// lock read `READY bootstrap` (grill G1).
+// lock's own `--check` reads SPEC.md only for its `incident:` line (7.29.0, `fixReds`), never its kind, so without it a
+// SPEC re-approved as test-infra beside an old test-first lock read `READY bootstrap` (grill G1).
 // A test-first lock must also carry the test-infrastructure pin (6.20.0, schema `ac-tests-lock/3`): a `/2` or `/1`
 // lock that the lock script checks GREEN is `lock-red` here, BEFORE the build, because /pharn-verify's AC gate would
 // fail it as `test-infra-unpinned` after one — when re-running /pharn-test means setting the build aside.
@@ -144,7 +144,8 @@ const unusable = (detail, child = null) => ({ code: 2, token: "UNUSABLE", reason
 
 /** The lock's recorded mode: `test-first` for an `ac-tests-lock/1` lock (it had no other), else its `mode` field;
  *  `null` when the file is not a JSON object (the lock script then says `lock-unusable`). Read only to compare with
- *  the SPEC's mode — REVIEW G1: a test-first lock's own `--check` never reads SPEC.md, so a SPEC re-approved as
+ *  the SPEC's mode — REVIEW G1: a test-first lock's own `--check` reads SPEC.md only for its `incident:` line (7.29.0
+ *  `fixReds`), never its kind, so a SPEC re-approved as
  *  `test-infra` beside an old test-first lock would otherwise pass the bootstrap branch. */
 function lockModeOf(path) {
   let v;

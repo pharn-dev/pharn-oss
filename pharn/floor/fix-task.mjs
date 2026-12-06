@@ -3,8 +3,10 @@
 // SPEC fragments a fix SPEC must hold, and check that a SPEC holds them. Every decision is fix-task-core.mjs's; this file
 // reads and writes files and prints. Contract: pharn/pharn-contracts/fix-task.md.
 //
-// NO COMMAND INVOKES THIS YET: `/pharn-loop --fix <task-file>` is CORE-534b. Until it lands this CLI is shipped, tested
-// and run only by a person.
+// ITS CALLERS (7.35.0, CORE-655): `/pharn-loop --fix <task-file>` runs `--intake` at entry (before any model reads the
+// task) and `--witness` after the snapshot (.claude/commands/pharn-loop-fix.md); `/pharn-spec --quick --model-approve`
+// prints `--render` into the SPEC and runs `--check-spec` (Step 3's fix-task paragraph); loop-closeout.mjs
+// `fixIncident` runs `--check-spec` again before it writes the `Pharn-Incident:` trailer. A person can still run it.
 //
 //   node pharn/floor/fix-task.mjs --intake
 //     The task's PATH is read from `pharn/.run/fix-task/path.txt` (PATH_FILE) — written with the Write tool, so no path
@@ -17,7 +19,8 @@
 //     removed first, so a refused intake leaves none.
 //   node pharn/floor/fix-task.mjs --witness --feature <name>
 //     <name> must be the staged task's slug or that slug plus `-<n>`. Refuses when a witness already exists (never
-//     overwrites). Writes the copy to an exclusive temporary sibling, then `fix-witness.json`
+//     overwrites) — except a retry of the same task (7.35.0): the witness checks, the staged bytes match its sha256 and
+//     `pharn/features/<name>` does not exist yet, so the staged copy is consumed and the run is bound as before. Writes the copy to an exclusive temporary sibling, then `fix-witness.json`
 //     `{schema: "fix-witness/1", incident, sha256}` (exclusive create), then renames the copy to `fix-task.json` and
 //     removes STAGED. A witness that cannot be created (an overlapping run made one: `witness-exists`) or written
 //     (removed again: `write-refused`) leaves the copy unchanged and STAGED in place. A crash between the witness and the
@@ -215,11 +218,27 @@ function intake(root) {
   return 0;
 }
 
+/** 7.35.0 (CORE-655, CodeRabbit PR #530) — `<name>` already has a witness. A run that stopped before its feature
+ *  directory existed (S15, S15b, an entry gate…) leaves its witness, and `feature-name.mjs --fresh` picks the same name
+ *  on the retry. So the SAME task is a retry: the witness checks (readWitnessed `ok`), the staged bytes hash to its
+ *  sha256 and `pharn/features/<name>` does not exist → the staged copy is consumed and the run is bound, exit 0. Any
+ *  other case — another task, a bad witness, no staged copy, a feature directory — stays `witness-exists`. */
+function retried(root, name) {
+  const w = readWitnessed(root, name);
+  const s = readRegular(join(root, STAGED), MAX_TASK_BYTES);
+  contained(root, join("pharn", "features", name));
+  const same = w.state === "ok" && s.state === "ok" && createHash("sha256").update(s.buf).digest("hex") === w.sha256;
+  if (!same || lstatOrNull(join(root, "pharn", "features", name))) return refused(["witness-exists"]);
+  removeLeaf(root, STAGED);
+  out(`fix-task: WITNESSED incident=${w.incident} feature=${name}`);
+  return 0;
+}
+
 function witness(root, name, io) {
   const dir = runDirOf(name);
   contained(root, join(dir, WITNESS_FILE));
-  if (lstatOrNull(join(root, dir, WITNESS_FILE))) return refused(["witness-exists"]);
   contained(root, STAGED);
+  if (lstatOrNull(join(root, dir, WITNESS_FILE))) return retried(root, name);
   const s = readRegular(join(root, STAGED), MAX_TASK_BYTES);
   if (s.state === "absent") return refused(["no-staged-task"]);
   if (s.state !== "ok") return refused(["task-not-regular"]);

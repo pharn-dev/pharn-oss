@@ -10,7 +10,8 @@
 // A DETERMINISTIC VIEW over artifacts that already exist. Every line is derived by this code; no line is
 // authored by a model. It ANNOTATES a run and GATES NOTHING — no proceed/stop in any command reads it,
 // and `/pharn-loop`'s Step 6c commit stays gated on a green stop (`STOP_GREEN`, or `STOP_GREEN_QUICK` under
-// `--quick`, whose run renders no report at all — 6.28.0) and the decision re-derivation alone (fix #3). "The run
+// `--quick`, whose run renders no report at all — 6.28.0 — except a `--fix` run, whose report names its incident —
+// 7.35.0) and the decision re-derivation alone (fix #3). "The run
 // report says the change is fine" is not a sentence this file can support.
 //
 // ── THREE BOUNDS, each one a thing a reader would otherwise assume ───────────────────────────────────
@@ -124,7 +125,9 @@ import { DEFAULT_BASE as MARKERS_DEFAULT_BASE } from "./mark-phase.mjs";
 import { verdictApplicability, APPLICABILITY, runMode } from "./ship-outcome-core.mjs";
 import { handoffSections, HANDOFF_SECTIONS } from "./loop-record-core.mjs";
 import { pathsFromPlanFiles } from "./plan-files-core.mjs";
-import { NEEDS_PERSON_SECTION, specSectionLines } from "./spec-template-core.mjs";
+import { NEEDS_PERSON_SECTION, specIncident, specSectionLines } from "./spec-template-core.mjs";
+import { readWitnessed } from "./fix-task-core.mjs";
+import { loopModeOf } from "./loop-mode-core.mjs";
 import { quoteData, dataText } from "./quote-core.mjs";
 import { MEMBERSHIP_METHOD, MEMBERSHIP_METHOD_V1 } from "./run-window-core.mjs";
 import { reconcileDetailLines, RECONCILE_GATE_ID } from "./reconcile-detail-core.mjs";
@@ -152,6 +155,7 @@ const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
  *  suite (L36: a per-member presence set is satisfied by a variant spelling; closure is what fails). */
 export const SECTIONS = Object.freeze([
   "## Outcome",
+  "## Incident",
   "## Needs a person",
   "## Known risk",
   "## SPEC amendment",
@@ -820,6 +824,39 @@ function isQuickShip(cost) {
   return Boolean(cost) && cost.command === SHIP_COMMAND && Array.isArray(cost.markers) && runMode(cost.markers) === "quick";
 }
 
+/** Is this a QUICK `/pharn-loop` run's report (7.35.0, CORE-655)? A quick loop run renders a report only when it is a
+ *  fix run. The loop's run-start marker carries no mode, so the mode is the ONE loop-mode reading check-loop.mjs
+ *  decides by (loop-mode-core.mjs `loopModeOf`: the SPEC's pinned `spec_kind: quick`; every doubt reads full, L35) —
+ *  never inferred from which artifacts exist (L6). */
+function isQuickLoop(cost, dir) {
+  return Boolean(cost) && cost.command === "/pharn-loop" && loopModeOf(dir) === "quick";
+}
+
+/** `## Incident` (7.35.0, CORE-655 loop-fix-wiring): the incident a `/pharn-loop --fix` run worked on, named only when
+ *  the SPEC's `incident:` line (spec-template-core.mjs `specIncident`) and the run's witnessed fix task (fix-task-core.mjs
+ *  `readWitnessed`: the witness, the copy's sha256, the schema and the slug re-checked) agree. The id is inside
+ *  INCIDENT_ID_RE, so it is rendered inline; no other task value is printed here (P2). Fixed sentences only. Annotates;
+ *  gates nothing — the closeout's own check decides the commit. An I/O error while reading the run's copy propagates,
+ *  as readWitnessed documents (a crash, never a section that names an incident). */
+function incidentSection(repo, name, specText) {
+  const inc = specText === null ? { present: false, valid: true, id: null } : specIncident(specText);
+  const w = readWitnessed(repo, name);
+  if (!inc.present && w.state === "absent")
+    return "None — not a fix run: the SPEC has no `incident:` line and the run witnessed no fix task.";
+  if (w.state === "absent") return na("the SPEC has an `incident:` line but the run witnessed no fix task, so no incident is named");
+  if (w.state !== "ok") return na(`the run's witnessed fix task does not check (${w.code}), so no incident is named`);
+  if (!inc.present || !inc.valid || inc.id !== w.incident) {
+    return na("the SPEC's `incident:` line does not name the witnessed incident, so no incident is named");
+  }
+  return [
+    `Fix run for incident \`${w.incident}\`: the SPEC's \`incident:\` line and the run's witnessed fix task both name it.`,
+    `A green commit from this run ends with the trailer \`Pharn-Incident: ${w.incident}\`; a stop that is not green commits`,
+    "nothing. **The task's facts are not checked as true** — they are the hosted service's match, read as data. What the",
+    "run checks is that AC-1's regression test failed before the build with a message naming the task's error class and",
+    "a frame in its frame-1 file, not that the change fixes the production error. A person decides at merge.",
+  ].join("\n");
+}
+
 /** 7.1.0 (loop-isolation-stop) — the run's Step 1a isolation witness text, read once through an O_NOFOLLOW descriptor
  *  (a link is never followed), capped; null when absent, a link, not a regular file or unreadable. */
 function readWitnessText(path) {
@@ -854,7 +891,7 @@ export function isolationVerdictLine(repo, name, cost) {
   return `- ${isolationLine(rec, name)}`;
 }
 
-function verdictsSection({ verify, regress, cost, stale = false, isolation = null }) {
+function verdictsSection({ verify, regress, cost, stale = false, isolation = null, quickLoop = false, quickUnbound = false }) {
   const iters = cost && cost.outcome && cost.outcome.iterations;
   const label = typeof iters === "number" ? `iteration ${iters} (final)` : "the final iteration";
   const out = [
@@ -892,6 +929,16 @@ function verdictsSection({ verify, regress, cost, stale = false, isolation = nul
   // whether a report happens to exist (L6) — the same discipline `outcome.source` already gets above.
   if (isQuickShip(cost)) {
     out.push("- regress: not part of this run: a quick `/pharn-ship` run starts no `/pharn-regress`");
+  } else if (quickLoop) {
+    // 7.35.0 (CORE-655): a quick `/pharn-loop` run (a fix run is one) skips regress's base-and-head comparison, so a
+    // regression-report.json on disk is never this run's comparison — the same rule as the quick ship above.
+    out.push("- regress: not part of this run: a quick `/pharn-loop` run starts no `/pharn-regress`");
+  } else if (quickUnbound) {
+    // CodeRabbit, PR #530: with no current ledger the command is unknown, but a quick SPEC's run — ship or loop — skips
+    // regress's base-and-head comparison either way, so a regression-report.json on disk is never shown as its verdict.
+    out.push(
+      `- regress: ${na("no current ledger binds a regression-report.json to this run, and a quick SPEC's run skips the comparison")}`
+    );
   } else if (!regress) {
     out.push(`- regress: ${na("no regression-report.json — the run stopped before a regress, or it was blocked")}`);
   } else {
@@ -1354,6 +1401,7 @@ export function renderRunReport(name, opts = {}) {
 
   const bodyBySection = {
     "## Outcome": outcomeSection(cost, staleReason),
+    "## Incident": incidentSection(repo, name, specText),
     "## Needs a person": needsPersonSection(specText),
     "## Known risk": knownRiskSection(dir, staleReason ? null : cost),
     "## SPEC amendment": specAmendSection(dir, staleReason ? null : cost),
@@ -1367,6 +1415,8 @@ export function renderRunReport(name, opts = {}) {
       cost: staleReason ? null : cost,
       stale: Boolean(staleReason),
       isolation: isolationVerdictLine(repo, name, cost),
+      quickLoop: isQuickLoop(staleReason ? null : cost, dir),
+      quickUnbound: (staleReason !== null || !cost) && loopModeOf(dir) === "quick",
     }),
     "## Briefing": briefingSection({ dir, cost: staleReason ? null : cost }),
     "## What the run ran into": handoffSection(loopText, cost),

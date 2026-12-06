@@ -1928,6 +1928,8 @@ const STUCK_POINTS = [
   { id: "S16", blocked: "grill-escalation" }, // 7.7.0: triage escalated; since 7.9.0, and the supervisor decided stop
   { id: "S17", blocked: "supervisor-red" }, // 7.9.0: no supervisor decision passed supervisor.mjs check
   { id: "S18", blocked: "spec-amend-red" }, // 7.10.0: a line of the amend-spec branch exited non-zero
+  { id: "S19", blocked: "fix-task-invalid" }, // 7.35.0 (CORE-655): a --fix run's fix-task.mjs --intake or --witness refused
+  { id: "S20", blocked: "no-red-reproduction" }, // 7.35.0 (CORE-655): a --fix run's check-red-run.mjs --verdict exited 1
 ];
 // The one non-member spelling the closure admits: the command's own placeholder in generic prose.
 const BLOCKED_PLACEHOLDER = "<id>";
@@ -1941,6 +1943,7 @@ const COMMIT_OUTCOMES = [
   "not committed: branch failed",
   "not committed: stage failed",
   "not committed: commit failed",
+  "not committed: incident unverifiable", // 7.35.0 (CORE-655): a fix run's task, witness and SPEC do not agree
 ];
 
 // 6.58.0 (loop-no-prompts): `ExitPlanMode` joined the set — it is the tool behind the observed ask (a /pharn-loop run in
@@ -2026,7 +2029,7 @@ function forbiddenGitOffenders(body) {
 }
 
 test("✧ L34 — the /pharn-loop sets are non-empty and well-formed (the rules below cannot pass vacuously)", () => {
-  assert.equal(STUCK_POINTS.length, 24, "the stuck-point table is S1–S18 plus S6b, S6c, S9b, S14b, S14c and S15b");
+  assert.equal(STUCK_POINTS.length, 26, "the stuck-point table is S1–S20 plus S6b, S6c, S9b, S14b, S14c and S15b");
   assert.equal(new Set(STUCK_POINTS.map((s) => s.id)).size, STUCK_POINTS.length, "duplicate stuck-point id");
   assert.ok(COMMIT_OUTCOMES.length > 0, "the commit-outcome set is empty");
   assert.ok(fencedLines(commandBody(LOOP_FILE)).length > 0, `found no fenced lines in ${LOOP_FILE} — the fence scan broke`);
@@ -2102,7 +2105,7 @@ test("✧ 7.18.1 — /pharn-loop's stuck-point table is compact, behind one pret
   assert.match(compactTableOffenders(paddedRow).join("\n"), /table line 11 carries column padding: \| S7 {3}\|/);
   const droppedRow = live.replace(/\n\| S8 \|[^\n]*/, "");
   assert.notEqual(droppedRow, live, "anchor (L60): the S8 row was found");
-  assert.match(compactTableOffenders(droppedRow).join("\n"), /the table has 25 lines, expected 26/);
+  assert.match(compactTableOffenders(droppedRow).join("\n"), /the table has 27 lines, expected 28/);
   const renamed = live.replace(STUCK_TABLE_HEADING, "## Step 2 — The table");
   assert.deepEqual(compactTableOffenders(renamed), [`no line starts with "${STUCK_TABLE_HEADING}"`]);
 });
@@ -5747,12 +5750,17 @@ const COMMAND_BYTE_CEILINGS = Object.freeze({
   // measured, 1,626 over 82,944; raised by the rule (+10%, up to a multiple of 512).
   // loop-command-sections (7.18.1): the stuck-point table lost its column padding — 82,785 bytes measured (was 90,340);
   // the row went DOWN by the rule (+10%, up to a multiple of 512).
-  "pharn-loop.md": 91136,
+  // loop-fix-wiring (7.35.0, CORE-655): the `## Fix mode` pointer, the `--fix` entry line, the S19/S20 rows and four
+  // grants — 91,147 bytes measured, 11 over 91,136; raised by the rule (+10%, up to a multiple of 512).
+  "pharn-loop.md": 100352,
   // loop-isolation-stop (7.1.0): Step 6b's `isolation` capture rule, the Step 7 line and one claims bullet — 35,042
   // bytes measured, 226 over 34,816; raised by the rule (+10%, up to a multiple of 512).
   // loop-supervisor (7.9.0): Step 6b's Known risk section, the Step 7 known-risk bullet, the supervised honest line and
   // one claims bullet — 39,388 bytes measured, 476 over 38,912; raised by the rule (+10%, up to a multiple of 512).
-  "pharn-loop-close.md": 43520,
+  // loop-fix-wiring (7.35.0, CORE-655): Step 6c's fix-run incident check, `incident unverifiable` in Step 6d and Step 7,
+  // the incident bullet and one claims bullet — 45,087 bytes measured, 1,567 over 43,520; raised by the rule.
+  "pharn-loop-close.md": 49664,
+  "pharn-loop-fix.md": 8704, // 7.35.0 loop-fix-wiring (CORE-655): 7,903 B measured + 10% → next 512 (new)
   "pharn-loop-quick.md": 12288,
   "pharn-memory-promote.md": 27648,
   // loop-scope-hardening (6.61.0): one `## Files` sentence (fenced code; PHARN's own files refused in an install) —
@@ -5782,7 +5790,9 @@ const COMMAND_BYTE_CEILINGS = Object.freeze({
   "pharn-ship-stages.md": 36864,
   // spec-unscopable-criteria (7.4.0): the unscopable-criteria check — one pinned line, the Step 4 gap, the Step 4a
   // move and one claims bullet — 29,472 bytes measured; 29,472 × 1.1 → 32,768.
-  "pharn-spec.md": 32768,
+  // loop-fix-wiring (7.35.0, CORE-655): Step 3's fix-task paragraph (the render line and the --check-spec rule) and the
+  // `--quick` pointer to it — 33,615 bytes measured, 847 over 32,768; raised by the rule (+10%, up to a multiple of 512).
+  "pharn-spec.md": 37376,
   // fix-task-floor (7.29.0, CORE-534a): Step 5's fix-reason dispositions and the lock schema line — 25,260 B measured
   "pharn-test.md": 28160, // + 10% → next 512 (was 25088; 7.2.0 ac-tests-style-gate (#409): 22,523 B measured)
   "pharn-supervise.md": 9216, // 7.9.0 loop-supervisor: 7,965 B measured + 10% → next 512 (new)
@@ -6562,7 +6572,7 @@ test("PLAN_DELETION_WIRING — the deletion line sits once, fenced, in /pharn-bu
 // granted whole: the Skill grants are DERIVED too — one `Skill(<name> *)` per command the loop runs in its own turn
 // through the Skill tool (LOOP_SKILL_COMMANDS), equal both ways (L36). A bare `Skill` pre-approved every skill that
 // declares its own `allowed-tools` (measured: .dev/features/loop-grant-seam-skill/PROBE.md).
-const LOOP_RUN_FILES = ["pharn-loop.md", "pharn-loop-quick.md", "pharn-loop-close.md", "pharn-grill.md"];
+const LOOP_RUN_FILES = ["pharn-loop.md", "pharn-loop-quick.md", "pharn-loop-fix.md", "pharn-loop-close.md", "pharn-grill.md"];
 const LOOP_INLINE_STAGE_FILES = [
   "pharn-spec.md",
   "pharn-plan.md",
@@ -7087,7 +7097,7 @@ test("✧ 7.10.0 (L65) — no command's writes: names an `.a1` amend name; only 
 // characters, whitespace folded (one correct sentence wraps "exit\n`6`"). Bound (P0): it collects these two stems
 // only; a sentence that routes a `finish` read in other words is not seen.
 const FINISH_READ_STEMS = Object.freeze(["`finish` printed", "its `finish` read"]);
-const LOOP_PART_FILES = Object.freeze([LOOP_FILE, "pharn-loop-quick.md", "pharn-loop-close.md"]);
+const LOOP_PART_FILES = Object.freeze([LOOP_FILE, "pharn-loop-quick.md", "pharn-loop-fix.md", "pharn-loop-close.md"]);
 
 function finishReadSentences(text) {
   const flat = String(text).replace(/\s+/g, " ");

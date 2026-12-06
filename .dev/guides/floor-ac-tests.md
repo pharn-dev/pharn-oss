@@ -83,8 +83,8 @@ come from the single code block this text was moved from, so the entry they name
 # gateResults (the stamp-bound parse testRecord uses). On GREEN the lock records red_run.fix {ac, incident, task_sha256,
 # messages_sha256} (/7; absent for every other SPEC); --check REDs an incident SPEC without it or naming another id, and
 # a fix on a SPEC without the line, so check-test-stage (lock-red) and the AC gate (ac-never-red) hold it. BOUND: R1 —
-# the test can print the class and a frame itself; reporter text can only add a RED (CORE-533 C8). No command writes
-# an incident SPEC until CORE-534b.
+# the test can print the class and a frame itself; reporter text can only add a RED (CORE-533 C8). Since 7.35.0
+# `/pharn-loop --fix` writes an incident SPEC; its red run failing this check stops `blocked: no-red-reproduction`.
 node pharn/floor/check-ac-tests.mjs <AC-TESTS.md> <SPEC.md> <PLAN.md> [--features-dir <dir>]
 node pharn/floor/check-ac-tests.mjs --spec <SPEC.md>
 node pharn/floor/ac-tests-lock.mjs (--write | --write-bootstrap) <name> [--base <features-dir>]

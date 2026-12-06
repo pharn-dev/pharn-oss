@@ -165,7 +165,7 @@ test("L36 CLOSURE: the rendered `##` headings equal SECTIONS exactly, both direc
   try {
     feature(root, "feat", { "cost.json": costJson(), "LOOP.md": LOOP_MD });
     const got = headings(renderRunReport("feat", { repo: root }));
-    assert.equal(SECTIONS.length, 11, "non-vacuity: the vocabulary must be non-empty"); // 11 since 7.10.0 (## SPEC amendment)
+    assert.equal(SECTIONS.length, 12, "non-vacuity: the vocabulary must be non-empty"); // 12 since 7.35.0 (## Incident)
     // Equality, not per-member presence: a variant spelling of ANY member fails here, which is the
     // whole point — a presence set is satisfied by the spelling its author was looking at.
     assert.deepEqual(got, [...SECTIONS]);
@@ -2922,6 +2922,121 @@ test("SPEC amendment: an archived decision without a usable reason shows the cri
     const body = amendBody(renderRunReport("feat", { repo: root }));
     assert.match(body, /^### AC-3$/m);
     assert.doesNotMatch(body, /Supervisor's reason/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// ── 7.35.0 (CORE-655, loop-fix-wiring): ## Incident and the quick-loop regress line ────────────────────────────────────
+
+const FIX_TASK_BYTES = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "test-fixtures", "fix-task", "valid.json"));
+const FIX_NAME = "fix-inc-7hq2";
+const incidentOf = (md) => md.slice(md.indexOf("## Incident"), md.indexOf("## Needs a person"));
+const fixSpec = (id) =>
+  `---\nspec_id: ${FIX_NAME}\nstate: Draft\nspec_content_hash: ""\n${id ? `incident: ${id}\n` : ""}---\n\n## Intent\n\nx\n`;
+/** The run's witnessed copy, as fix-task.mjs --witness writes it (the witness binds the copy's sha256 and id). */
+function witnessTask(root, name, bytes = FIX_TASK_BYTES) {
+  const dir = join(root, "pharn", ".run", "pharn-loop", name);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "fix-task.json"), bytes);
+  writeFileSync(join(dir, "fix-witness.json"), JSON.stringify({ schema: "fix-witness/1", incident: "inc_7Hq2", sha256: sha(bytes) }));
+}
+const QUICK_LOOP_MD = LOOP_MD.replace("decision: STOP_GREEN\n", "decision: STOP_GREEN_QUICK\nmode: quick\n");
+
+test("CORE-655 Incident: not a fix run says so; a witnessed task and a SPEC naming the same id name it inline, with the trailer", () => {
+  const root = scratch();
+  try {
+    feature(root, FIX_NAME, { "cost.json": costJson(), "LOOP.md": QUICK_LOOP_MD, "SPEC.md": fixSpec(null) });
+    assert.match(incidentOf(renderRunReport(FIX_NAME, { repo: root })), /None — not a fix run/);
+    feature(root, FIX_NAME, { "SPEC.md": fixSpec("inc_7Hq2") });
+    witnessTask(root, FIX_NAME);
+    const body = incidentOf(renderRunReport(FIX_NAME, { repo: root }));
+    assert.match(body, /^Fix run for incident `inc_7Hq2`/m);
+    assert.match(body, /`Pharn-Incident: inc_7Hq2`/);
+    assert.match(body, /not checked as true/);
+    assert.doesNotMatch(body, /acme\/shop|cartTotal|TypeError/, "no task value other than the checked id is printed");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("CORE-655 Incident: an incident line with no witness, a tampered copy, or a SPEC naming another id names no incident", () => {
+  const cases = [
+    { spec: fixSpec("inc_7Hq2"), witness: false, want: /witnessed no fix task/ },
+    {
+      spec: fixSpec("inc_7Hq2"),
+      witness: Buffer.from(FIX_TASK_BYTES.toString("utf8").replace("acme/shop", "acme/other")),
+      want: /does not check \(witness-mismatch\)/,
+    },
+    { spec: fixSpec("inc_other"), witness: true, want: /does not name the witnessed incident/ },
+    { spec: fixSpec(null), witness: true, want: /does not name the witnessed incident/ },
+  ];
+  for (const c of cases) {
+    const root = scratch();
+    try {
+      feature(root, FIX_NAME, { "cost.json": costJson(), "LOOP.md": QUICK_LOOP_MD, "SPEC.md": c.spec });
+      if (c.witness === true) witnessTask(root, FIX_NAME);
+      if (Buffer.isBuffer(c.witness)) {
+        witnessTask(root, FIX_NAME);
+        writeFileSync(join(root, "pharn", ".run", "pharn-loop", FIX_NAME, "fix-task.json"), c.witness);
+      }
+      const body = incidentOf(renderRunReport(FIX_NAME, { repo: root }));
+      assert.match(body, c.want, body);
+      assert.doesNotMatch(body, /^Fix run for incident/m);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
+});
+
+/** A templated SPEC whose pinned kind is `kind` (loop-mode-core.mjs `loopModeOf` reads the mode from it). */
+const kindSpec = (kind) =>
+  `---\nspec_id: feat\nstate: Approved\nspec_content_hash: ""\nspec_template: pharn-default@sha256:${"a".repeat(64)}\n` +
+  `spec_kind: ${kind}\n---\n\n## Intent\n\nx\n`;
+
+test("CORE-655 Verdicts: a quick /pharn-loop run (its SPEC's pinned kind) says regress is not part of the run, even with a regression-report.json on disk", () => {
+  const root = scratch();
+  try {
+    const regress = { verdict: "clean", regressions: [] };
+    feature(root, "feat", {
+      "cost.json": costJson(),
+      "LOOP.md": QUICK_LOOP_MD,
+      "SPEC.md": kindSpec("quick"),
+      "regression-report.json": regress,
+    });
+    const md = renderRunReport("feat", { repo: root });
+    assert.match(md, /^- regress: not part of this run: a quick `\/pharn-loop` run starts no `\/pharn-regress`$/m);
+    // The mode is loopModeOf's, never the record's: a `feature` SPEC, two kind lines, or no SPEC read full and the
+    // report is read — a LOOP.md that says `mode: quick` does not make a run quick.
+    for (const spec of [
+      kindSpec("feature"),
+      kindSpec("quick").replace("spec_kind: quick\n", "spec_kind: quick\nspec_kind: quick\n"),
+      null,
+    ]) {
+      feature(root, "feat", { "SPEC.md": spec ?? "" });
+      if (spec === null) rmSync(join(root, "pharn", "features", "feat", "SPEC.md"));
+      assert.doesNotMatch(renderRunReport("feat", { repo: root }), /a quick `\/pharn-loop` run/, String(spec));
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("CodeRabbit PR #530 Verdicts: a quick SPEC with no ledger never shows a regression-report.json on disk as this run's verdict", () => {
+  const root = scratch();
+  try {
+    feature(root, "feat", {
+      "SPEC.md": kindSpec("quick"),
+      "regression-report.json": { verdict: "clean", regressions: [] },
+    });
+    const md = renderRunReport("feat", { repo: root });
+    assert.match(md, /^- regress: .*no current ledger binds a regression-report\.json to this run/m);
+    assert.doesNotMatch(md, /regressions, quoted as DATA/, "the report on disk is not rendered as a verdict");
+    // Control: a feature SPEC with no ledger still reads the report on disk, as before.
+    feature(root, "feat", { "SPEC.md": kindSpec("feature") });
+    const full = renderRunReport("feat", { repo: root });
+    assert.doesNotMatch(full, /no current ledger binds/);
+    assert.match(full, /regressions, quoted as DATA/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

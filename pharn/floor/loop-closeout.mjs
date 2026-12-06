@@ -34,7 +34,8 @@
 //     Every other → check-loop-decision.mjs <LOOP.md>: exit 0 GREEN, anything else RED.
 //  4–7. closeout-core.mjs: run-stop marker, render-cost-ledger --command /pharn-loop --base-sha <base>,
 //     check-cost-ledger (only if emitted), render-run-report (skipped when the record's `mode` is quick — the record's
-//     mode IS the invocation, Step 6b's capture rule).
+//     mode IS the invocation, Step 6b's capture rule — unless the run is a fix run (7.35.0, CORE-655: `isFixRun`, the
+//     run's witness present in any state or an `incident:` line in SPEC.md), whose report names the incident).
 //  8. The green gate — enum membership over the record:
 //     • decision unreadable → `not committed: decision unverifiable`, exit 4;
 //     • decision not in {STOP_GREEN, STOP_GREEN_QUICK}, or a `blocked` key present → `not committed: <decision>`,
@@ -50,6 +51,11 @@
 //     • (7.10.0, loop-amend-spec) with a SPEC.a1.md in the feature directory: `specAmend` checks the amend through
 //       spec-amend.mjs `readAmend` (append-only, Approved and pinned); a failing amend → `not committed: decision
 //       unverifiable`, exit 4. A checked amend adds one paragraph naming the added AC ids (step 13). No archive → none.
+//     • (7.35.0, CORE-655 loop-fix-wiring) a fix run: `fixIncident` requires the decision STOP_GREEN_QUICK, then runs
+//       fix-task.mjs --check-spec --feature <name> (exit 0), re-reads the witnessed task through fix-task-core.mjs
+//       `readWitnessed` (state ok) and requires SPEC.md's `incident:` line to name the witnessed id. Any failure →
+//       `not committed: incident unverifiable`, exit 4. A checked id goes to the document's `incident` and opens the
+//       message's trailer block (step 13). Not a fix run → `incident` null, nothing spawned.
 //  9. check-loop-fresh.mjs --feature <name> --base <base> --commit-gate --front; non-zero → `evidence stale`, exit 4.
 // 10. set-writes-scope.cjs --from-plan pharn/features/<name>/PLAN.md; non-zero → `stage failed`, exit 4. Then
 //     reconcile-baseline.mjs --amend-scope — reported, never gating (exit 2 "no baseline" is harmless, as before).
@@ -75,6 +81,8 @@
 //     Since 7.9.0 a `proceed-at-risk` run adds the KNOWN RISK paragraph after it (supervisor-core.mjs `knownRiskLine`:
 //     ids, a count and the slug — no reason or finding text reaches the message, P2). Since 7.10.0 an amended run adds
 //     the amend paragraph after that (spec-amend-core.mjs `amendLine`: AC ids and the slug — no criterion text, P2).
+//     The last paragraph is the agent trailer (7.27.0); since 7.35.0 a fix run's last paragraph is
+//     `Pharn-Incident: <id>` then the agent trailer (`incidentTrailers`), two trailers git reads as one block.
 //     Hooks run (never --no-verify; nothing is pushed or merged). A failed add → `stage failed`, a failed commit → `commit failed`, each followed by the undo the close
 //     part prescribed — reset of the list, `git checkout - --`, `git branch -d <branch>` — exit 4. Success → the SHA
 //     from `git rev-parse HEAD`, `committed <branch>`, exit 0.
@@ -129,10 +137,12 @@ import { FM_RE, frontmatterEntries, stripBom, readField } from "./frontmatter-co
 import { LOOP_MODES } from "./loop-mode-core.mjs";
 import { cleanScalar } from "./mark-phase.mjs";
 import { atomicWrite, containmentWalk, lstatSafe, removeIfPresent } from "./stage-runtime.mjs";
-import { closingLine, echo, floorScript, indent, ledgerSteps, runLedgerTail, runStep, runStop, step } from "./closeout-core.mjs";
+import { closingLine, echo, floorScript, indent, ledgerSteps, runLedgerTail, runStep, runStop, shownExit, step } from "./closeout-core.mjs";
 import { isolationLine, parseIsolationLine } from "./check-run-isolation-core.mjs";
 import { preRunUnchanged } from "./pre-run-snapshot.mjs";
+import { readWitnessed } from "./fix-task-core.mjs";
 import { amendLine } from "./spec-amend-core.mjs";
+import { INCIDENT_ID_RE, specIncident } from "./spec-template-core.mjs";
 import { readAmend } from "./spec-amend.mjs";
 import { knownRiskLine } from "./supervisor-core.mjs";
 import { readSupervision } from "./supervisor.mjs";
@@ -150,6 +160,7 @@ export const NOT_COMMITTED_REASONS = Object.freeze([
   "branch failed",
   "stage failed",
   "commit failed",
+  "incident unverifiable",
 ]);
 
 /** The green token of each record mode. */
@@ -240,6 +251,7 @@ export const DOC_KEYS = Object.freeze([
   "freshness",
   "excluded_gates",
   "known_risk",
+  "incident",
   "left_dirty",
   "branch",
   "commit",
@@ -298,6 +310,7 @@ export function loopSteps(feature, base) {
       `${featureDir(feature)}/PLAN.md`,
     ]),
     amend: step("reconcile-baseline.mjs --amend-scope", floorScript("reconcile-baseline.mjs"), ["--amend-scope"]),
+    fixCheck: step("fix-task.mjs --check-spec", floorScript("fix-task.mjs"), ["--check-spec", "--feature", feature]),
     clear: step("set-writes-scope.cjs --clear", ".claude/hooks/set-writes-scope.cjs", ["--clear"]),
     closeGuard: step("require-loop-record.cjs --close", ".claude/hooks/require-loop-record.cjs", ["--close", feature]),
   });
@@ -345,7 +358,17 @@ export function gitRun(args, { literal = false, timeoutMs = GIT_TIMEOUT_MS } = {
 export function addArgs(list) {
   return ["add", "-A", `--pathspec-from-file=${list}`, "--pathspec-file-nul"];
 }
-export function commitArgs(list, feature, decision, iterations, excluded = null, isolation = null, knownRiskText = null, amendText = null) {
+export function commitArgs(
+  list,
+  feature,
+  decision,
+  iterations,
+  excluded = null,
+  isolation = null,
+  knownRiskText = null,
+  amendText = null,
+  incident = null
+) {
   const note = exclusionNote(excluded);
   return [
     "commit",
@@ -368,10 +391,48 @@ export function commitArgs(list, feature, decision, iterations, excluded = null,
     // slug — P2); any other value adds nothing.
     ...(typeof amendText === "string" && amendText.startsWith("spec amended once ") ? ["-m", amendText] : []),
     ...(note === null ? [] : ["-m", note]),
-    // 7.27.0 (CORE-531): the agent trailer, a constant, after every other paragraph.
+    // 7.27.0 (CORE-531): the agent trailer, a constant, after every other paragraph. 7.35.0 (CORE-655): a fix run's
+    // trailer block opens with `Pharn-Incident: <id>` in the same last paragraph, so `git interpret-trailers --parse`
+    // reads exactly the two. Only an id inside INCIDENT_ID_RE reaches it (P2); any other value adds nothing.
     "-m",
-    AGENT_TRAILER,
+    incidentTrailers(incident),
   ];
+}
+
+/** 7.35.0 (CORE-655) — the message's last paragraph: the agent trailer alone, or `Pharn-Incident: <id>` then the agent
+ *  trailer when `incident` is an id inside INCIDENT_ID_RE (fixIncident's checked id). */
+export function incidentTrailers(incident) {
+  return typeof incident === "string" && INCIDENT_ID_RE.test(incident) ? `Pharn-Incident: ${incident}\n${AGENT_TRAILER}` : AGENT_TRAILER;
+}
+
+/** 7.35.0 (CORE-655) — is this a fix run? Yes when the run's witness exists in any state (fix-task-core.mjs
+ *  readWitnessed, the one reader of the run state) or SPEC.md carries an `incident:` line (spec-template-core.mjs
+ *  specIncident). An absent witness is decided before the schema is read, so a run that is not a fix run never loads
+ *  `fix-task.v1.json` (GRILL, architecture finding). */
+export function isFixRun(feature) {
+  if (readWitnessed(process.cwd(), feature).state !== "absent") return true;
+  const text = readRegular(specPath(feature));
+  return text !== null && specIncident(text).present;
+}
+
+/** 7.35.0 (CORE-655) — the incident a green fix commit names, or why none can be named. `{ok: true, id: null}` when the
+ *  run is not a fix run (nothing spawned). For a fix run: the decision must be STOP_GREEN_QUICK (a fix run is a quick
+ *  run), `fix-task.mjs --check-spec` must exit 0, the witnessed task must re-read `ok`, and SPEC.md's `incident:` line
+ *  must name the witnessed id; otherwise `{ok: false, why}` and the green gate refuses to commit (`incident
+ *  unverifiable`). Agreement between run-writable files, never provenance (fix-task contract, R6). */
+export function fixIncident(feature, { decision, fix, run = runStep, steps, log = () => {} }) {
+  if (!fix) return { ok: true, id: null };
+  if (decision !== GREEN_TOKENS.quick) return { ok: false, why: `a fix run stopped on ${decision}, not ${GREEN_TOKENS.quick}` };
+  const r = run(steps.fixCheck);
+  echo(log, steps.fixCheck, r);
+  if (r.status !== 0) return { ok: false, why: `fix-task.mjs --check-spec exited ${shownExit(r)}` };
+  const w = readWitnessed(process.cwd(), feature);
+  if (w.state !== "ok") return { ok: false, why: `the witnessed task is ${w.state}${w.code ? ` (${w.code})` : ""}` };
+  const text = readRegular(specPath(feature));
+  const inc = text === null ? null : specIncident(text);
+  if (inc === null || !inc.valid || inc.id !== w.incident)
+    return { ok: false, why: "SPEC.md's incident line does not name the witnessed id" };
+  return { ok: true, id: w.incident };
 }
 
 /** 7.9.0 — the carried findings of a `proceed-at-risk` decision, read and checked through supervisor.mjs
@@ -753,9 +814,13 @@ export function closeLoop({ feature, base, afterRepair = false, run = runStep, g
   }
   doc.excluded_gates = excludedGates(feature, facts.mode);
 
+  trace.phase = "fix-run";
+  const fix = isFixRun(feature);
+
   trace.phase = "ledger";
   doc.run_stop = runStop({ steps, run, log });
-  Object.assign(doc, runLedgerTail({ steps, quick: facts.mode === "quick", run, log }));
+  // 7.35.0 (CORE-655): a fix run is a quick run that still renders RUN-REPORT.md, the report that names the incident.
+  Object.assign(doc, runLedgerTail({ steps, quick: facts.mode === "quick" && !fix, run, log }));
   doc.freshness = "not-run";
 
   let gitReached = false;
@@ -812,6 +877,15 @@ export function closeLoop({ feature, base, afterRepair = false, run = runStep, g
     return owed("decision unverifiable");
   }
   if (sa.added !== null) log(`── SPEC amended once on the supervisor's decision: added ${sa.added.join(", ")}\n`);
+
+  trace.phase = "fix-incident";
+  const fi = fixIncident(feature, { decision: facts.decision, fix, run, steps, log });
+  if (!fi.ok) {
+    log(`── incident not verifiable: ${fi.why} — nothing is committed\n`);
+    return owed("incident unverifiable");
+  }
+  doc.incident = fi.id;
+  if (fi.id !== null) log(`── fix run: incident ${fi.id} checked against the witnessed task and the SPEC\n`);
 
   trace.phase = "commit-gate";
   const fr = run(steps.fresh);
@@ -879,7 +953,8 @@ export function closeLoop({ feature, base, afterRepair = false, run = runStep, g
       doc.excluded_gates,
       isolationWitness(feature),
       kr.line,
-      sa.line
+      sa.line,
+      fi.id
     ),
     { literal: true }
   );
