@@ -57,6 +57,16 @@ Re-anchored after the trusted-doc commit `173b594c`, the manifest commit `725f94
   - `/pharn-spec` Step 1.2 judges a fix run's thin intent on the rendered fragments.
   - `/pharn-test` drives a declared public target instead of calling frame 1 directly, and states the match's bound.
 
+## Iteration 4 (after merging `origin/main` at CORE-537, renumbered to 7.35.0)
+
+The first `npm run check` after the merge failed one test, from #529:
+`pharn/floor/fix-workflow.test.mjs` "checkDoc: the green shape passes…". Its green closeout fixture is pinned to
+`loop-closeout.mjs`'s `DOC_KEYS`, which this PR extended with `incident`.
+
+- `checkDoc` reads named fields only, so the product code needed no change.
+- The fixture gains `incident: ID`, which is what a green fix run's closeout writes.
+- The test file was declared in `## Files` first, then the build was re-anchored and the file written through Edit.
+
 ## Follow-ups (not in `## Files`)
 
 - `pharn/floor/loop-mode-core.mjs`'s header says `loopModeOf` has two readers; `render-run-report.mjs` is a third.
