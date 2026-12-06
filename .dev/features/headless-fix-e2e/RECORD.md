@@ -42,6 +42,10 @@ Pending (Phase B).
 - Repository setting: default workflow token `read`. "Allow GitHub Actions to create and approve pull requests" could
   not be turned on: the API answered 409, "The organization does not allow GitHub Actions to create or approve pull
   requests". It is an organization setting that needs an org admin.
+- The model credential is the repository secret `CLAUDE_CODE_OAUTH_TOKEN`, a Claude subscription OAuth token from
+  `claude setup-token`, not an API key (fixture commit `c5f09965`; the template names this alternative to
+  `ANTHROPIC_API_KEY`). So the dollar figure in the run's `cost.json` is notional, a list-price estimate Claude Code
+  reports, not an amount billed; the token counts are the measurement.
 
 ## 3. Versions
 
