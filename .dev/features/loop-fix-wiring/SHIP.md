@@ -50,9 +50,28 @@ No live model run of `/pharn-loop --fix` happened (CORE-536 measures that). The 
 11. `/pharn-dev-review` → `REVIEW.md`: `validate` GREEN, 0 floor-gate findings, 2 minor advisory findings (two stale
     comments in files outside `## Files`, deferred below).
 
-Verify was not re-run after steps 9–10. Those commits changed only the two human-patched trusted docs and the
-generated manifest. A re-run would show a reconcile RED limited to those two docs, which L68/L88 expect. CI runs
-`npm run check` over the final tree.
+12. GATE 2 (first, delegated) → PR #530 opened (`01c9ff0f`). Its first CI round:
+    - the `check` job's `pharn-ci` diff coverage was 98.76% against 100%;
+    - CodeRabbit left 7 findings.
+
+    A local `npm run check` showed the expected reconcile RED on the two human-patched docs. The other gates were
+    green.
+
+13. `/pharn-dev-build` iteration 3 → re-anchored after `01c9ff0f` (epoch 2026-12-06T15:35:12Z), so the human-patched
+    docs are in the baseline. It removed the unreachable `catch` and fixed the 7 CodeRabbit findings, all inside
+    `## Files` (`BUILD.md`, iteration 3).
+14. `/pharn-dev-regress` iteration 3, run 1 → base `01c9ff0f`; `regressions`: the two install-manifest tests, because
+    the command edits left `pharn-install.json` stale. `npm run docs:generate` rewrote it (a declared path).
+15. `/pharn-dev-regress` iteration 3, run 2 → `no-regressions` (head: 7451 passed, 0 failed).
+16. `/pharn-dev-verify` iteration 3, run 1 → PASS; reconcile CLEAN.
+17. Re-review found one wrong sentence in the fix (`pharn-test.md`, "names neither"). It was corrected inside
+    `## Files` and the manifest regenerated.
+18. `/pharn-dev-verify` iteration 3, run 2 → PASS on all 7 gates; reconcile CLEAN (8 reconciled, `escapes: []`).
+    Regress was not re-run after the one-sentence correction. This run's `test` gate covers every outside test at
+    the final tree.
+19. `/pharn-dev-review` re-review → 0 floor-gate findings, no new advisory finding.
+
+The verdict lines below are iteration 3's: regress run 2 and verify run 2, the runs the committed reports hold.
 
 verdict-grill: exit 0
 verdict-build: exit 0
@@ -62,8 +81,13 @@ run-ended: GATE 2
 
 changelog-entry: exit 0
 
-lesson: none. Regress run 1's closure slip was fixed inside the increment, and verify run 1's failure is a known load
-flake. Neither is a new recurring failure mechanism (P7).
+lesson: none. Three things happened here:
+
+- regress run 1's closure slip was fixed inside the increment;
+- verify run 1's failure is a known load flake;
+- iteration 3's stale manifest was caught by the existing install-manifest tests, as designed.
+
+None is a new recurring failure mechanism (P7).
 
 deferred:
 
@@ -75,13 +99,18 @@ deferred:
 
 **GATE 2 was delegated to the delivery agent and decided as a model decision under that delegation, not a human
 approval.** The rule was: verify PASS plus regress `no-regressions` means proceed to the PR. Both held, so the
-decision is to open the PR, unmerged. A person decides the merge.
+decision was to open the PR, unmerged. After the in-PR fix round (steps 12–19) both hold again, so the decision is to
+push the fix to the same PR, unmerged. A person decides the merge.
 
 - Findings: `REVIEW.md` (advisory only; nothing there gates). Grill concerns: `GRILL.md`. Build decisions and
   follow-ups: `BUILD.md`.
-- Per-PR gates against `origin/main` `d360d887` (unmoved during the run): `check:changelog-entry`,
-  `check:surface-bump` and `check:instruction-growth` are GREEN. `check:ship-record` is RED until this file is
-  committed, as expected.
+- Per-PR gates are run against `origin/main` before each push (the PR's commit history records them).
+- Merge order: the coordinator has CORE-537 (#529) merging first as 7.34.0. This PR will then be renumbered to
+  7.35.0. Four version strings in the trusted docs say 7.34.0 and need a human patch for that renumber:
+  - `pharn/LIMITS.md:101`;
+  - `pharn/LIMITS.md:966`;
+  - `pharn/THREAT-MODEL.md:114`;
+  - `pharn/THREAT-MODEL.md:253`.
 
 chain ran; the named floor verdicts are as shown — this is NOT a judgment that the increment is good or wise; that is the
 human's call at the post-review gate.

@@ -1,37 +1,15 @@
 {
-  "base": "a8cfb1d8e04aa6dc87170f39363b094622389ab4",
+  "base": "01c9ff0f4a26644681e09960b259310b37e771d5",
   "inside": [
     ".claude/commands/pharn-loop-close.md",
     ".claude/commands/pharn-loop-fix.md",
-    ".claude/commands/pharn-loop-quick.md",
     ".claude/commands/pharn-loop.md",
     ".claude/commands/pharn-spec.md",
     ".claude/commands/pharn-test.md",
     ".dev/features/loop-fix-wiring/BUILD.md",
-    ".dev/floor/command-family.mjs",
-    ".dev/floor/command-family.test.mjs",
-    ".dev/floor/command-hygiene.test.mjs",
-    ".dev/floor/stage-load-budget.test.mjs",
-    ".dev/guides/floor-ac-tests.md",
-    ".dev/guides/floor-checks.md",
-    ".dev/guides/floor-orchestration.md",
-    ".dev/guides/product-commands.md",
     "CHANGELOG.md",
-    "README.md",
-    "SKILLS_VERSION",
     "pharn-install.json",
-    "pharn/floor/check-test-stage.mjs",
-    "pharn/floor/fix-run-fixture.test.mjs",
-    "pharn/floor/fix-task-core.mjs",
-    "pharn/floor/fix-task.mjs",
-    "pharn/floor/loop-closeout.mjs",
-    "pharn/floor/loop-closeout.test.mjs",
-    "pharn/floor/loop-record-core.mjs",
-    "pharn/floor/render-run-report.mjs",
-    "pharn/floor/render-run-report.test.mjs",
-    "pharn/pharn-contracts/fix-task.md",
-    "pharn/pharn-contracts/loop-record.md",
-    "pharn/pharn-contracts/spec-template.md"
+    "pharn/floor/render-run-report.mjs"
   ],
   "outside_gates": {
     "structural:pharn/pharn-review/trust-fence/evals/expected/expected-injection-comment.json": {
@@ -53,13 +31,13 @@
   "per_test": {
     "gate": "tests",
     "base": {
-      "passed": 6876,
+      "passed": 7443,
       "failed": 0,
-      "skipped": 7,
+      "skipped": 9,
       "suite_errors": 0
     },
     "head": {
-      "passed": 6882,
+      "passed": 7451,
       "failed": 0,
       "skipped": 1,
       "suite_errors": 0

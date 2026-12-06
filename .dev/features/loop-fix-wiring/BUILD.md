@@ -41,6 +41,22 @@ pinned `spec_kind: quick`; every doubt reads full) — a second mode reading was
 report test now drives the mode from the SPEC and pins that a LOOP.md `mode: quick` alone does not make a run quick.
 `loop-mode-core.mjs`'s header ("two readers") is now one reader short: follow-up below.
 
+## Iteration 3 (after the PR's first CI round, PR #530)
+
+Re-anchored after the trusted-doc commit `173b594c`, the manifest commit `725f94d8` and the REVIEW + SHIP commit
+`01c9ff0f`, so the baseline holds the human-patched docs. Fixes, all inside `## Files`:
+
+- `pharn-ci`'s diff coverage was 98.76% against 100%. The two uncovered lines were `incidentSection`'s `catch`
+  around `readWitnessed`, which returns states and lets only an I/O error propagate, as its contract says. The
+  `catch` is removed, so that error propagates from the report too, as it does from the closeout.
+- Seven CodeRabbit findings, each checked against the text:
+  - S19 quotes `UNUSABLE` lines as well as `REFUSED` lines (`pharn-loop-fix.md`, the S19 row).
+  - The summary and the close part say when `--intake` printed no id.
+  - The honest line claims the red reproduction only after Step 4, and names the class-and-file match.
+  - The S20 row describes a red-run failure, not only AC-1's.
+  - `/pharn-spec` Step 1.2 judges a fix run's thin intent on the rendered fragments.
+  - `/pharn-test` drives a declared public target instead of calling frame 1 directly, and states the match's bound.
+
 ## Follow-ups (not in `## Files`)
 
 - `pharn/floor/loop-mode-core.mjs`'s header says `loopModeOf` has two readers; `render-run-report.mjs` is a third.

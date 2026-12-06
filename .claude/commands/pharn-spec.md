@@ -127,7 +127,9 @@ exactly as written for a `--quick` invocation too.
    when the human chooses it: re-fill the SPEC from the template (Step 3), which brings every template rule
    into force.
 2. The user's **prose intent** is the input. If it is too thin to populate even the required sections, say so
-   and ask the user for more — do not invent intent the user did not express.
+   and ask the user for more — do not invent intent the user did not express. **In a fix run** (7.34.0, a
+   `/pharn-loop --fix` description `fix incident <id>`) the intent is the fragments Step 3's fix-task paragraph
+   renders: judge thinness on them, after that paragraph runs, never on the one-line description alone.
 
 ### Step 1a — Amend mode (7.10.0; `--model-approve` with an existing `SPEC.md`)
 

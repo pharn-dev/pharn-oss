@@ -2,10 +2,15 @@
 
 **VERIFIED: floor gates PASS** (`check-verify.mjs --stamp` exit 0; machine report: `verify-report.json`).
 
-This is run 2. Run 1's `test` gate was red on one test outside the feature (below); the stage was re-run from `init`, so
-run 2's stamp is the verdict.
+This is iteration 3, run 2. It ran over the tree after build iteration 3, which fixed the CodeRabbit findings and the
+diff-coverage gap from PR #530's first CI round.
 
-## Gates (run 2)
+Iteration 3's run 1 also passed (stamp `106ed3eb…864f`). After it, review found that one of the fixed sentences in
+`pharn-test.md` was wrong ("names neither" where the match needs both). It was corrected inside `## Files`, the
+manifest was regenerated, and verify ran again from `init`. The earlier verify runs, over the pre-PR tree, are
+summarized below.
+
+## Gates (iteration 3, run 2)
 
 | gate                 | exit |
 | -------------------- | ---- |
@@ -17,26 +22,28 @@ run 2's stamp is the verdict.
 | `instruction-growth` | 0    |
 | `reconcile`          | 0    |
 
-- Stamp `pharn/.run/pharn-dev-verify/gates/stamp.json`, sha256 `0ca21e4e…3d3d`; the tree fingerprint did not move
-  between gates (`2f574055…252f`).
-- `reconcile`: `CLEAN` over the build's epoch (`2026-12-06T10:01:39Z`, anchored by `/pharn-dev-build`): 30 paths
-  reconciled, `escapes: []`, `merged: []`; exempt: `BUILD.md`, `REGRESSION.md`, `regression-report.json`.
-- Build completeness (`stamp.aux`): every concrete `## Files` path present.
-- `test` took 849 s on a loaded host (run 2).
+- Stamp: `pharn/.run/pharn-dev-verify/gates/stamp.json`, sha256 `564f9cc7…8a46`. The tree fingerprint did not move
+  between gates (`6184abdd…5ad0`).
+- `reconcile`: `CLEAN` over the build's re-anchored epoch (`2026-12-06T15:35:12Z`, anchored by `/pharn-dev-build`
+  after the trusted-doc commit `173b594c`, so those human-patched docs are in the baseline).
+  - 8 paths reconciled; `escapes: []`; `merged: []`.
+  - Exempt: `BUILD.md`, `REGRESSION.md`, `regression-report.json`, plus run 1's `VERIFY.md` and
+    `verify-report.json`.
+  - `pharn-install.json`, regenerated through Bash by `npm run docs:generate`, is a declared `## Files` path.
+- Build completeness (`stamp.aux`): every concrete `## Files` path is present.
+- `test` took 586 s (854 s in run 1).
+- Regress was not re-run after the one-sentence correction. Its iteration-3 run 2 compared the same outside tests
+  before the change, and this run's `test` gate covers every outside test at the final tree.
 
-## Run 1 (superseded)
+## Earlier runs (pre-PR tree, epoch `2026-12-06T10:01:39Z`)
 
-The first `run --next` for `test` was killed with exit 144 while four slow suites were mid-run (it left orphaned
-processes from `entry-gates.test.mjs`, stopped by hand). The next `run --next` recovered the lock and ran `test` in
-full: exit 1, 7385 of 7387 passed, one failure, quoted as DATA:
+- **Run 1: FAIL.** `test` exited 1 on a load flake outside the feature: `pharn/floor/stage-direct.test.mjs` C4(a), a
+  process-group timing race at load ~15–150. The same file passed alone (96 of 96).
+- **Run 2: PASS** on all 7 gates. Stamp `0ca21e4e…3d3d`; reconcile `CLEAN` over 30 paths.
 
-```text
-pharn/floor/stage-direct.test.mjs › C4(a) — the runner's group killed BEFORE the first checkpoint: the waiting call defers (exit 5), the resume line takes over and RE-RUNS the fresh argv; C5: one marker pair
-```
-
-Its assertion read `refused (orphaned)` where the test expects a deferral: a process-group timing race on a host at load
-~15–150. The file is outside the feature, passed at base and head in both regress runs, and passed alone right after
-(96 of 96). Recorded as the FAIL it was; the environment settled and the stage was re-run, per Step 3.
+The trusted-doc patch landed after run 2. A run over the old epoch would show a reconcile RED limited to
+`pharn/THREAT-MODEL.md` and `pharn/LIMITS.md`, which L68/L88 expect. A local `npm run check` before the re-anchor showed
+exactly that. Re-anchoring after the patch commit is why iteration 3's reconcile is `CLEAN`.
 
 ## Verifiers
 

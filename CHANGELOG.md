@@ -41,9 +41,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
     Read the task file or its two copies; that is advisory, and the part says so.
   - Two new stops, with Step 2 rows and `BLOCKED_IDS` members: S19 `blocked: fix-task-invalid` (the intake or the
     witness exits non-zero; no feature directory, no record, nothing committed) and S20 `blocked: no-red-reproduction`
-    (after a non-zero test-stage gate and a preflight other than `1`, `check-red-run.mjs --verdict` exits `1`: AC-1's
-    failure does not name the task's error class and a frame in its frame-1 file). A `--check-spec` failure after the
-    spec stage is S9.
+    (after a non-zero test-stage gate and a preflight other than `1`, `check-red-run.mjs --verdict` exits `1`: a criterion's
+    test was not red as required; for AC-1, its failure does not name the task's error class and a frame in its
+    frame-1 file). A `--check-spec` failure after the spec stage is S9. S19 quotes the intake's `REFUSED` and
+    `UNUSABLE` lines; the summary says when no incident id was available, and claims the red reproduction only for a
+    run that got past the test stage. `/pharn-spec` judges a fix run's thin intent on the rendered fragments, never on
+    the one-line description.
   - `pharn/floor/loop-closeout.mjs`: a fix run (a witness, or an `incident:` line in the SPEC) renders `RUN-REPORT.md`
     although it is quick. Before the commit gate, `fixIncident` requires `STOP_GREEN_QUICK`, a passing
     `fix-task.mjs --check-spec`, a witness that reads ok and a SPEC id equal to the witnessed one; any miss is the new
@@ -54,8 +57,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
     witness is absent, does not check or names another id, or the id with the statement that the task's facts are not
     checked and the trailer is not a claim that the change fixes the production error. A quick `/pharn-loop` report
     says regress is not part of the run instead of reporting a missing file.
-  - `/pharn-test` Step 3: a SPEC with an `incident:` line has AC-1 as its regression test, written to let the reported
-    error propagate. `/pharn-loop-close` names the incident in its claims block and the Step 7 closed set.
+  - `/pharn-test` Step 3: a SPEC with an `incident:` line has AC-1 as its regression test, written to drive a declared
+    public target and let the reported error propagate. It states the bound: the red run matches the class and the
+    file, so a different error of the same class with a frame in that file passes it too. `/pharn-loop-close` names the incident in its claims block and the Step 7 closed set.
   - `.dev/floor/command-family.mjs` adds the `fix` part kind, spliced at the end of `## Fix mode`. The new
     `pharn/floor/fix-run-fixture.test.mjs` runs the chain: an invalid task refused with nothing staged, witnessed or
     committed; a real `run-gates` red run whose AC-1 failure lacks the class exiting `1`, with a matching control; a

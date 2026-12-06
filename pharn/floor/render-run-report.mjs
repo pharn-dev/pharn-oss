@@ -836,15 +836,11 @@ function isQuickLoop(cost, dir) {
  *  the SPEC's `incident:` line (spec-template-core.mjs `specIncident`) and the run's witnessed fix task (fix-task-core.mjs
  *  `readWitnessed`: the witness, the copy's sha256, the schema and the slug re-checked) agree. The id is inside
  *  INCIDENT_ID_RE, so it is rendered inline; no other task value is printed here (P2). Fixed sentences only. Annotates;
- *  gates nothing — the closeout's own check decides the commit. */
+ *  gates nothing — the closeout's own check decides the commit. An I/O error while reading the run's copy propagates,
+ *  as readWitnessed documents (a crash, never a section that names an incident). */
 function incidentSection(repo, name, specText) {
   const inc = specText === null ? { present: false, valid: true, id: null } : specIncident(specText);
-  let w;
-  try {
-    w = readWitnessed(repo, name);
-  } catch {
-    w = { state: "bad", code: "copy-unreadable" };
-  }
+  const w = readWitnessed(repo, name);
   if (!inc.present && w.state === "absent")
     return "None — not a fix run: the SPEC has no `incident:` line and the run witnessed no fix task.";
   if (w.state === "absent") return na("the SPEC has an `incident:` line but the run witnessed no fix task, so no incident is named");

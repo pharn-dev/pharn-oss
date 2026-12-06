@@ -277,7 +277,7 @@ Report, plainly and without asking anything:
   `not committed: incident unverifiable`;
 - **the incident** (7.34.0), for a `--fix` run: the closeout document's `incident` — the id a commit's message names
   in its `Pharn-Incident:` trailer — or, on any other outcome, the id `--intake` printed and that nothing named it in a
-  commit;
+  commit; when `--intake` refused the task it printed no id, so say that no incident id was available;
 - **publishing** (7.28.0), on `committed <branch>` only: the loop pushed nothing; name, inline, the operator's line
   `node pharn/floor/loop-publish.mjs --feature '<name>' --branch '<branch>'` — no model; it pushes that branch and opens
   a draft pull request, after this session, with a token limited to contents and pull requests. Never run it yourself;

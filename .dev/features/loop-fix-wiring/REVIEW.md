@@ -96,6 +96,29 @@ None. This run met two failures, both fixed or re-run inside it and recorded in 
 
 One is a single-increment slip; the other is a known load flake. Neither is shown to recur here (P7).
 
+## Re-review — iteration 3 (after PR #530's first CI round)
+
+Reviewed the working-tree diff against `01c9ff0f`. `validate` is GREEN at 37 capabilities.
+
+- **L-floor (P0).** The fixes make the claims narrower, never wider:
+  - The honest line claims a red reproduction only after Step 4 passed, and names the class-and-file match.
+  - `/pharn-test` states the match's bound: a different error of the same class with a frame in the same file passes
+    it too.
+  - The S20 row says "the red run failed" instead of attributing every exit 1 to AC-1.
+- **L-trust (P2).** `UNUSABLE` lines are quoted as DATA. Their text is a fixed reason plus the operator-supplied path,
+  never a task value (`fix-task.mjs` `Unusable` messages). The thin-intent change keeps the never-Read rule: the
+  spec stage judges the rendered fragments, which are the floor's output.
+- **L-eval (P1).** `render-run-report.mjs` loses an unreachable `catch` (diff coverage). `readWitnessed` returns states
+  and lets only an I/O error propagate, and the closeout's `fixIncident` already calls it unwrapped. No behaviour a
+  test pins changed. The six affected test files pass (569 tests), and verify's full `test` gate passed.
+- **L-axis (P3).** No new imports and no module roots crossed.
+- **One finding in the fix itself, fixed before this verdict.** The first wording in `pharn-test.md` said "a failure
+  whose message names neither stops the run". The red run needs both the class and the file, so that sentence
+  under-described the stop. It now reads "does not name both", and verify was re-run from `init` after the
+  correction (`VERIFY.md`, iteration 3 run 2).
+
+No new floor-gate or advisory finding. The two earlier minor findings stay deferred (outside `## Files`).
+
 ## Verdict
 
-GREEN (0 floor findings, 2 minor advisory findings).
+GREEN (0 floor findings, 2 minor advisory findings, both deferred).
