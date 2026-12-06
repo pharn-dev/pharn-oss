@@ -67,6 +67,18 @@ The first `npm run check` after the merge failed one test, from #529:
 - The fixture gains `incident: ID`, which is what a green fix run's closeout writes.
 - The test file was declared in `## Files` first, then the build was re-anchored and the file written through Edit.
 
+Two more CodeRabbit findings from the first review had not been read in iteration 3, because the listing was cut off.
+Both are handled here:
+
+- `fix-run-fixture.test.mjs`: the order assertion now requires both steps (`--check-spec` and the commit gate) to
+  be present before comparing their indexes. A missing re-check no longer passes as `-1 < n`.
+- `loop-closeout.mjs` "non-green fix runs exit 3, not 4" was judged against GATE 1 decision (3). The code is right:
+  - a fix run that stops non-green commits nothing under the ordinary `not committed: <decision>`;
+  - only the full green token reaches `fixIncident`'s `incident unverifiable`.
+
+  `pharn-loop-fix.md` item 6 said "decided anything but `STOP_GREEN_QUICK`", which overstated the rule. It now names
+  the full `STOP_GREEN` and the ordinary non-green outcome, trimmed to stay under the command's byte ceiling.
+
 ## Follow-ups (not in `## Files`)
 
 - `pharn/floor/loop-mode-core.mjs`'s header says `loopModeOf` has two readers; `render-run-report.mjs` is a third.

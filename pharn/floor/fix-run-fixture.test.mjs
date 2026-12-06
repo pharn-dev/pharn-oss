@@ -334,10 +334,10 @@ test("CORE-655 — a green fix run commits with exactly `Pharn-Incident: <id>` +
     assert.equal(doc.outcome, `committed pharn-loop/${NAME}`);
     assert.equal(doc.incident, ID);
     assert.equal(doc.report, "rendered", "a fix run renders RUN-REPORT.md although it is quick");
-    assert.ok(
-      s.ids.indexOf("fix-task.mjs --check-spec") < s.ids.indexOf("check-loop-fresh.mjs --commit-gate --front"),
-      "checked before the commit gate"
-    );
+    const check = s.ids.indexOf("fix-task.mjs --check-spec");
+    const gate = s.ids.indexOf("check-loop-fresh.mjs --commit-gate --front");
+    assert.ok(check >= 0 && gate >= 0, "the closeout ran both the SPEC re-check and the commit gate");
+    assert.ok(check < gate, "checked before the commit gate");
     const msg = git(r.dir, "log", "-1", "--format=%B", `pharn-loop/${NAME}`).stdout;
     assert.equal(
       msg

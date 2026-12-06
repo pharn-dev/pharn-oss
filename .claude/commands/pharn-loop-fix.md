@@ -93,9 +93,10 @@ fix-task-invalid`): no feature directory exists, so no record is written; go to 
 6. **Step 6 — the record, the report and the commit.** The closeout renders `RUN-REPORT.md` for a fix run, quick
    though it is, and stages it with the run's artifacts; its `## Incident` names the id. So the quick part's
    `## Not checked in quick mode` section lists its first two items only: leave out its `RUN-REPORT.md` item. On a
-   green stop the closeout runs `fix-task.mjs --check-spec` again and re-reads the witness before the commit gate; a
-   fix run that decided anything but `STOP_GREEN_QUICK`, or whose task, witness and SPEC no longer agree, is
-   `not committed: incident unverifiable` (exit `4`, Step 6d).
+   green stop the closeout runs `fix-task.mjs --check-spec` again and re-reads the witness before the commit gate. A
+   fix run whose green token is the full `STOP_GREEN` instead of `STOP_GREEN_QUICK`, or whose task, witness and SPEC
+   no longer agree, is `not committed: incident unverifiable` (exit `4`, Step 6d). A fix run that stops on any other
+   decision commits nothing (`not committed: <decision>`).
 
 7. **Step 7 — the summary.** Say the run was a fix run and name the incident id `--intake` printed — or, on an S19
    at `--intake`, say that no incident id was available. When `RUN-REPORT.md` exists, print its `## Tokens` table and

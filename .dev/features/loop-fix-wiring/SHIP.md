@@ -123,6 +123,11 @@ push the fix to the same PR, unmerged. A person decides the merge.
   - `checkDoc` needed no change (`BUILD.md`, iteration 4).
   - Verify was not re-run as a stage. The full `npm run check` over the merged tree is the evidence.
 
+  Two CodeRabbit findings from the first review that iteration 3 had missed were also handled in iteration 4:
+  - the fixture's order assertion now requires both steps to be present;
+  - the fix part's item 6 now states the `incident unverifiable` rule as GATE 1 decided it. The closeout code was
+    already right.
+
 - **Four version strings in the trusted docs still say 7.34.0 and need a human patch** to 7.35.0. All four came in
   with this PR's patch `173b594c`; main's copies hold no `7.34.0`:
   - `pharn/LIMITS.md:101`;

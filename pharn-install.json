@@ -53,7 +53,7 @@
     {"path":".claude/commands/pharn-build.md","dest":".claude/commands/pharn-build.md","surface":"commands","policy":"managed","sha256":"ee8153d6a0a98cc3ed98ca5df17679731d1386d692a0ecc73f83f8f9776dc54c"},
     {"path":".claude/commands/pharn-grill.md","dest":".claude/commands/pharn-grill.md","surface":"commands","policy":"managed","sha256":"9a042e62e7fdb2f9a52fbbda4b106325f74ee5cf481fb071c2f5aa82324314b3"},
     {"path":".claude/commands/pharn-loop-close.md","dest":".claude/commands/pharn-loop-close.md","surface":"commands","policy":"managed","sha256":"74eddc24da143485cf3c918fc3c4a335c27f8306b465ff25292d0d9ebf47307b"},
-    {"path":".claude/commands/pharn-loop-fix.md","dest":".claude/commands/pharn-loop-fix.md","surface":"commands","policy":"managed","sha256":"d1856cb6ef20e6b0b96e0d162e580724c36ce69150f4f0f69a27434e0904d7d8"},
+    {"path":".claude/commands/pharn-loop-fix.md","dest":".claude/commands/pharn-loop-fix.md","surface":"commands","policy":"managed","sha256":"46c5829098e2c3eb0b5dde50aca93b680d12d117f8089e3c4b35535a51d0cfcf"},
     {"path":".claude/commands/pharn-loop-quick.md","dest":".claude/commands/pharn-loop-quick.md","surface":"commands","policy":"managed","sha256":"1ca5f68fc71cb5add8f1625ea6b3057254892b2989c50022ea4198c517b5affa"},
     {"path":".claude/commands/pharn-loop.md","dest":".claude/commands/pharn-loop.md","surface":"commands","policy":"managed","sha256":"5c9dc5cd5be93ee90b3df0c13569b2293f8e56188d6e8cf8d831698d0d9f8d95"},
     {"path":".claude/commands/pharn-memory-promote.md","dest":".claude/commands/pharn-memory-promote.md","surface":"commands","policy":"managed","sha256":"a8f8d75f0d04639e628183a29e0e2b9e576d57b992d08fe73f2503f1bebf05f3"},
