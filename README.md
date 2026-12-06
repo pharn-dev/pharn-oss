@@ -165,8 +165,9 @@ for them (auto mode, or allow rules). In the measured runs, an interactive `clau
 Claude Code 2.1.310 launched each stage agent in the background and the loop waited it out (one completed `--quick`
 run, PHARN 7.1.1); a headless `claude -p --permission-mode auto` session ran them in the foreground on 6.73.2, which
 sent `run_in_background: false` (7.1.1 sends no such parameter; no full headless loop has run since). In a GitHub
-Actions job on PHARN 7.35.0 and Claude Code 2.1.333, a no-model preflight of the fix workflow measured that the fix step
-gets no GitHub token and no git extraheader, that the isolation check reads `ISOLATED` (`env:GITHUB_ACTIONS`), and that
+Actions job on PHARN 7.35.0 and Claude Code 2.1.333, a no-model preflight of the fix workflow measured that the fix
+step's environment holds no `GITHUB_TOKEN` or `GH_TOKEN` and git's config no extraheader (what else the runner holds
+was not probed), that the isolation check reads `ISOLATED` (`env:GITHUB_ACTIONS`), and that
 Claude Code starts headless with `/pharn-loop` loaded. A full headless fix run, its cost and its duration are not
 measured yet (#531; [the record](./.dev/features/headless-fix-e2e/RECORD.md)).
 
