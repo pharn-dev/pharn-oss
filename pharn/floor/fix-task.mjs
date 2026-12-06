@@ -3,7 +3,7 @@
 // SPEC fragments a fix SPEC must hold, and check that a SPEC holds them. Every decision is fix-task-core.mjs's; this file
 // reads and writes files and prints. Contract: pharn/pharn-contracts/fix-task.md.
 //
-// ITS CALLERS (7.34.0, CORE-655): `/pharn-loop --fix <task-file>` runs `--intake` at entry (before any model reads the
+// ITS CALLERS (7.35.0, CORE-655): `/pharn-loop --fix <task-file>` runs `--intake` at entry (before any model reads the
 // task) and `--witness` after the snapshot (.claude/commands/pharn-loop-fix.md); `/pharn-spec --quick --model-approve`
 // prints `--render` into the SPEC and runs `--check-spec` (Step 3's fix-task paragraph); loop-closeout.mjs
 // `fixIncident` runs `--check-spec` again before it writes the `Pharn-Incident:` trailer. A person can still run it.

@@ -54,7 +54,7 @@ still holds the rules every session needs; this file adds detail and does not ov
   earlier STOP). Since 6.70.0 `/pharn-ship` has a third, `pharn-ship-stages.md` (`part: stages`): `## Running a stage`,
   Step 2 after GATE 1 as one `###` section per item (Step 2.1–2.8) and Step 2b, read once when the run resumes after
   GATE 1 (its structural backstop then decides whether the SPEC is Approved); what that saves is the text held until GATE 1, never the peak after it (a part read stays in
-  context). Since 7.34.0 `/pharn-loop` has a third too, `pharn-loop-fix.md` (`part: fix`): the `--fix <task-file>`
+  context). Since 7.35.0 `/pharn-loop` has a third too, `pharn-loop-fix.md` (`part: fix`): the `--fix <task-file>`
   deltas, read only for a `--fix` run, at entry with the quick part, and spliced by `command-family.mjs` at the end of
   `## Fix mode`. A part is a `.claude/commands/pharn-*.md` file — `pharn/ARCHITECTURE.md §4` keeps stages in commands,
   and `pharn-cli` copies every top-level `pharn-*.md` there that is not `pharn-dev-*` — recognized ONLY by its

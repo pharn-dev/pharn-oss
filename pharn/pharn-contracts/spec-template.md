@@ -232,7 +232,7 @@ template change that adds the key like any change to the template.
 
 A **fix SPEC** — one written from a checked fix task (`fix-task.md`) — carries the task's incident id in its frontmatter:
 `incident: <id>`, the id grammar `^[A-Za-z0-9_-]{1,64}$` (`spec-template-core.mjs` `INCIDENT_ID_RE`, the one owner). Since
-7.34.0 `/pharn-loop --fix <task-file>` writes it (the spec stage's fix-task paragraph, from `fix-task.mjs --render`),
+7.35.0 `/pharn-loop --fix <task-file>` writes it (the spec stage's fix-task paragraph, from `fix-task.mjs --render`),
 and its readers run inside the commands that call them, so they apply to any SPEC that carries the line. Its readers decide from the SAME raw lines the pin
 hashes (`incidentLines` / `incidentOf`, the G9 rule): the red run's reason check for AC-1 (`ac-tests.md`, "The fix
 reason"), the lock's fix rule, and `fix-task.mjs --check-spec`.

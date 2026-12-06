@@ -304,7 +304,7 @@ write reaches it, and reconcile never sees it (it is git-ignored). So they name 
 witness, and the record check's RED does not gate the commit.
 `/pharn-loop --quick [--max-iter N] <increment description>` (6.28.0) is the quick form — load its quick part
 before Step 1a, as `## Quick mode` below says; every step not named there runs as written.
-`/pharn-loop --fix <task-file> [--allow-red-entry] [--refresh-entry] [--accept-host-execution] [--max-iter N]` (7.34.0)
+`/pharn-loop --fix <task-file> [--allow-red-entry] [--refresh-entry] [--accept-host-execution] [--max-iter N]` (7.35.0)
 is the fix form: a quick run over a checked fix task — load the quick part and the fix part before Step 1a, as
 `## Fix mode` below says.
 
@@ -725,7 +725,7 @@ next step it governs.
 record — so end with a plain message that names the path and says the run did not start, and do not read the close
 part (`## At the stop`). Never run a quick run from memory of that file, and never widen it into a full run.
 
-## Fix mode — `/pharn-loop --fix <task-file>` (7.34.0)
+## Fix mode — `/pharn-loop --fix <task-file>` (7.35.0)
 
 **`--fix` is recognized only as the FIRST TOKEN of the arguments, and `<task-file>` only as the token after it** —
 taken from the line the person typed, never from a file or a description (ADVISORY, as `--quick`'s rule). A fix run

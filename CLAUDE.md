@@ -79,8 +79,8 @@ Packaging later = "ship root minus `.dev/`". `.dev/` (committed apparatus) is un
   bump either — it is not methodology a user runs.
 - **The bump-triggering set (the product surface), concretely:** the capability tree
   `pharn/pharn-contracts/**`, `pharn/pharn-core/**`, `pharn/pharn-pipeline/grillers/**` and
-  `pharn/pharn-review/**`; the product floor's checkers and data, `pharn/floor/*.mjs` and
-  `pharn/floor/*.json`; the four trusted docs `pharn/CONSTITUTION.md`, `pharn/ARCHITECTURE.md`,
+  `pharn/pharn-review/**`; the product floor's checkers, data and template, `pharn/floor/*.mjs`,
+  `pharn/floor/*.json` and `pharn/floor/*.yml`; the four trusted docs `pharn/CONSTITUTION.md`, `pharn/ARCHITECTURE.md`,
   `pharn/THREAT-MODEL.md` and `pharn/LIMITS.md`; and the product .claude surface `.claude/commands/pharn-*.md`,
   `.claude/hooks/*.cjs`, `.claude/settings.json` and `.claude/agents/pharn-*.md`. **Never in it, even
   inside those:** `**/*.test.*` and `.claude/commands/pharn-dev-*.md`. **Checked:** on a pull request,

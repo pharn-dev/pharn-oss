@@ -315,7 +315,7 @@ unreadable; and `ISOLATION_MISMATCH` when the witness line is not byte-equal to 
   `(host execution accepted by operator)` when the flag was used, and a `— NOT ADMITTED …` marker when the witness
   holds an outcome no admitted run can write. Both are built by tested code from the **witness**
   (`loop-closeout.mjs`, `render-run-report.mjs`), never from the record, so a committed branch names what the witness
-  says whatever the record says. A `--quick` run writes no `RUN-REPORT.md`, except a `--fix` run (7.34.0), whose
+  says whatever the record says. A `--quick` run writes no `RUN-REPORT.md`, except a `--fix` run (7.35.0), whose
   closeout renders one.
 - The record check does **not** gate the commit: after one `--after-repair` the closeout goes on, as for every record
   RED.

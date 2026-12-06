@@ -11,7 +11,7 @@
 // authored by a model. It ANNOTATES a run and GATES NOTHING — no proceed/stop in any command reads it,
 // and `/pharn-loop`'s Step 6c commit stays gated on a green stop (`STOP_GREEN`, or `STOP_GREEN_QUICK` under
 // `--quick`, whose run renders no report at all — 6.28.0 — except a `--fix` run, whose report names its incident —
-// 7.34.0) and the decision re-derivation alone (fix #3). "The run
+// 7.35.0) and the decision re-derivation alone (fix #3). "The run
 // report says the change is fine" is not a sentence this file can support.
 //
 // ── THREE BOUNDS, each one a thing a reader would otherwise assume ───────────────────────────────────
@@ -824,7 +824,7 @@ function isQuickShip(cost) {
   return Boolean(cost) && cost.command === SHIP_COMMAND && Array.isArray(cost.markers) && runMode(cost.markers) === "quick";
 }
 
-/** Is this a QUICK `/pharn-loop` run's report (7.34.0, CORE-655)? A quick loop run renders a report only when it is a
+/** Is this a QUICK `/pharn-loop` run's report (7.35.0, CORE-655)? A quick loop run renders a report only when it is a
  *  fix run. The loop's run-start marker carries no mode, so the mode is the ONE loop-mode reading check-loop.mjs
  *  decides by (loop-mode-core.mjs `loopModeOf`: the SPEC's pinned `spec_kind: quick`; every doubt reads full, L35) —
  *  never inferred from which artifacts exist (L6). */
@@ -832,7 +832,7 @@ function isQuickLoop(cost, dir) {
   return Boolean(cost) && cost.command === "/pharn-loop" && loopModeOf(dir) === "quick";
 }
 
-/** `## Incident` (7.34.0, CORE-655 loop-fix-wiring): the incident a `/pharn-loop --fix` run worked on, named only when
+/** `## Incident` (7.35.0, CORE-655 loop-fix-wiring): the incident a `/pharn-loop --fix` run worked on, named only when
  *  the SPEC's `incident:` line (spec-template-core.mjs `specIncident`) and the run's witnessed fix task (fix-task-core.mjs
  *  `readWitnessed`: the witness, the copy's sha256, the schema and the slug re-checked) agree. The id is inside
  *  INCIDENT_ID_RE, so it is rendered inline; no other task value is printed here (P2). Fixed sentences only. Annotates;
@@ -930,7 +930,7 @@ function verdictsSection({ verify, regress, cost, stale = false, isolation = nul
   if (isQuickShip(cost)) {
     out.push("- regress: not part of this run: a quick `/pharn-ship` run starts no `/pharn-regress`");
   } else if (quickLoop) {
-    // 7.34.0 (CORE-655): a quick `/pharn-loop` run (a fix run is one) skips regress's base-and-head comparison, so a
+    // 7.35.0 (CORE-655): a quick `/pharn-loop` run (a fix run is one) skips regress's base-and-head comparison, so a
     // regression-report.json on disk is never this run's comparison — the same rule as the quick ship above.
     out.push("- regress: not part of this run: a quick `/pharn-loop` run starts no `/pharn-regress`");
   } else if (!regress) {

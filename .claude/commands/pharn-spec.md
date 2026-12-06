@@ -83,7 +83,7 @@ exactly as written for a `--quick` invocation too.
   sentence is not shown — there is no gate to show it at — and the caller's record and summary carry the
   not-checked list instead. **The floor backstop:** rule 9 REDs a quick Draft with more than three criteria or an
   `e2e` level, so such a SPEC can never be approved (Step 5's re-validation fails first).
-- **A fix run (7.34.0, `/pharn-loop --fix`) — the fragments come from the floor**, under `--quick --model-approve`
+- **A fix run (7.35.0, `/pharn-loop --fix`) — the fragments come from the floor**, under `--quick --model-approve`
   only: Step 3's fix-task paragraph.
 
 ## Step 0 — Resolve `<name>`, check it, then set the writes-scope (fix #7, fail-closed)
@@ -127,7 +127,7 @@ exactly as written for a `--quick` invocation too.
    when the human chooses it: re-fill the SPEC from the template (Step 3), which brings every template rule
    into force.
 2. The user's **prose intent** is the input. If it is too thin to populate even the required sections, say so
-   and ask the user for more — do not invent intent the user did not express. **In a fix run** (7.34.0, a
+   and ask the user for more — do not invent intent the user did not express. **In a fix run** (7.35.0, a
    `/pharn-loop --fix` description `fix incident <id>`) the intent is the fragments Step 3's fix-task paragraph
    renders: judge thinness on them, after that paragraph runs, never on the one-line description alone.
 
@@ -209,7 +209,7 @@ validates, else PHARN's shipped default, `pharn/pharn-contracts/templates/spec-t
 decides which; you never choose. The template is the one place the SPEC's shape is written down; this
 command does not repeat it (P4).
 
-**The fix-task paragraph (7.34.0) — under `--quick --model-approve` only**, before item 1:
+**The fix-task paragraph (7.35.0) — under `--quick --model-approve` only**, before item 1:
 
 ```bash
 node pharn/floor/fix-task.mjs --render --feature <name>

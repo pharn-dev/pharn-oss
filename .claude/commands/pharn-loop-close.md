@@ -169,7 +169,7 @@ run that meets `STOP_GREEN_QUICK`** — its SPEC reads quick although the run wa
 not commit**: `check-loop-record.mjs` and `check-loop-decision.mjs` (`MODE_MISMATCH`) both RED its record, because
 Step 6b records the invocation's mode and never "repairs" it. The residual rests on that: a record rewritten to
 `mode: quick` would turn both GREEN. Any other decision commits nothing (`not committed: <decision>`), and a green stop
-whose `<decision-check>` was RED is `not committed: decision unverifiable`. **A fix run** (7.34.0 — the run's fix-task
+whose `<decision-check>` was RED is `not committed: decision unverifiable`. **A fix run** (7.35.0 — the run's fix-task
 witness exists, or the SPEC carries an `incident:` line) is checked once more before anything else: its decision must
 be `STOP_GREEN_QUICK`, `fix-task.mjs --check-spec` must exit `0`, and the witnessed task and the SPEC's `incident:` line
 must name the same id; otherwise `not committed: incident unverifiable`. Its commit's last paragraph is then
@@ -275,7 +275,7 @@ Report, plainly and without asking anything:
   `not committed: nothing staged` |
   `not committed: branch failed` | `not committed: stage failed` | `not committed: commit failed` |
   `not committed: incident unverifiable`;
-- **the incident** (7.34.0), for a `--fix` run: the closeout document's `incident` — the id a commit's message names
+- **the incident** (7.35.0), for a `--fix` run: the closeout document's `incident` — the id a commit's message names
   in its `Pharn-Incident:` trailer — or, on any other outcome, the id `--intake` printed and that nothing named it in a
   commit; when `--intake` refused the task it printed no id, so say that no incident id was available;
 - **publishing** (7.28.0), on `committed <branch>` only: the loop pushed nothing; name, inline, the operator's line
@@ -432,7 +432,7 @@ last three feeds `check-loop.mjs`'s inputs.
   `.claude/agents/*.md` named `pharn-stage`, in the project or at user scope, answers to that name, and nothing here
   detects which one ran or what it carried. **Struck:** "a routed stage ran with only the `pharn-stage` tools".
 - **Advisory, the parts (6.32.0):** this command reads `pharn-loop-quick.md` only for a `--quick` or `--fix` run, and
-  `pharn-loop-fix.md` (7.34.0) only for a `--fix` run, each before Step 1a, and this file once, at the run's first
+  `pharn-loop-fix.md` (7.35.0) only for a `--fix` run, each before Step 1a, and this file once, at the run's first
   stop — each again after a compaction. That you read each there, in full, and
   follow it is your own discipline: nothing on the floor sees a Read. PHARN's own tests pin the TEXT — each part's file
   name in its one pointer, in this bullet and in no other command text, that pointer's load-condition and not-loaded
@@ -440,7 +440,7 @@ last three feeds `check-loop.mjs`'s inputs.
   that a run read a part at that point, or at all, and never a sentence that sends you to a part without its path. A
   part is read from disk at its point, so a write to it earlier in the run changes what the run follows, as a write to
   a stage's command does before that stage runs. A part that does not load ends the run with nothing committed.
-- **A fix run (7.34.0):** FLOOR (enum/regex, tested) — the task was checked against its closed schema by
+- **A fix run (7.35.0):** FLOOR (enum/regex, tested) — the task was checked against its closed schema by
   `fix-task.mjs --intake` before the run used it, the SPEC's fragments by `--check-spec`, and the commit's
   `Pharn-Incident:` trailer holds only an id inside the incident grammar, written only after the closeout's own check.
   That check is agreement between run-writable files (the task copy, its witness, the SPEC), never provenance: a Bash

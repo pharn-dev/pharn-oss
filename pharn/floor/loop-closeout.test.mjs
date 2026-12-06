@@ -1788,7 +1788,7 @@ test("CORE-535 — recordDoc refuses a symlinked state directory and reports it;
   }
 });
 
-// ── 7.34.0 (CORE-655, loop-fix-wiring): a fix run's incident is checked before the commit and names the commit ─────────
+// ── 7.35.0 (CORE-655, loop-fix-wiring): a fix run's incident is checked before the commit and names the commit ─────────
 // The whole witnessed path (a real task through fix-task.mjs --intake/--witness, a real SPEC, a real commit parsed by
 // git) is driven in fix-run-fixture.test.mjs; here the closeout's own branches, with the stubbed runner.
 

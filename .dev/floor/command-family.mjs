@@ -4,7 +4,7 @@
 // `.claude/commands/`: `pharn-<cmd>-quick.md` (read only for a `--quick` run, at entry) and `pharn-<cmd>-close.md`
 // (read once: the loop's at its first stop, ship's with step 7's return marker after the first verify or at an earlier
 // STOP). Since 6.70.0 `/pharn-ship` has a third, `pharn-ship-stages.md` (`## Running a stage`, Step 2 after GATE 1 and
-// Step 2b, read once after the SPEC is approved). Since 7.34.0 `/pharn-loop` has a fix part, `pharn-loop-fix.md` (read
+// Step 2b, read once after the SPEC is approved). Since 7.35.0 `/pharn-loop` has a fix part, `pharn-loop-fix.md` (read
 // only for a `--fix` run, at entry, with the quick part; spliced at the end of `## Fix mode`). A part is recognized ONLY
 // by its frontmatter — `part_of: <parent file stem>` and `part: quick | fix | stages | close` — never by its name (L6: a structural fact is read from its structured location), and that
 // frontmatter is the ONE record of which parts a command has (L35): this module, the tests and the capability catalog
@@ -33,7 +33,7 @@ export const PART_KINDS = Object.freeze(["quick", "fix", "stages", "close"]);
 /** The heading whose section a quick part is spliced to the end of. */
 export const QUICK_ANCHOR_RE = /^## Quick mode\b/m;
 
-/** The heading whose section a fix part is spliced to the end of (7.34.0: `/pharn-loop --fix`). */
+/** The heading whose section a fix part is spliced to the end of (7.35.0: `/pharn-loop --fix`). */
 export const FIX_ANCHOR_RE = /^## Fix mode\b/m;
 
 /** The heading whose section a stages part is spliced to the end of (6.70.0: `/pharn-ship`'s stages after GATE 1). */

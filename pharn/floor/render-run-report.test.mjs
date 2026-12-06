@@ -165,7 +165,7 @@ test("L36 CLOSURE: the rendered `##` headings equal SECTIONS exactly, both direc
   try {
     feature(root, "feat", { "cost.json": costJson(), "LOOP.md": LOOP_MD });
     const got = headings(renderRunReport("feat", { repo: root }));
-    assert.equal(SECTIONS.length, 12, "non-vacuity: the vocabulary must be non-empty"); // 12 since 7.34.0 (## Incident)
+    assert.equal(SECTIONS.length, 12, "non-vacuity: the vocabulary must be non-empty"); // 12 since 7.35.0 (## Incident)
     // Equality, not per-member presence: a variant spelling of ANY member fails here, which is the
     // whole point — a presence set is satisfied by the spelling its author was looking at.
     assert.deepEqual(got, [...SECTIONS]);
@@ -2927,7 +2927,7 @@ test("SPEC amendment: an archived decision without a usable reason shows the cri
   }
 });
 
-// ── 7.34.0 (CORE-655, loop-fix-wiring): ## Incident and the quick-loop regress line ────────────────────────────────────
+// ── 7.35.0 (CORE-655, loop-fix-wiring): ## Incident and the quick-loop regress line ────────────────────────────────────
 
 const FIX_TASK_BYTES = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "test-fixtures", "fix-task", "valid.json"));
 const FIX_NAME = "fix-inc-7hq2";

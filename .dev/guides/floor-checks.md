@@ -264,7 +264,7 @@ node pharn/floor/feature-name.mjs [--fresh]
 ## `fix-task.mjs` / `fix-task-core.mjs` — the fix task
 
 ```bash
-# THE FIX TASK (added 7.29.0, CORE-534a — the floor layer of `/pharn-loop --fix`; wired 7.34.0, CORE-655: the loop's fix
+# THE FIX TASK (added 7.29.0, CORE-534a — the floor layer of `/pharn-loop --fix`; wired 7.35.0, CORE-655: the loop's fix
 # part runs --intake/--witness, /pharn-spec --render/--check-spec, loop-closeout.mjs --check-spec). Decisions: CORE-533 .dev/features/fix-entry-decision/DECISION.md (D0–D6). Contract:
 # pharn/pharn-contracts/fix-task.md; schema pharn/pharn-contracts/fix-task.v1.json, which fix-task-core.mjs READS and
 # interprets (a closed keyword subset; any other keyword, an open object or an optional property throws at load, lazily,

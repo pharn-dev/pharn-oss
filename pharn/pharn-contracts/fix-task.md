@@ -11,10 +11,10 @@ purpose: "Single source of truth for a fix task as PHARN reads it: the closed sc
 > **conform** to it; they do not restate its semantics (P4). The principles (P0, P2, P5) live in
 > `pharn/CONSTITUTION.md`; the floor primitives in `pharn/ARCHITECTURE.md §2`.
 
-## Status: shipped; `/pharn-loop --fix <task-file>` runs it (7.34.0)
+## Status: shipped; `/pharn-loop --fix <task-file>` runs it (7.35.0)
 
 7.29.0 shipped the floor layer of `/pharn-loop --fix <task-file>` (CORE-534a): the schema, the checker, the CLI, the
-SPEC pin over `incident:` and the red run's reason check. 7.34.0 wires it (CORE-655, the 534b half):
+SPEC pin over `incident:` and the red run's reason check. 7.35.0 wires it (CORE-655, the 534b half):
 `/pharn-loop --fix <task-file>` is a `--quick` run that also reads its fix part (`.claude/commands/pharn-loop-fix.md`).
 Its entry runs `--intake` before any model reads the task, then `--witness` after the snapshot; its spec stage writes
 the fragments `--render` prints and runs `--check-spec`; its closeout runs `--check-spec` again

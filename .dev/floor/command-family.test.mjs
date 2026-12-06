@@ -8,7 +8,7 @@
 // negative control runs the SAME predicate on a mutated copy (L60: one control per asserted property).
 //
 //   R1 closure — the parts on disk are exactly {pharn-loop: quick, fix, close; pharn-ship: quick, stages, close} (the
-//      stages part since 6.70.0, the fix part since 7.34.0), both ways; every
+//      stages part since 6.70.0, the fix part since 7.35.0), both ways; every
 //      `part_of:` names a command file that is not itself a part.
 //   R2 frontmatter — every part is hidden from both invocation paths (`disable-model-invocation: true`,
 //      `user-invocable: false`), is `kind: pharn-owned` / `trust: trusted`, and carries no `model:`, `effort:`, `reads:`
@@ -519,7 +519,7 @@ test("R1 — the parts on disk are exactly the expected six, and every part_of n
   const loopStages = clone(LIVE);
   loopStages.set("pharn-loop-stages.md", LIVE.get("pharn-ship-stages.md").replace("part_of: pharn-ship", "part_of: pharn-loop"));
   assert.match(closureOffenders(loopStages).join("\n"), /pharn-loop: parts \["close","fix","quick","stages"\]/);
-  // 7.34.0: the loop without its fix part is red.
+  // 7.35.0: the loop without its fix part is red.
   const noFix = clone(LIVE);
   noFix.delete("pharn-loop-fix.md");
   assert.match(closureOffenders(noFix).join("\n"), /pharn-loop: parts \["close","quick"\]/);
@@ -814,7 +814,7 @@ test("helper — commandFamilyText splices each part back where its text sat: qu
   const closing = ship.search(/^## Closing the run/m);
   assert.ok(s2 >= 0 && pointer > s2 && at > pointer && at < closing, "stages spliced inside ## Step 2, after its pointer");
   assert.ok(ship.indexOf("**Structural backstop") > at && ship.search(/^## Step 2b — /m) < closing, "its text sits there");
-  // 7.34.0: the loop's fix part is spliced at the end of ## Fix mode — after the quick part, before ## Step 3.
+  // 7.35.0: the loop's fix part is spliced at the end of ## Fix mode — after the quick part, before ## Step 3.
   const loop = commandFamilyText(COMMANDS_DIR, "pharn-loop.md");
   const fixTitle = titleOf(LIVE.get("pharn-loop-fix.md"));
   const fm = loop.search(/^## Fix mode — /m);
@@ -845,7 +845,7 @@ test("helper — a quick part with no ## Quick mode heading to splice under THRO
     const main = readFileSync(join(dir, "pharn-loop.md"), "utf8");
     writeFileSync(join(dir, "pharn-loop.md"), main.replace(/^## Quick mode — /m, "## Fast mode — "));
     assert.throws(() => commandFamilyText(dir, "pharn-loop.md"), /no "## Quick mode" heading/);
-    // 7.34.0: a fix part with no ## Fix mode heading to splice under throws too.
+    // 7.35.0: a fix part with no ## Fix mode heading to splice under throws too.
     writeFileSync(join(dir, "pharn-loop.md"), main.replace(/^## Fix mode — /m, "## Repair mode — "));
     assert.throws(() => commandFamilyText(dir, "pharn-loop.md"), /no "## Fix mode" heading/);
     writeFileSync(join(dir, "pharn-loop.md"), main);

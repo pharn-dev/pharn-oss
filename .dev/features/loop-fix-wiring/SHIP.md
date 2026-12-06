@@ -105,8 +105,19 @@ push the fix to the same PR, unmerged. A person decides the merge.
 - Findings: `REVIEW.md` (advisory only; nothing there gates). Grill concerns: `GRILL.md`. Build decisions and
   follow-ups: `BUILD.md`.
 - Per-PR gates are run against `origin/main` before each push (the PR's commit history records them).
-- Merge order: the coordinator has CORE-537 (#529) merging first as 7.34.0. This PR will then be renumbered to
-  7.35.0. Four version strings in the trusted docs say 7.34.0 and need a human patch for that renumber:
+- **Renumbered to 7.35.0.** CORE-537 (#529) merged first as 7.34.0 (`de4d365d`). This branch merged `origin/main`
+  (no rebase, no force push). The CHANGELOG conflict was resolved by keeping #529's `[7.34.0]` section and putting
+  this PR's entry above it as `[7.35.0]`. The changes:
+  - `SKILLS_VERSION` and the README badge;
+  - 52 of this PR's own `7.34.0` mentions, in command, floor, contract and guide headers and in test strings (a line
+    was renumbered only when `origin/main` had no identical line, so #529's `7.34.0` mentions stay);
+  - `npm run docs:generate` regenerated the manifest.
+
+  Earlier records in this directory (PLAN, BUILD, REGRESSION, VERIFY, REVIEW) still say 7.34.0. They are history and
+  are left as written.
+
+- **Four version strings in the trusted docs still say 7.34.0 and need a human patch** to 7.35.0. All four came in
+  with this PR's patch `173b594c`; main's copies hold no `7.34.0`:
   - `pharn/LIMITS.md:101`;
   - `pharn/LIMITS.md:966`;
   - `pharn/THREAT-MODEL.md:114`;

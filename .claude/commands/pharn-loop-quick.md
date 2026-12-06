@@ -20,7 +20,7 @@ base-and-head comparison on every iteration and `RUN-REPORT.md` (`cost.json` is 
 interrogation and the triage stage that a full run has had since 7.7.0. Its
 green stop is **`STOP_GREEN_QUICK`, which is not `STOP_GREEN`**: it claims verify `PASS` and no regression check.
 Its gated sibling is `/pharn-ship --quick`, where a person approves the quick SPEC and is told the trade first.
-A `--fix` run (7.34.0) is a quick run too: every delta below applies to it, and the fix part, read with this one,
+A `--fix` run (7.35.0) is a quick run too: every delta below applies to it, and the fix part, read with this one,
 changes the slug, the SPEC's description, the test stage's row and the report (`## Fix mode`).
 
 **The mode is the SPEC's pinned kind, never a flag.** `check-loop.mjs` and `check-loop-fresh.mjs` each read it

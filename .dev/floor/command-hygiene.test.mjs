@@ -1928,8 +1928,8 @@ const STUCK_POINTS = [
   { id: "S16", blocked: "grill-escalation" }, // 7.7.0: triage escalated; since 7.9.0, and the supervisor decided stop
   { id: "S17", blocked: "supervisor-red" }, // 7.9.0: no supervisor decision passed supervisor.mjs check
   { id: "S18", blocked: "spec-amend-red" }, // 7.10.0: a line of the amend-spec branch exited non-zero
-  { id: "S19", blocked: "fix-task-invalid" }, // 7.34.0 (CORE-655): a --fix run's fix-task.mjs --intake or --witness refused
-  { id: "S20", blocked: "no-red-reproduction" }, // 7.34.0 (CORE-655): a --fix run's check-red-run.mjs --verdict exited 1
+  { id: "S19", blocked: "fix-task-invalid" }, // 7.35.0 (CORE-655): a --fix run's fix-task.mjs --intake or --witness refused
+  { id: "S20", blocked: "no-red-reproduction" }, // 7.35.0 (CORE-655): a --fix run's check-red-run.mjs --verdict exited 1
 ];
 // The one non-member spelling the closure admits: the command's own placeholder in generic prose.
 const BLOCKED_PLACEHOLDER = "<id>";
@@ -1943,7 +1943,7 @@ const COMMIT_OUTCOMES = [
   "not committed: branch failed",
   "not committed: stage failed",
   "not committed: commit failed",
-  "not committed: incident unverifiable", // 7.34.0 (CORE-655): a fix run's task, witness and SPEC do not agree
+  "not committed: incident unverifiable", // 7.35.0 (CORE-655): a fix run's task, witness and SPEC do not agree
 ];
 
 // 6.58.0 (loop-no-prompts): `ExitPlanMode` joined the set — it is the tool behind the observed ask (a /pharn-loop run in
@@ -5750,17 +5750,17 @@ const COMMAND_BYTE_CEILINGS = Object.freeze({
   // measured, 1,626 over 82,944; raised by the rule (+10%, up to a multiple of 512).
   // loop-command-sections (7.18.1): the stuck-point table lost its column padding — 82,785 bytes measured (was 90,340);
   // the row went DOWN by the rule (+10%, up to a multiple of 512).
-  // loop-fix-wiring (7.34.0, CORE-655): the `## Fix mode` pointer, the `--fix` entry line, the S19/S20 rows and four
+  // loop-fix-wiring (7.35.0, CORE-655): the `## Fix mode` pointer, the `--fix` entry line, the S19/S20 rows and four
   // grants — 91,147 bytes measured, 11 over 91,136; raised by the rule (+10%, up to a multiple of 512).
   "pharn-loop.md": 100352,
   // loop-isolation-stop (7.1.0): Step 6b's `isolation` capture rule, the Step 7 line and one claims bullet — 35,042
   // bytes measured, 226 over 34,816; raised by the rule (+10%, up to a multiple of 512).
   // loop-supervisor (7.9.0): Step 6b's Known risk section, the Step 7 known-risk bullet, the supervised honest line and
   // one claims bullet — 39,388 bytes measured, 476 over 38,912; raised by the rule (+10%, up to a multiple of 512).
-  // loop-fix-wiring (7.34.0, CORE-655): Step 6c's fix-run incident check, `incident unverifiable` in Step 6d and Step 7,
+  // loop-fix-wiring (7.35.0, CORE-655): Step 6c's fix-run incident check, `incident unverifiable` in Step 6d and Step 7,
   // the incident bullet and one claims bullet — 45,087 bytes measured, 1,567 over 43,520; raised by the rule.
   "pharn-loop-close.md": 49664,
-  "pharn-loop-fix.md": 8704, // 7.34.0 loop-fix-wiring (CORE-655): 7,903 B measured + 10% → next 512 (new)
+  "pharn-loop-fix.md": 8704, // 7.35.0 loop-fix-wiring (CORE-655): 7,903 B measured + 10% → next 512 (new)
   "pharn-loop-quick.md": 12288,
   "pharn-memory-promote.md": 27648,
   // loop-scope-hardening (6.61.0): one `## Files` sentence (fenced code; PHARN's own files refused in an install) —
@@ -5790,7 +5790,7 @@ const COMMAND_BYTE_CEILINGS = Object.freeze({
   "pharn-ship-stages.md": 36864,
   // spec-unscopable-criteria (7.4.0): the unscopable-criteria check — one pinned line, the Step 4 gap, the Step 4a
   // move and one claims bullet — 29,472 bytes measured; 29,472 × 1.1 → 32,768.
-  // loop-fix-wiring (7.34.0, CORE-655): Step 3's fix-task paragraph (the render line and the --check-spec rule) and the
+  // loop-fix-wiring (7.35.0, CORE-655): Step 3's fix-task paragraph (the render line and the --check-spec rule) and the
   // `--quick` pointer to it — 33,615 bytes measured, 847 over 32,768; raised by the rule (+10%, up to a multiple of 512).
   "pharn-spec.md": 37376,
   // fix-task-floor (7.29.0, CORE-534a): Step 5's fix-reason dispositions and the lock schema line — 25,260 B measured

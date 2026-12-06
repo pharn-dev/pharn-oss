@@ -477,6 +477,58 @@ What it checks is agreement, not provenance. The closeout document is git-ignore
 rewrite, so a forged document that agrees with the branch and the record passes. A repository pre-push hook runs during
 the push. The pull request is a draft so that a person reviews it before it is marked ready.
 
+### Running a fix from CI
+
+Since 7.34.0 PHARN ships a GitHub Actions workflow template, `pharn/floor/fix-workflow.yml`. When you dispatch it for
+one pharn.dev incident, it runs `/pharn-loop --fix` and opens a draft pull request if the run is green. The live
+dispatch is **unmeasured**: no run of it has happened yet. It needs the pharn.dev route that serves a fix task
+(pharn-app CORE-508, not live yet) and `/pharn-loop --fix <task-file>` (CORE-655). CORE-536 makes the first headless
+run.
+
+pharn-cli installs the template below `pharn/` with the rest of the floor and never writes into `.github/`, because an
+installer that adds a workflow could run code in your CI. Copy it yourself, from the project root:
+
+```bash
+mkdir -p .github/workflows && cp pharn/floor/fix-workflow.yml .github/workflows/pharn-fix.yml
+```
+
+The workflow has one input, the incident id, and three jobs. Each runs `pharn/floor/fix-workflow.mjs` in one mode:
+
+1. **`fetch`** (no model; `contents: read`, `id-token: write`). Before the CLI makes any git, OIDC or task request it
+   checks the id against `^[A-Za-z0-9_-]{1,64}$` and that the run is on the default branch. The job's checkout of the
+   default branch runs before that. It then stops if `origin` already has a
+   `pharn-loop/` branch for this incident. Otherwise it fetches the fix task from pharn.dev with the job's OIDC token,
+   checks it against the fix-task schema and hands it to the next job as a file.
+2. **`fix`** (the model; `contents: read` only). It runs `claude -p "/pharn-loop --fix pharn/.run/fix-workflow/task.json"`
+   with your model key. The task reaches the loop as a file path, never as text on a command line. This job has no
+   permission that can write to the repository, no `id-token` permission, a checkout with `persist-credentials: false`
+   and no GitHub token in any environment. A process on a GitHub-hosted runner can read what the runner holds for its
+   own job, so the `permissions:` block is the limit that counts: any token this job could reach can only read. After
+   the loop it bundles the green branch and the run's closeout document and isolation witness for the last job.
+3. **`publish`** (no model; `contents: write`, `pull-requests: write`). It checks out the default branch, checks that
+   the handed-off run's feature is this incident's slug, adds a worktree on the handed-off branch and runs
+   `loop-publish.mjs` from its own checkout, never from the model's branch. Git runs with hooks and the git-lfs filter
+   turned off, so neither runs while the branch is checked out or pushed. A branch can select a filter in
+   `.gitattributes` but cannot define one, so only a filter the runner itself configures could still run; GitHub's
+   images configure git-lfs only.
+
+**One model run per incident.** The concurrency group allows one run per incident at a time and never cancels the
+running one. GitHub keeps at most one waiting run per group, and a newer dispatch replaces a waiting one. A queued second
+dispatch stops in `fetch` once the first has pushed its branch, before any model runs. A first run that ended blocked
+pushed no branch, so a later dispatch retries. A run whose push succeeded but whose draft pull request failed
+(`loop-publish.mjs` exit 4) left its branch on `origin`. A later dispatch then stops at `already-published` and does not
+retry the pull request, so open the draft pull request from that branch by hand.
+
+**Setup.** Add a repository secret named `ANTHROPIC_API_KEY`. A team that uses a Claude subscription can change the
+loop step to `CLAUDE_CODE_OAUTH_TOKEN` instead; the template uses one secret. Turn on Settings → Actions → General →
+"Allow GitHub Actions to create and approve pull requests". A pull request opened with the job token does not start
+any workflow run of its own (GitHub's rule), so run your checks on the draft by hand or by pushing to it.
+
+**What it does not cover.** Claude Code is installed with `npm install --global` at a pinned version. Update the pin on
+purpose. A global install is not locked by `package-lock.json`, so the template trusts the npm registry to serve the
+published bytes for that version. The bundle and the closeout document come from the model's job, so `publish` checks
+that they agree with each other, not who made them. The person who reviews the draft is the gate.
+
 ## Capability coverage
 
 Capabilities are named for the problem they inspect, not the framework they run in. Grillers interrogate

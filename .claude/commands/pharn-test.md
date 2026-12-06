@@ -171,7 +171,7 @@ file:
 - **Assert the AC's Then**, observed through the **declared public target**: a URL and a visible role or text for
   `e2e`, a route and method for `integration`, a module path, export and signature for `unit`. Test behaviour a
   user of that target can see. Never test private internals.
-- **A SPEC with an `incident:` line (7.34.0, a `/pharn-loop --fix` run): AC-1 is the regression test.** Its test
+- **A SPEC with an `incident:` line (7.35.0, a `/pharn-loop --fix` run): AC-1 is the regression test.** Its test
   drives a declared public target with an input that reaches frame 1 of the SPEC's fix-task block, and
   lets the error propagate — never catch it and turn it into an assertion — so the failure message the runner reports
   names the error class and the frame-1 file. The red run matches exactly that (`check-red-run.mjs`, the fix reasons);

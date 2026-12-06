@@ -34,7 +34,7 @@
 //     Every other → check-loop-decision.mjs <LOOP.md>: exit 0 GREEN, anything else RED.
 //  4–7. closeout-core.mjs: run-stop marker, render-cost-ledger --command /pharn-loop --base-sha <base>,
 //     check-cost-ledger (only if emitted), render-run-report (skipped when the record's `mode` is quick — the record's
-//     mode IS the invocation, Step 6b's capture rule — unless the run is a fix run (7.34.0, CORE-655: `isFixRun`, the
+//     mode IS the invocation, Step 6b's capture rule — unless the run is a fix run (7.35.0, CORE-655: `isFixRun`, the
 //     run's witness present in any state or an `incident:` line in SPEC.md), whose report names the incident).
 //  8. The green gate — enum membership over the record:
 //     • decision unreadable → `not committed: decision unverifiable`, exit 4;
@@ -51,7 +51,7 @@
 //     • (7.10.0, loop-amend-spec) with a SPEC.a1.md in the feature directory: `specAmend` checks the amend through
 //       spec-amend.mjs `readAmend` (append-only, Approved and pinned); a failing amend → `not committed: decision
 //       unverifiable`, exit 4. A checked amend adds one paragraph naming the added AC ids (step 13). No archive → none.
-//     • (7.34.0, CORE-655 loop-fix-wiring) a fix run: `fixIncident` requires the decision STOP_GREEN_QUICK, then runs
+//     • (7.35.0, CORE-655 loop-fix-wiring) a fix run: `fixIncident` requires the decision STOP_GREEN_QUICK, then runs
 //       fix-task.mjs --check-spec --feature <name> (exit 0), re-reads the witnessed task through fix-task-core.mjs
 //       `readWitnessed` (state ok) and requires SPEC.md's `incident:` line to name the witnessed id. Any failure →
 //       `not committed: incident unverifiable`, exit 4. A checked id goes to the document's `incident` and opens the
@@ -81,7 +81,7 @@
 //     Since 7.9.0 a `proceed-at-risk` run adds the KNOWN RISK paragraph after it (supervisor-core.mjs `knownRiskLine`:
 //     ids, a count and the slug — no reason or finding text reaches the message, P2). Since 7.10.0 an amended run adds
 //     the amend paragraph after that (spec-amend-core.mjs `amendLine`: AC ids and the slug — no criterion text, P2).
-//     The last paragraph is the agent trailer (7.27.0); since 7.34.0 a fix run's last paragraph is
+//     The last paragraph is the agent trailer (7.27.0); since 7.35.0 a fix run's last paragraph is
 //     `Pharn-Incident: <id>` then the agent trailer (`incidentTrailers`), two trailers git reads as one block.
 //     Hooks run (never --no-verify; nothing is pushed or merged). A failed add → `stage failed`, a failed commit → `commit failed`, each followed by the undo the close
 //     part prescribed — reset of the list, `git checkout - --`, `git branch -d <branch>` — exit 4. Success → the SHA
@@ -391,7 +391,7 @@ export function commitArgs(
     // slug — P2); any other value adds nothing.
     ...(typeof amendText === "string" && amendText.startsWith("spec amended once ") ? ["-m", amendText] : []),
     ...(note === null ? [] : ["-m", note]),
-    // 7.27.0 (CORE-531): the agent trailer, a constant, after every other paragraph. 7.34.0 (CORE-655): a fix run's
+    // 7.27.0 (CORE-531): the agent trailer, a constant, after every other paragraph. 7.35.0 (CORE-655): a fix run's
     // trailer block opens with `Pharn-Incident: <id>` in the same last paragraph, so `git interpret-trailers --parse`
     // reads exactly the two. Only an id inside INCIDENT_ID_RE reaches it (P2); any other value adds nothing.
     "-m",
@@ -399,13 +399,13 @@ export function commitArgs(
   ];
 }
 
-/** 7.34.0 (CORE-655) — the message's last paragraph: the agent trailer alone, or `Pharn-Incident: <id>` then the agent
+/** 7.35.0 (CORE-655) — the message's last paragraph: the agent trailer alone, or `Pharn-Incident: <id>` then the agent
  *  trailer when `incident` is an id inside INCIDENT_ID_RE (fixIncident's checked id). */
 export function incidentTrailers(incident) {
   return typeof incident === "string" && INCIDENT_ID_RE.test(incident) ? `Pharn-Incident: ${incident}\n${AGENT_TRAILER}` : AGENT_TRAILER;
 }
 
-/** 7.34.0 (CORE-655) — is this a fix run? Yes when the run's witness exists in any state (fix-task-core.mjs
+/** 7.35.0 (CORE-655) — is this a fix run? Yes when the run's witness exists in any state (fix-task-core.mjs
  *  readWitnessed, the one reader of the run state) or SPEC.md carries an `incident:` line (spec-template-core.mjs
  *  specIncident). An absent witness is decided before the schema is read, so a run that is not a fix run never loads
  *  `fix-task.v1.json` (GRILL, architecture finding). */
@@ -415,7 +415,7 @@ export function isFixRun(feature) {
   return text !== null && specIncident(text).present;
 }
 
-/** 7.34.0 (CORE-655) — the incident a green fix commit names, or why none can be named. `{ok: true, id: null}` when the
+/** 7.35.0 (CORE-655) — the incident a green fix commit names, or why none can be named. `{ok: true, id: null}` when the
  *  run is not a fix run (nothing spawned). For a fix run: the decision must be STOP_GREEN_QUICK (a fix run is a quick
  *  run), `fix-task.mjs --check-spec` must exit 0, the witnessed task must re-read `ok`, and SPEC.md's `incident:` line
  *  must name the witnessed id; otherwise `{ok: false, why}` and the green gate refuses to commit (`incident
@@ -819,7 +819,7 @@ export function closeLoop({ feature, base, afterRepair = false, run = runStep, g
 
   trace.phase = "ledger";
   doc.run_stop = runStop({ steps, run, log });
-  // 7.34.0 (CORE-655): a fix run is a quick run that still renders RUN-REPORT.md, the report that names the incident.
+  // 7.35.0 (CORE-655): a fix run is a quick run that still renders RUN-REPORT.md, the report that names the incident.
   Object.assign(doc, runLedgerTail({ steps, quick: facts.mode === "quick" && !fix, run, log }));
   doc.freshness = "not-run";
 

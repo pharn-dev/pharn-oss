@@ -23,7 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
      `npm run check:changelog` holds this file's shape; the CI step "CHANGELOG per-PR entry check" holds
      each PR's diff. Details and known costs: CONTRIBUTING.md, "CHANGELOG entries". -->
 
-## [7.34.0] - 2026-12-06
+## [7.35.0] - 2026-12-06
 
 ### Added
 
@@ -72,6 +72,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - The `pharn/THREAT-MODEL.md` and `pharn/LIMITS.md` text for the fix run (a new surface, its §3 row, residual (7),
     a §1d bullet and §12 "An unattended fix run proves a red reproduction, not a fix") is a human edit, applied by the
     maintainer after verify passed.
+
+## [7.34.0] - 2026-12-06
+
+### Added
+
+- **A GitHub Actions workflow template that runs a fix loop for one pharn.dev incident when you dispatch it:
+  `pharn/floor/fix-workflow.yml`, with its CLI `pharn/floor/fix-workflow.mjs` (CORE-537).** The live dispatch is
+  **unmeasured**: it needs the pharn.dev route that serves a fix task (pharn-app CORE-508, not live) and
+  `/pharn-loop --fix <task-file>` (CORE-655). CORE-536 makes the first headless run. pharn-cli installs the template
+  below `pharn/` and never writes into `.github/`; you copy it with
+  `mkdir -p .github/workflows && cp pharn/floor/fix-workflow.yml .github/workflows/pharn-fix.yml`. The workflow has
+  one input, the incident id, and three jobs. `fetch` runs no model:
+  it checks the id and that the run is on the default branch before the CLI makes any git, OIDC or task request (the
+  tests count those calls: an invalid id makes none; the job's checkout runs first), stops if `origin` already has this incident's `pharn-loop/` branch, then
+  fetches the task with the job's OIDC token. `fix` runs the loop with `contents: read` only, no `id-token`, a checkout
+  with `persist-credentials: false` and no GitHub token in any environment, then bundles the green branch with the
+  run's closeout document and isolation witness. `publish` runs no model: it runs `loop-publish.mjs` from its own
+  checkout of the default branch against a worktree of the handed-off branch, with git hooks and the git-lfs filter
+  off, and only when the run's feature is the incident's slug. A per-incident concurrency group that never cancels, plus the branch check in `fetch`, means a queued second
+  dispatch stops before any model runs once the first has pushed; a first run that ended blocked lets a later dispatch
+  retry, and a run that pushed but failed to open its draft pull request needs that pull request opened by hand. Claude Code is pinned (`@anthropic-ai/claude-code@2.1.333`); a global npm install is not locked, so the
+  template trusts the registry for that version. The template's permissions, token surface, concurrency, action pins
+  and job contract are read by a strict YAML-subset reader in the test suite, with a negative control per rule. The
+  bump-triggering set now includes `pharn/floor/*.yml` (CLAUDE.md and `check-surface-bump.mjs`, edited together).
+  Docs: [Running a fix from CI](docs/pipeline.md#running-a-fix-from-ci).
 
 ## [7.33.2] - 2026-12-01
 

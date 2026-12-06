@@ -224,7 +224,7 @@ node pharn/floor/check-loop-decision.mjs <LOOP.md>
 # 7.28.0 (CORE-535): loop-closeout KEEPS its closing document in pharn/.run/pharn-loop/<name>/closeout.json (recordDoc,
 # byte-equal to the closing line, on exit 0/3/4/5), after removing an earlier one once the preflight passes — so a crash
 # leaves none and a refused re-run touches none. It is loop-publish.mjs's one input (below).
-# 7.34.0 (CORE-655, /pharn-loop --fix): a FIX RUN — a witness under pharn/.run/pharn-loop/<name>/ or an `incident:` line
+# 7.35.0 (CORE-655, /pharn-loop --fix): a FIX RUN — a witness under pharn/.run/pharn-loop/<name>/ or an `incident:` line
 # in the SPEC (isFixRun; a run with neither spawns nothing new and its bytes are unchanged) — renders RUN-REPORT.md
 # although quick, and before the commit gate runs fixIncident: the decision must be STOP_GREEN_QUICK, then
 # `fix-task.mjs --check-spec --feature <name>` must exit 0, the witness must read ok, and the SPEC's id must equal the
@@ -254,6 +254,33 @@ node pharn/floor/ship-closeout.mjs --feature <name>
 # a stub-gh + logging-git suite against a local bare remote. AGREEMENT, NEVER PROVENANCE: closeout.json is git-ignored
 # state Bash reaches. ADVISORY: no model session runs it; the token's scope (contents + pull-requests write only).
 node pharn/floor/loop-publish.mjs --feature <name> --branch <branch>
+```
+
+## `fix-workflow.mjs` — the CLI of the fix workflow template
+
+```bash
+# THE FIX WORKFLOW (7.34.0, CORE-537 fix-workflow) — the steps of pharn/floor/fix-workflow.yml, a TEMPLATE a team copies
+# into .github/workflows/ by hand (pharn-cli never writes there). Three modes, one per job, sharing a file because they
+# change for one reason: the job contract. --fetch (job `fetch`, no model): id ^[A-Za-z0-9_-]{1,64}$, GITHUB_REF ==
+# refs/heads/<default>, GITHUB_SHA/GITHUB_REPOSITORY grammar, both OIDC variables — all before any spawn or request (the
+# suite counts both); then `git ls-remote --heads origin` refuses `already-published` on a branch isFixBranchOf matches
+# (slugOf/isSlugOf + isLoopBranchOf, never a re-typed name; `abc` also matches `abc-2`'s, the safe direction); then the
+# OIDC token for audience pharn.dev (JWT alphabet, `::add-mask::`), GET https://pharn.dev/api/v1/fix-tasks/<id> (no
+# redirect, timeout, MAX_TASK_BYTES), checkTaskBytes, incident and repository equality; writes task.json + build-ref.json
+# by exclusive create. --handoff (job `fix`, after the loop): the one pharn/.run/pharn-loop/<name>/closeout.json (exit 0
+# + `committed <branch>`; none or blocked = exit 3; its feature isSlugOf PHARN_INCIDENT, else `not-this-incident`,
+# re-checked by --publish from its own env), its isolation.json (check-loop-record reads it: the e2e case REDs
+# ISOLATION_UNWITNESSED without it), `git bundle create … refs/heads/<branch> ^<GITHUB_SHA>`. --publish (job `publish`,
+# no model): re-checks the handed-off document, refuses an existing ref or worktree, fetches the bundle into the one ref,
+# `git worktree add`, places both documents by containment walk, spawns THIS checkout's loop-publish.mjs in the worktree
+# and exits with its status. Every git child runs with core.hooksPath=/dev/null (GIT_CONFIG_COUNT) and
+# GIT_LFS_SKIP_SMUDGE=1. FLOOR: tested code; the template's permissions, concurrency, pins and job contract are read by
+# a strict YAML-subset reader in fix-workflow.test.mjs, with negative controls. AGREEMENT, NEVER PROVENANCE: the bundle
+# and documents come from the model's job. ADVISORY/UNMEASURED: GitHub's runtime behaviour, the pharn.dev route
+# (pharn-app CORE-508) and `/pharn-loop --fix` (CORE-655); CORE-536 makes the first headless run.
+node pharn/floor/fix-workflow.mjs --fetch --out <abs dir>
+node pharn/floor/fix-workflow.mjs --handoff --out <abs dir>
+node pharn/floor/fix-workflow.mjs --publish --from <abs dir> --worktree <abs dir>
 ```
 
 ## `mark-phase.mjs` / `render-cost-ledger.mjs` / `check-cost-ledger.mjs` — the cost ledger
@@ -480,7 +507,7 @@ node pharn/floor/check-cost-ledger.mjs <cost.json> [--verify-transcript]
 # pharn/.run/ cannot fool it) is not the one cost.json recorded — means a later run's emission failed; the
 # report renders STALE LEDGER and never shows that file's outcome/tokens/base as this run's. With no live
 # markers file it says "currency not checked". check-cost-ledger stays GREEN on a stale file (consistency only).
-# INCIDENT (7.34.0, CORE-655): `## Incident`, after `## Outcome`, says "None — not a fix run" for a SPEC with no
+# INCIDENT (7.35.0, CORE-655): `## Incident`, after `## Outcome`, says "None — not a fix run" for a SPEC with no
 # `incident:` line; n/a when the witness is absent, does not check, or names another id; else the incident id, the
 # `Pharn-Incident:` trailer, and that the task's facts are not checked and the trailer is not a fix claim. A
 # `/pharn-loop` cost.json whose run is quick by loop-mode-core.mjs `loopModeOf` (the SPEC's pinned kind — a fix run's)

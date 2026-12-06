@@ -1,4 +1,4 @@
-// pharn/floor/fix-run-fixture.test.mjs — `/pharn-loop --fix <task-file>` (7.34.0, CORE-655) driven as a chain over
+// pharn/floor/fix-run-fixture.test.mjs — `/pharn-loop --fix <task-file>` (7.35.0, CORE-655) driven as a chain over
 // scratch projects, with every floor CLI the fix part names run for real: an invalid task refused at the intake, with
 // nothing staged, witnessed or committed; a red run whose AC-1 failure does not name the reported class and file
 // (check-red-run.mjs --verdict over a real run-gates `--stage ac-test` run, exit 1 → S20); a green fix commit whose last
