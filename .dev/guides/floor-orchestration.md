@@ -252,7 +252,7 @@ node pharn/floor/loop-publish.mjs --feature <name> --branch <branch>
 ## `fix-workflow.mjs` — the CLI of the fix workflow template
 
 ```bash
-# THE FIX WORKFLOW (7.35.0, CORE-537 fix-workflow) — the steps of pharn/floor/fix-workflow.yml, a TEMPLATE a team copies
+# THE FIX WORKFLOW (7.34.0, CORE-537 fix-workflow) — the steps of pharn/floor/fix-workflow.yml, a TEMPLATE a team copies
 # into .github/workflows/ by hand (pharn-cli never writes there). Three modes, one per job, sharing a file because they
 # change for one reason: the job contract. --fetch (job `fetch`, no model): id ^[A-Za-z0-9_-]{1,64}$, GITHUB_REF ==
 # refs/heads/<default>, GITHUB_SHA/GITHUB_REPOSITORY grammar, both OIDC variables — all before any spawn or request (the

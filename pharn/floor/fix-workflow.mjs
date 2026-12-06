@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// pharn/floor/fix-workflow.mjs — the CLI the fix workflow template calls (7.35.0, CORE-537 fix-workflow). The template is
+// pharn/floor/fix-workflow.mjs — the CLI the fix workflow template calls (7.34.0, CORE-537 fix-workflow). The template is
 // `pharn/floor/fix-workflow.yml`; a team copies it into `.github/workflows/` by hand (pharn-cli never writes there). Each
 // mode is one job's step, and the three modes change together, for one reason: the template's job contract (what job
 // `fetch` hands job `fix`, and what job `fix` hands job `publish`). That is why they share a file (P3).

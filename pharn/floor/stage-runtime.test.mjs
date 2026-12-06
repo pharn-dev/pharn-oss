@@ -590,7 +590,7 @@ const GIT_SPAWNS = {
   "capability-files-core.mjs": ["--literal-pathspecs"], // 7.2.0 (#407): the capability readers' `ls-files` listing
   "check-bash-reconcile.mjs": [null, null, "diff"], // 6.52.0: the merged classification's two argv helpers
   "check-run-isolation.mjs": ["config"], // 7.1.0: `config --get-regexp` for a credential helper, with a maxBuffer
-  "fix-workflow.mjs": [null], // 7.35.0: one argv-vector runner (defaultGit), with a maxBuffer and a timeout
+  "fix-workflow.mjs": [null], // 7.34.0: one argv-vector runner (defaultGit), with a maxBuffer and a timeout
   "instruction-files.mjs": [null, null],
   "reconcile-baseline.mjs": ["ls-files", "rev-parse"], // 6.52.0: headCommit() records anchored_head
   // review-fanout: the work-tree probe (rev-parse, bounded) and the directory listing (`--literal-pathspecs ls-files`),
@@ -671,7 +671,7 @@ test("★ GIT CEILING — every git spawn in a shipped floor module is listed, a
     20,
     "non-vacuity (L34): the twenty spawns the sweep found (loop-closeout.mjs's gitRun, 6.44.0; the reconciler's three, " +
       "6.52.0; the review emitter's work-tree probe and directory listing, review-fanout; the isolation check's " +
-      "credential-helper read, 7.1.0; the capability readers' listing, 7.2.0; fix-workflow.mjs's defaultGit, 7.35.0)"
+      "credential-helper read, 7.1.0; the capability readers' listing, 7.2.0; fix-workflow.mjs's defaultGit, 7.34.0)"
   );
   assert.deepEqual(
     ceilingViolations(spawns).map((s) => `${s.file}: ${s.text}`),

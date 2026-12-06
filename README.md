@@ -24,7 +24,7 @@ model or human judgment remains advisory.
 npx @pharn-dev/pharn@latest init
 ```
 
-[![pharn](https://img.shields.io/badge/pharn-7.35.0-blue)](./CHANGELOG.md)
+[![pharn](https://img.shields.io/badge/pharn-7.34.0-blue)](./CHANGELOG.md)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-green)](./LICENSE)
 [![CI](https://github.com/pharn-dev/pharn-oss/actions/workflows/ci.yml/badge.svg)](https://github.com/pharn-dev/pharn-oss/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/pharn-dev/pharn-oss/actions/workflows/codeql.yml/badge.svg)](https://github.com/pharn-dev/pharn-oss/actions/workflows/codeql.yml)
@@ -146,7 +146,7 @@ result it must not retry — commits a green result to a new local branch (never
 ends with a summary of what was done. To publish that branch, run `pharn/floor/loop-publish.mjs` yourself after the
 session ends (7.28.0). It runs no model, pushes the one branch the run committed and opens a draft pull request
 ([Publishing a green branch](./docs/pipeline.md#publishing-a-green-branch)). A workflow template that runs a fix loop in
-GitHub Actions for one pharn.dev incident ships as `pharn/floor/fix-workflow.yml` (7.35.0, unmeasured;
+GitHub Actions for one pharn.dev incident ships as `pharn/floor/fix-workflow.yml` (7.34.0, unmeasured;
 [Running a fix from CI](./docs/pipeline.md#running-a-fix-from-ci)). While the spec, plan and grill stages work, it runs your project's gates once
 in the background on the tree it started from (6.42.0). If one is already red, the run stops before `/pharn-test`
 writes anything (`blocked: gates-red-at-entry`) — since 7.5.0 already after the spec or the plan stage when that gate

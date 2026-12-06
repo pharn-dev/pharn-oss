@@ -1,4 +1,4 @@
-# PHARN fix workflow — a TEMPLATE (pharn/floor/fix-workflow.yml, added in PHARN 7.35.0, CORE-537).
+# PHARN fix workflow — a TEMPLATE (pharn/floor/fix-workflow.yml, added in PHARN 7.34.0, CORE-537).
 #
 # COPY IT BY HAND. pharn-cli installs this file below pharn/ and never writes into .github/: an installer that can add
 # a workflow could run code in your CI. From your project root:

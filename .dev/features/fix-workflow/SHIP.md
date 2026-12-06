@@ -47,6 +47,13 @@ iteration 6 clean) → `/pharn-dev-verify` (run 5 PASS) → `/pharn-dev-review` 
 - CodeQL alert #40 (`js/http-to-file-access` on the task-file write) is by design and stays open for the owner to
   dismiss (`REVIEW.md`).
 
+- Renumbered 7.35.0 → 7.34.0 at the orchestrator's direction, so this PR merges ahead of CORE-655, which takes 7.35.0.
+  Main had not moved (still d360d887). The change touches only the version string: `SKILLS_VERSION`, the CHANGELOG
+  heading, the README badge and inventory line, docs/pipeline.md, the floor-orchestration guide, the template, CLI and
+  test headers, two `stage-runtime.test.mjs` comment and message strings, and the regenerated `pharn-install.json`.
+  It landed after verify run 5, and `npm run check` plus the four per-PR gates re-ran over it. `PLAN.md`, `REVIEW.md`
+  and the GATE 1 line above keep 7.35.0, because that is what was decided and reviewed at the time.
+
 - The live dispatch is unmeasured: it is blocked on pharn-app CORE-508 and CORE-655, and CORE-536 does the headless
   run.
 

@@ -479,7 +479,7 @@ the push. The pull request is a draft so that a person reviews it before it is m
 
 ### Running a fix from CI
 
-Since 7.35.0 PHARN ships a GitHub Actions workflow template, `pharn/floor/fix-workflow.yml`. When you dispatch it for
+Since 7.34.0 PHARN ships a GitHub Actions workflow template, `pharn/floor/fix-workflow.yml`. When you dispatch it for
 one pharn.dev incident, it runs `/pharn-loop --fix` and opens a draft pull request if the run is green. The live
 dispatch is **unmeasured**: no run of it has happened yet. It needs the pharn.dev route that serves a fix task
 (pharn-app CORE-508, not live yet) and `/pharn-loop --fix <task-file>` (CORE-655). CORE-536 makes the first headless

@@ -1,4 +1,4 @@
-// pharn/floor/fix-workflow.test.mjs — behaviour pins for the fix workflow template and its CLI (7.35.0, CORE-537).
+// pharn/floor/fix-workflow.test.mjs — behaviour pins for the fix workflow template and its CLI (7.34.0, CORE-537).
 //
 // Three kinds of test. (1) THE TEMPLATE: pharn/floor/fix-workflow.yml read by a strict YAML-subset reader written here
 // (stdlib only, no dependency and no JSON twin of the file, L35). The reader THROWS on any construct it does not handle,
