@@ -11,17 +11,22 @@ purpose: "Single source of truth for a fix task as PHARN reads it: the closed sc
 > **conform** to it; they do not restate its semantics (P4). The principles (P0, P2, P5) live in
 > `pharn/CONSTITUTION.md`; the floor primitives in `pharn/ARCHITECTURE.md §2`.
 
-## Status: shipped; no command writes a fix task or an `incident:` line yet
+## Status: shipped; `/pharn-loop --fix <task-file>` runs it (7.34.0)
 
-7.29.0 ships the floor layer of `/pharn-loop --fix <task-file>` (CORE-534, split into 534a and 534b): the schema, the
-checker, the CLI, the SPEC pin over `incident:` and the red run's reason check. **No PHARN command runs `fix-task.mjs`
-or writes an `incident:` line yet.** The wiring (the loop's `--fix` entry, the spec stage's use of the fragments, the
-commit trailer, the run report) is the follow-up 534b. Until then a person can run `fix-task.mjs` by hand. The readers
-of an `incident:` line do run today, inside the commands that already call them: `check-spec.mjs` (its pin and rule 10)
-in `/pharn-spec` and every chain check, the red run's reason check in `/pharn-test`, and the lock's fix rule in
-`/pharn-test`, `check-test-stage.mjs` and `/pharn-verify`'s AC gate — so they apply to any SPEC that carries the line,
-whoever wrote it. No live, model-driven fix run has happened; how often a model finds an input that
-reaches the reported frame is measured by CORE-536.
+7.29.0 shipped the floor layer of `/pharn-loop --fix <task-file>` (CORE-534a): the schema, the checker, the CLI, the
+SPEC pin over `incident:` and the red run's reason check. 7.34.0 wires it (CORE-655, the 534b half):
+`/pharn-loop --fix <task-file>` is a `--quick` run that also reads its fix part (`.claude/commands/pharn-loop-fix.md`).
+Its entry runs `--intake` before any model reads the task, then `--witness` after the snapshot; its spec stage writes
+the fragments `--render` prints and runs `--check-spec`; its closeout runs `--check-spec` again
+(`loop-closeout.mjs` `fixIncident`) and commits a green fix with a `Pharn-Incident: <id>` trailer before the agent's
+`Co-Authored-By`, or commits nothing with `not committed: incident unverifiable`; its `RUN-REPORT.md` has an
+`## Incident` section. A task the intake refuses stops `blocked: fix-task-invalid`, and a red run whose AC-1 failure
+does not name the reported class and file stops `blocked: no-red-reproduction`. The readers of an `incident:` line
+also run inside the commands that already call them: `check-spec.mjs` (its pin and rule 10) in `/pharn-spec` and every
+chain check, the red run's reason check in `/pharn-test`, and the lock's fix rule in `/pharn-test`,
+`check-test-stage.mjs` and `/pharn-verify`'s AC gate — so they apply to any SPEC that carries the line, whoever wrote
+it. No live, model-driven fix run has happened; how often a model finds an input that reaches the reported frame is
+measured by CORE-536.
 
 ## Why it exists (the decision record)
 
@@ -151,7 +156,10 @@ task strings; nothing is compiled into a RegExp. The lock records `red_run.fix` 
   still matches, a renamed or deleted file does not.
 - **R6 — the witness and the copy are run-writable state.** Their agreement (the sha256, the id, the slug) is agreement
   between files under `pharn/.run/`, never provenance; a Bash write reaches them.
-- **Not claimed:** that the facts are true, that the task came from pharn.dev, that a fix is correct, or that any command
-  runs a fix (not until 534b).
+- **R7 — the trailer names the incident, never the fix.** `Pharn-Incident: <id>` is written only when the closeout's
+  `--check-spec` passes and the witnessed id equals the SPEC's (string equality over run-writable state, R6); it says
+  which incident the run was for, not that the change fixes the production error. A person decides at merge.
+- **Not claimed:** that the facts are true, that the task came from pharn.dev, that a fix is correct, or that a model
+  never reads the task file (the fix part tells it not to, which is advisory; the intake runs before any model step).
 - **Compatibility cost:** a SPEC that already uses `incident:` as a frontmatter key of its own pins differently from
   7.29.0 on (`spec-template.md`, "`incident`").

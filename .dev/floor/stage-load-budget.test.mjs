@@ -138,7 +138,7 @@ const STAGE_LOADS = Object.freeze({
 const STAGE_LOAD_CEILINGS = Object.freeze({
   "pharn-build": 77824, // 70,669
   "pharn-grill": 285184, // 258,995 — 13 grillers (188,978)
-  "pharn-loop": 195072, // 176,873 — re-measured at 7.7.0 (loop-grill-triage: the routed grill, findings read, triage, S16)
+  "pharn-loop": 226304, // 205,687 — re-measured at 7.34.0 (loop-fix-wiring: the fix part, the Fix mode pointer, S19/S20)
   "pharn-memory-promote": 62976, // 56,925
   "pharn-plan": 61440, // 55,565
   "pharn-regress": 34304, // 30,738

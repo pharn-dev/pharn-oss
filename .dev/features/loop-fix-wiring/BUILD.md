@@ -1,0 +1,50 @@
+# BUILD — loop-fix-wiring (CORE-655)
+
+- feature: loop-fix-wiring
+- skills_version: 7.34.0
+- floor: `node pharn/floor/validate.mjs .` GREEN (37 capabilities)
+
+`/pharn-loop --fix <task-file>` is wired: the new fix part `.claude/commands/pharn-loop-fix.md` (`part: fix`, spliced by
+`command-family.mjs` at the end of `## Fix mode`), the `## Fix mode` pointer and S19/S20 rows in `pharn-loop.md`, the
+fix-task paragraph in `/pharn-spec` Step 3, AC-1's regression-test advice in `/pharn-test`, `incident unverifiable` and
+the incident claims in the close part, `fixIncident` + `incidentTrailers` in `loop-closeout.mjs`, `## Incident` in
+`render-run-report.mjs`, two `BLOCKED_IDS`, and `pharn/floor/fix-run-fixture.test.mjs` driving the chain over scratch
+projects (real intake/witness/render/check-spec, a real run-gates red run, a real commit parsed by git). Every file
+written is in the plan's `## Files`; every stale "no command runs it yet / 534b" sentence the plan named is corrected.
+
+## Decisions taken during the build
+
+- **Deviation from the plan: fix-ness is decided by `isFixRun`, not by `--check-spec`'s exit 3.** The plan had the
+  closeout run `fix-task.mjs --check-spec` on every quick green stop and treat exit 3 as "not a fix run". The build
+  decides it first from the run's own state — a witness under `pharn/.run/pharn-loop/<name>/`, or an `incident:` line
+  in the SPEC — so a run that is not a fix run spawns nothing new and its closeout steps and commit bytes are exactly
+  the 7.33.2 ones (pinned: "a run that is not a fix run spawns no fix-task.mjs"). An `incident:` line with no witness is
+  a fix run that cannot verify, so it stops `incident unverifiable` rather than committing a plain quick commit.
+- A fix run that decides full-mode `STOP_GREEN` is `incident unverifiable` without spawning the CLI (GATE 1 rec. 3).
+- The fixture's intake-before-spec assertion is over the command family text (the order a model obeys, advisory);
+  the closeout half runs `closeLoop` with the stubbed runner except the real `--check-spec`. Both reaches are stated in
+  the test's header.
+- Ceilings re-measured (measured ×1.1, rounded up to 512): `pharn-loop.md`, `pharn-loop-close.md`, `pharn-spec.md`,
+  `pharn-loop-fix.md` (command budget) and the `pharn-loop` stage load set (205,687 → 226,304). The trusted docs the
+  patch edits are in no stage load set, so applying the patch changes no measured total.
+- Local gates first ran against the parent checkout's stale `node_modules` (markdownlint-cli2 0.16.0 against `^0.24.2`,
+  3 false MD038 errors); `npm ci` in the worktree fixed it.
+
+## Iteration 2 (after `/pharn-dev-regress` run 1)
+
+Regress run 1 (base `a8cfb1d8`) found two new failures outside the feature, both in
+`pharn/floor/frontmatter-core.test.mjs`: its two closure tests list every floor module that reads the frontmatter
+fence or calls `frontmatterEntries(`, and `render-run-report.mjs`'s new `isQuickLoop` read LOOP.md's `mode:` through
+`frontmatterEntries`. Fixed inside `## Files` rather than by listing a new reader in a test outside it: `isQuickLoop`
+now asks `loop-mode-core.mjs` `loopModeOf(dir)`, the one loop-mode reading `check-loop.mjs` decides by (the SPEC's
+pinned `spec_kind: quick`; every doubt reads full) — a second mode reading was the L35 smell the closure caught. The
+report test now drives the mode from the SPEC and pins that a LOOP.md `mode: quick` alone does not make a run quick.
+`loop-mode-core.mjs`'s header ("two readers") is now one reader short: follow-up below.
+
+## Follow-ups (not in `## Files`)
+
+- `pharn/floor/loop-mode-core.mjs`'s header says `loopModeOf` has two readers; `render-run-report.mjs` is a third.
+
+- `pharn/floor/check-loop-record.mjs`'s comment still says "S1–S18".
+- The trusted-doc text (THREAT-MODEL §2 surface 12, §3 row, §5 residual (7); LIMITS §1d bullet, §12) lands through
+  `patch-CORE-655-1.py` after verify PASS (L68, L88).

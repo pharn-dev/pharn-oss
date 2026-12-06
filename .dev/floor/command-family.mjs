@@ -4,8 +4,9 @@
 // `.claude/commands/`: `pharn-<cmd>-quick.md` (read only for a `--quick` run, at entry) and `pharn-<cmd>-close.md`
 // (read once: the loop's at its first stop, ship's with step 7's return marker after the first verify or at an earlier
 // STOP). Since 6.70.0 `/pharn-ship` has a third, `pharn-ship-stages.md` (`## Running a stage`, Step 2 after GATE 1 and
-// Step 2b, read once after the SPEC is approved). A part is recognized ONLY by its frontmatter — `part_of: <parent file
-// stem>` and `part: quick | stages | close` — never by its name (L6: a structural fact is read from its structured location), and that
+// Step 2b, read once after the SPEC is approved). Since 7.34.0 `/pharn-loop` has a fix part, `pharn-loop-fix.md` (read
+// only for a `--fix` run, at entry, with the quick part; spliced at the end of `## Fix mode`). A part is recognized ONLY
+// by its frontmatter — `part_of: <parent file stem>` and `part: quick | fix | stages | close` — never by its name (L6: a structural fact is read from its structured location), and that
 // frontmatter is the ONE record of which parts a command has (L35): this module, the tests and the capability catalog
 // all discover parts here, and no second list exists.
 //
@@ -26,11 +27,14 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fieldEntries, matchFrontmatter, stripBom } from "../../pharn/floor/frontmatter-core.mjs";
 
-/** The three kinds of part, in splice order. */
-export const PART_KINDS = Object.freeze(["quick", "stages", "close"]);
+/** The four kinds of part, in splice order. */
+export const PART_KINDS = Object.freeze(["quick", "fix", "stages", "close"]);
 
 /** The heading whose section a quick part is spliced to the end of. */
 export const QUICK_ANCHOR_RE = /^## Quick mode\b/m;
+
+/** The heading whose section a fix part is spliced to the end of (7.34.0: `/pharn-loop --fix`). */
+export const FIX_ANCHOR_RE = /^## Fix mode\b/m;
 
 /** The heading whose section a stages part is spliced to the end of (6.70.0: `/pharn-ship`'s stages after GATE 1). */
 export const STAGES_ANCHOR_RE = /^## Step 2 — /m;
@@ -106,6 +110,13 @@ export function commandFamilyText(dir, file) {
         QUICK_ANCHOR_RE,
         body,
         `${file}: a quick part (${p.file}) but no "## Quick mode" heading to splice it under`
+      );
+    } else if (p.part === "fix") {
+      text = spliceAtSectionEnd(
+        text,
+        FIX_ANCHOR_RE,
+        body,
+        `${file}: a fix part (${p.file}) but no "## Fix mode" heading to splice it under`
       );
     } else if (p.part === "stages") {
       text = spliceAtSectionEnd(

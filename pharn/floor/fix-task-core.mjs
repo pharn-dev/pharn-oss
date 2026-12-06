@@ -3,9 +3,9 @@
 // the two SPEC fragments the floor renders from a checked task, the check that a SPEC holds them, the run's witnessed
 // copy, and the literal match a red run makes over AC-1's failure messages. Contract: pharn/pharn-contracts/fix-task.md.
 //
-// WHAT RUNS IT TODAY. No command writes a fix task or an `incident:` line yet, and fix-task.mjs has no caller:
-// `/pharn-loop --fix` (the wiring) is CORE-534b. The readers of an `incident:` line DO run today, inside the commands
-// that already call them — check-spec.mjs's pin and rule 10 (/pharn-spec and every chain check), the red run's fix reason
+// WHAT RUNS IT. Since 7.34.0 (CORE-655) `/pharn-loop --fix <task-file>` runs fix-task.mjs (intake, witness, the spec
+// stage's render and check-spec), and loop-closeout.mjs reads `readWitnessed` (the closeout's incident re-check, the
+// run report's `## Incident`). The readers of an `incident:` line also run inside the commands that already call them — check-spec.mjs's pin and rule 10 (/pharn-spec and every chain check), the red run's fix reason
 // (/pharn-test), and the lock's fix rule (/pharn-test, check-test-stage.mjs, /pharn-verify's AC gate) — so they apply to
 // any SPEC that carries the line, whoever wrote it.
 //

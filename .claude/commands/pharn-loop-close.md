@@ -125,7 +125,8 @@ node pharn/floor/loop-closeout.mjs --feature '<name>' --base '<base sha>'
    check is not run, since a `cost.json` present then belongs to an earlier run): say "no ledger was emitted this
    run" in the summary. **`check-cost-ledger.mjs`'s exit code is not a proceed/stop input.**
 4. **The run report** — `render-run-report.mjs` with `--base pharn/features`, on the same rule _(SKIPPED in
-   Quick mode — `## Quick mode` item 8; `cost.json` is still emitted above)_. **Every line is derived by that code;
+   Quick mode — `## Quick mode` item 8; `cost.json` is still emitted above)_, except in a `--fix` run, whose report
+   names its incident (`## Fix mode` item 6). **Every line is derived by that code;
    none is authored by you.** Do not retype, summarize or "improve" the file — Step 7 prints from it. A non-green
    stop leaves `cost.json` and `RUN-REPORT.md` in the working tree exactly as it leaves every other artifact.
 5. **Step 6c's commit**, on a green stop only.
@@ -168,8 +169,11 @@ run that meets `STOP_GREEN_QUICK`** — its SPEC reads quick although the run wa
 not commit**: `check-loop-record.mjs` and `check-loop-decision.mjs` (`MODE_MISMATCH`) both RED its record, because
 Step 6b records the invocation's mode and never "repairs" it. The residual rests on that: a record rewritten to
 `mode: quick` would turn both GREEN. Any other decision commits nothing (`not committed: <decision>`), and a green stop
-whose `<decision-check>` was RED is `not committed: decision unverifiable`. Then, in order, each failure being that
-step's own outcome:
+whose `<decision-check>` was RED is `not committed: decision unverifiable`. **A fix run** (7.34.0 — the run's fix-task
+witness exists, or the SPEC carries an `incident:` line) is checked once more before anything else: its decision must
+be `STOP_GREEN_QUICK`, `fix-task.mjs --check-spec` must exit `0`, and the witnessed task and the SPEC's `incident:` line
+must name the same id; otherwise `not committed: incident unverifiable`. Its commit's last paragraph is then
+`Pharn-Incident: <id>` followed by the agent trailer. Then, in order, each failure being that step's own outcome:
 
 0. **Freshness at the commit gate, FIRST** — `check-loop-fresh.mjs` with `--commit-gate --front`, so the commit holds
    the tree that was verified. Any non-zero exit → `not committed: evidence stale`, `reason_code` `checker-crashed`
@@ -200,14 +204,15 @@ On success the document carries the SHA (`commit`), and the checkout **stays on 
 
 ### Step 6d — when the commit does not happen
 
-For a closeout exit `4` — `not committed: decision unverifiable`, `not committed: evidence stale`,
-`not committed: nothing staged`, `branch failed`, `stage failed` or `commit failed` on a green stop, or
+For a closeout exit `4` — `not committed: decision unverifiable`, `not committed: incident unverifiable`,
+`not committed: evidence stale`, `not committed: nothing staged`, `branch failed`, `stage failed` or `commit failed`
+on a green stop, or
 `not committed: <decision>` on a stop that is not green while the SPEC still reads Approved (Step 6a did not run, or
 its revert failed) — and for a closeout crash whose checkout is not on a `pharn-loop/<name>` branch (Step 6b's crash
 bullet; item 1 does not apply to it — a crash undid nothing):
 
-1. **On exit `4` the closeout has already undone exactly what happened, and nothing else.** `decision unverifiable` and
-   `evidence stale` are caught before any staging or branch step — nothing was staged and no branch exists — as are
+1. **On exit `4` the closeout has already undone exactly what happened, and nothing else.** `decision unverifiable`,
+   `incident unverifiable` and `evidence stale` are caught before any staging or branch step — nothing was staged and no branch exists — as are
    `nothing staged`, `branch failed` and a setter-or-builder `stage failed`. After a failed add or commit it unstaged
    only the run's list, returned with `git checkout - --` and deleted the new branch with the safe form (it holds no
    new commit). `-` is this worktree's previous checkout (`@{-1}`) — the original branch or detached `HEAD` alike — so
@@ -268,7 +273,11 @@ Report, plainly and without asking anything:
 - the **commit outcome, from this closed set**: `committed <branch>` (plus the SHA) |
   `not committed: <decision>` | `not committed: decision unverifiable` | `not committed: evidence stale` |
   `not committed: nothing staged` |
-  `not committed: branch failed` | `not committed: stage failed` | `not committed: commit failed`;
+  `not committed: branch failed` | `not committed: stage failed` | `not committed: commit failed` |
+  `not committed: incident unverifiable`;
+- **the incident** (7.34.0), for a `--fix` run: the closeout document's `incident` — the id a commit's message names
+  in its `Pharn-Incident:` trailer — or, on any other outcome, the id `--intake` printed and that nothing named it in a
+  commit;
 - **publishing** (7.28.0), on `committed <branch>` only: the loop pushed nothing; name, inline, the operator's line
   `node pharn/floor/loop-publish.mjs --feature '<name>' --branch '<branch>'` — no model; it pushes that branch and opens
   a draft pull request, after this session, with a token limited to contents and pull requests. Never run it yourself;
@@ -422,14 +431,22 @@ last three feeds `check-loop.mjs`'s inputs.
   and system prompt (the definition's body, in place of `general-purpose`'s) Claude Code applies. Any
   `.claude/agents/*.md` named `pharn-stage`, in the project or at user scope, answers to that name, and nothing here
   detects which one ran or what it carried. **Struck:** "a routed stage ran with only the `pharn-stage` tools".
-- **Advisory, the parts (6.32.0):** this command reads `pharn-loop-quick.md` only for a `--quick` run, before Step 1a,
-  and this file once, at the run's first stop — each again after a compaction. That you read each there, in full, and
+- **Advisory, the parts (6.32.0):** this command reads `pharn-loop-quick.md` only for a `--quick` or `--fix` run, and
+  `pharn-loop-fix.md` (7.34.0) only for a `--fix` run, each before Step 1a, and this file once, at the run's first
+  stop — each again after a compaction. That you read each there, in full, and
   follow it is your own discipline: nothing on the floor sees a Read. PHARN's own tests pin the TEXT — each part's file
   name in its one pointer, in this bullet and in no other command text, that pointer's load-condition and not-loaded
   sentences, which step headings each file holds, and no fenced line, heading or long paragraph in both a command and its part — never
   that a run read a part at that point, or at all, and never a sentence that sends you to a part without its path. A
   part is read from disk at its point, so a write to it earlier in the run changes what the run follows, as a write to
   a stage's command does before that stage runs. A part that does not load ends the run with nothing committed.
+- **A fix run (7.34.0):** FLOOR (enum/regex, tested) — the task was checked against its closed schema by
+  `fix-task.mjs --intake` before the run used it, the SPEC's fragments by `--check-spec`, and the commit's
+  `Pharn-Incident:` trailer holds only an id inside the incident grammar, written only after the closeout's own check.
+  That check is agreement between run-writable files (the task copy, its witness, the SPEC), never provenance: a Bash
+  write can rewrite all three. ADVISORY — that you never read the task file or its copies: the Read tool reaches them.
+  What a green fix run shows is that AC-1's test failed for the reported error before the build and passes after it,
+  never that the change fixes the production error. **Struck:** "the model never saw the task"; "the incident is fixed".
 - **The re-read after a compaction (6.70.0):** `pharn/floor/command-section.mjs` prints one section of this command by
   its heading rules and refuses any file but a regular, non-symlinked `pharn-*.md` directly in `.claude/commands` —
   floor (regex, equality and realpath identity, tested), and the bound the grant's `*` for it relies on. That you run

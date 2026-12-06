@@ -7,8 +7,8 @@
 // except R1, whose job is to be the closed expectation (L36). Each rule is a function over a {file → text} map, so its
 // negative control runs the SAME predicate on a mutated copy (L60: one control per asserted property).
 //
-//   R1 closure — the parts on disk are exactly {pharn-loop: quick, close; pharn-ship: quick, stages, close} (the stages
-//      part since 6.70.0), both ways; every
+//   R1 closure — the parts on disk are exactly {pharn-loop: quick, fix, close; pharn-ship: quick, stages, close} (the
+//      stages part since 6.70.0, the fix part since 7.34.0), both ways; every
 //      `part_of:` names a command file that is not itself a part.
 //   R2 frontmatter — every part is hidden from both invocation paths (`disable-model-invocation: true`,
 //      `user-invocable: false`), is `kind: pharn-owned` / `trust: trusted`, and carries no `model:`, `effort:`, `reads:`
@@ -19,12 +19,13 @@
 //   R4 framing — a part's first line after its frontmatter is its `# ` title and its last line is
 //      `<!-- end of <stem> -->`, and its command's pointer names both, verbatim.
 //   R5 one load instruction — the command names the part's path exactly once, inside the pointer section its kind
-//      requires (quick → `## Quick mode`; stages → `## Step 2 — `; close → the command's LAST `##` section), and that
+//      requires (quick → `## Quick mode`; fix → `## Fix mode`; stages → `## Step 2 — `; close → the command's LAST `##`
+//      section), and that
 //      pointer carries the pinned
 //      sentences (POINTER_PINS): the Read, the trusted-text and untrusted-path sentences, the compaction re-read, and —
 //      per part — its loading condition and its not-loaded rule. Each pin has its own negative control.
-//   R5b no second load — a part's file name appears in no command text but its pointer (and, for a quick part, its
-//      sibling close part's claims block), across every `.md` in the commands directory.
+//   R5b no second load — a part's file name appears in no command text but its pointer (and, for a quick, fix or
+//      stages part, its sibling close part's claims block), across every `.md` in the commands directory.
 //   R6 no duplication — no non-empty fenced line, `##`/`###` heading or prose paragraph of at least 80 characters
 //      appears in two files of one command (its file and its parts).
 //   R7 placement — every stop-procedure heading lives in the close part and nowhere else in the command; the main file
@@ -73,7 +74,7 @@ function partsOf(files) {
   return out;
 }
 
-const EXPECTED_PARTS = Object.freeze({ "pharn-loop": ["quick", "close"], "pharn-ship": ["quick", "stages", "close"] });
+const EXPECTED_PARTS = Object.freeze({ "pharn-loop": ["quick", "fix", "close"], "pharn-ship": ["quick", "stages", "close"] });
 
 // ── R1 ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 function closureOffenders(files) {
@@ -182,12 +183,18 @@ const POINTER_PINS = Object.freeze({
     "**If it does not load",
   ],
   quick: ["A run without `--quick` never reads it.", "Never run a quick run from memory of that file"],
+  fix: ["A run without `--fix` never reads it.", "Never run a fix run from memory of that file"],
   stages: ["Read it once", "and never earlier", "is not a reason to read it"],
   close: ["Read it once", "and never earlier", "is not a reason to read it"],
   "pharn-loop-quick.md": [
     "When `--quick` is the first token, read it before Step 1a, in the same turn as the trusted prefix's `pharn/CONSTITUTION.md`",
     "**If it does not load, stop before Step 1a.**",
     "do not read the close part",
+  ],
+  "pharn-loop-fix.md": [
+    "When `--fix` is the first token, read it before Step 1a, in the same turn as the quick part",
+    "**If it does not load, stop before Step 1a.**",
+    "never run the task as a plain `--quick` run",
   ],
   "pharn-loop-close.md": [
     "Read it once, when the run first reaches a stop — a `check-loop.mjs` decision (Step 5) or a blocked stop (Step 1a, Step 2) — and never earlier",
@@ -244,6 +251,8 @@ function pointerOffenders(files) {
     }
     if (p.part === "quick" && !/^## Quick mode\b/.test(sec.heading))
       out.push(`${parentFile}: the quick part is named in "${sec.heading}", not in ## Quick mode`);
+    if (p.part === "fix" && !/^## Fix mode\b/.test(sec.heading))
+      out.push(`${parentFile}: the fix part is named in "${sec.heading}", not in ## Fix mode`);
     if (p.part === "stages" && !/^## Step 2 — /.test(sec.heading))
       out.push(`${parentFile}: the stages part is named in "${sec.heading}", not in ## Step 2`);
     if (p.part === "close" && sec !== secs.at(-1))
@@ -262,7 +271,8 @@ function pointerOffenders(files) {
 // file name ("read the close part now") is not caught; the name is what a Read needs, and what this rule counts.
 function allowedMentions(p) {
   const at = { [`${p.parent}.md`]: { count: 1, section: null } };
-  if (p.part === "quick" || p.part === "stages") at[`${p.parent}-close.md`] = { count: 1, section: "## What you may claim" };
+  if (p.part === "quick" || p.part === "fix" || p.part === "stages")
+    at[`${p.parent}-close.md`] = { count: 1, section: "## What you may claim" };
   return at;
 }
 
@@ -492,8 +502,8 @@ const edit = (m, file, fn) => {
   return c;
 };
 
-test("R1 — the parts on disk are exactly the expected five, and every part_of names a command (closure, both ways)", () => {
-  assert.equal(partsOf(LIVE).length, 5, "L34: the part set is counted");
+test("R1 — the parts on disk are exactly the expected six, and every part_of names a command (closure, both ways)", () => {
+  assert.equal(partsOf(LIVE).length, 6, "L34: the part set is counted");
   assert.deepEqual(closureOffenders(LIVE), []);
   // CONTROLS (L60): a sixth part, a dropped part, a part_of naming a missing command, a part naming a part.
   const fifth = clone(LIVE);
@@ -508,7 +518,11 @@ test("R1 — the parts on disk are exactly the expected five, and every part_of 
   // A stages part on the loop, which is not expected to have one, is red too.
   const loopStages = clone(LIVE);
   loopStages.set("pharn-loop-stages.md", LIVE.get("pharn-ship-stages.md").replace("part_of: pharn-ship", "part_of: pharn-loop"));
-  assert.match(closureOffenders(loopStages).join("\n"), /pharn-loop: parts \["close","quick","stages"\]/);
+  assert.match(closureOffenders(loopStages).join("\n"), /pharn-loop: parts \["close","fix","quick","stages"\]/);
+  // 7.34.0: the loop without its fix part is red.
+  const noFix = clone(LIVE);
+  noFix.delete("pharn-loop-fix.md");
+  assert.match(closureOffenders(noFix).join("\n"), /pharn-loop: parts \["close","quick"\]/);
   assert.match(
     closureOffenders(edit(LIVE, "pharn-loop-quick.md", (t) => t.replace("part_of: pharn-loop", "part_of: pharn-nope"))).join("\n"),
     /does not exist/
@@ -769,7 +783,7 @@ test("R8 — no shipped file (a non-test file under pharn/ or .claude/hooks/) na
 
 test("helper — commandFamilyText splices each part back where its text sat: quick inside ## Quick mode, close at the end", () => {
   for (const [file, next, kinds] of [
-    ["pharn-loop.md", "\n## Step 3 — ", ["quick", "close"]],
+    ["pharn-loop.md", "\n## Step 3 — ", ["quick", "fix", "close"]],
     ["pharn-ship.md", "\n## Step 2 — ", ["quick", "stages", "close"]],
   ]) {
     const fam = commandFamilyText(COMMANDS_DIR, file);
@@ -800,11 +814,27 @@ test("helper — commandFamilyText splices each part back where its text sat: qu
   const closing = ship.search(/^## Closing the run/m);
   assert.ok(s2 >= 0 && pointer > s2 && at > pointer && at < closing, "stages spliced inside ## Step 2, after its pointer");
   assert.ok(ship.indexOf("**Structural backstop") > at && ship.search(/^## Step 2b — /m) < closing, "its text sits there");
+  // 7.34.0: the loop's fix part is spliced at the end of ## Fix mode — after the quick part, before ## Step 3.
+  const loop = commandFamilyText(COMMANDS_DIR, "pharn-loop.md");
+  const fixTitle = titleOf(LIVE.get("pharn-loop-fix.md"));
+  const fm = loop.search(/^## Fix mode — /m);
+  const fixAt = loop.indexOf(fixTitle);
+  assert.ok(
+    fm > loop.indexOf(titleOf(LIVE.get("pharn-loop-quick.md"))) && fixAt > fm && fixAt < loop.search(/^## Step 3 — /m),
+    "fix spliced inside ## Fix mode, after the quick part"
+  );
   // A command with no parts reads as its own file.
   assert.equal(commandFamilyText(COMMANDS_DIR, "pharn-verify.md"), LIVE.get("pharn-verify.md"));
   assert.deepEqual(
     allParts(COMMANDS_DIR).map((p) => p.file),
-    ["pharn-loop-close.md", "pharn-loop-quick.md", "pharn-ship-close.md", "pharn-ship-quick.md", "pharn-ship-stages.md"]
+    [
+      "pharn-loop-close.md",
+      "pharn-loop-fix.md",
+      "pharn-loop-quick.md",
+      "pharn-ship-close.md",
+      "pharn-ship-quick.md",
+      "pharn-ship-stages.md",
+    ]
   );
 });
 
@@ -815,10 +845,14 @@ test("helper — a quick part with no ## Quick mode heading to splice under THRO
     const main = readFileSync(join(dir, "pharn-loop.md"), "utf8");
     writeFileSync(join(dir, "pharn-loop.md"), main.replace(/^## Quick mode — /m, "## Fast mode — "));
     assert.throws(() => commandFamilyText(dir, "pharn-loop.md"), /no "## Quick mode" heading/);
+    // 7.34.0: a fix part with no ## Fix mode heading to splice under throws too.
+    writeFileSync(join(dir, "pharn-loop.md"), main.replace(/^## Fix mode — /m, "## Repair mode — "));
+    assert.throws(() => commandFamilyText(dir, "pharn-loop.md"), /no "## Fix mode" heading/);
+    writeFileSync(join(dir, "pharn-loop.md"), main);
     // A part of an unknown kind throws too.
     const q = readFileSync(join(dir, "pharn-ship-quick.md"), "utf8");
     writeFileSync(join(dir, "pharn-ship-quick.md"), q.replace("part: quick", "part: middle"));
-    assert.throws(() => commandFamilyText(dir, "pharn-ship.md"), /is not one of quick, stages, close/);
+    assert.throws(() => commandFamilyText(dir, "pharn-ship.md"), /is not one of quick, fix, stages, close/);
     writeFileSync(join(dir, "pharn-ship-quick.md"), q);
     // 6.70.0: a stages part with no ## Step 2 heading to splice under throws too.
     const ship = readFileSync(join(dir, "pharn-ship.md"), "utf8");

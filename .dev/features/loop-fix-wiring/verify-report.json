@@ -1,0 +1,26 @@
+{
+  "feature": "loop-fix-wiring",
+  "gates": {
+    "format:check": 0,
+    "instruction-growth": 0,
+    "lint": 0,
+    "lint:md": 0,
+    "reconcile": 0,
+    "test": 0,
+    "validate": 0
+  },
+  "verdict": "PASS",
+  "failing_gates": [],
+  "gate_run": {
+    "stamp_sha256": "0ca21e4e6fc74031d7642a03202a726e140a27102e8953cc06f41b0f7c7c3d3d",
+    "source": "explicit",
+    "fingerprint": {
+      "algo": "worktree-fingerprint/3+sha256",
+      "final": "2f574055b62f615f37b5705221961681c94d4d2e0422e44d7ef3326cbec9252f"
+    }
+  },
+  "verifiers": {
+    "registered": 0,
+    "findings": []
+  }
+}
