@@ -1,0 +1,58 @@
+{
+  "base": "e051f786f94379a5d3e43d639e44df1c276721a4",
+  "inside": [
+    ".dev/features/fix-workflow/PLAN.md",
+    ".dev/features/fix-workflow/REGRESSION.md",
+    ".dev/features/fix-workflow/REVIEW.md",
+    ".dev/features/fix-workflow/SHIP.md",
+    ".dev/features/fix-workflow/VERIFY.md",
+    ".dev/features/fix-workflow/regression-report.json",
+    ".dev/features/fix-workflow/verify-report.json",
+    ".dev/floor/check-surface-bump.mjs",
+    ".dev/guides/floor-orchestration.md",
+    "CHANGELOG.md",
+    "CLAUDE.md",
+    "README.md",
+    "SKILLS_VERSION",
+    "docs/pipeline.md",
+    "pharn-install.json",
+    "pharn/floor/fix-workflow.mjs",
+    "pharn/floor/fix-workflow.test.mjs",
+    "pharn/floor/fix-workflow.yml",
+    "pharn/floor/stage-runtime.test.mjs"
+  ],
+  "outside_gates": {
+    "structural:expected-injection-comment": {
+      "base": 0,
+      "head": 0
+    },
+    "tests": {
+      "base": 0,
+      "head": 0
+    },
+    "validate": {
+      "base": 0,
+      "head": 0
+    }
+  },
+  "regressions": [],
+  "pre_existing": [],
+  "verdict": "no-regressions",
+  "per_test": {
+    "gate": "tests",
+    "base": {
+      "passed": 7401,
+      "failed": 0,
+      "skipped": 9,
+      "suite_errors": 0
+    },
+    "head": {
+      "passed": 7409,
+      "failed": 0,
+      "skipped": 1,
+      "suite_errors": 0
+    },
+    "new_failures": [],
+    "still_failing": 0
+  }
+}
