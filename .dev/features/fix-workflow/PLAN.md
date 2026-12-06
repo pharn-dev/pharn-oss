@@ -54,8 +54,13 @@ run. Shape:
 - `inputs.incident` reaches a step only through `env:` (`PHARN_INCIDENT`), never inside a `run:` script (script
   injection), and the CLI checks it before any use.
 - **Job `fetch`** (no model): `timeout-minutes: 5`; `permissions: { contents: read, id-token: write }`; checkout at
-  `${{ github.sha }}` with `persist-credentials: false`; setup-node 24; `node pharn/floor/fix-workflow.mjs --fetch --out
+  `${{ github.sha }}` with the default `persist-credentials` (a contents-read token, so `git ls-remote origin` works on a
+  private repository; this job runs no model); setup-node 24; `node pharn/floor/fix-workflow.mjs --fetch --out
 "$RUNNER_TEMP/pharn-fix-task"`; upload the directory as artifact `pharn-fix-task`.
+- **"Two dispatches for one incident → one model run" (GATE 1 change):** the concurrency group serialises the runs, and
+  job `fetch` stops a queued second run with `already-published` once the first has pushed its `pharn-loop/` branch, so
+  the second never reaches the model job. A first run that ended blocked pushed no branch, so a later dispatch retries.
+  The template comment and the docs say exactly this.
 - **Job `fix`** (the model): `needs: fetch`; `timeout-minutes: 120`; `permissions: { contents: read }` only — no write of
   any kind, no `id-token`; checkout at `${{ github.sha }}` with `persist-credentials: false`; setup-node 24; download the
   task artifact into `pharn/.run/fix-workflow/` (repo-relative, git-ignored run state); a project-setup step (`npm ci`
@@ -82,7 +87,13 @@ write }`, no `id-token`; checkout at `${{ github.sha }}` (default `persist-crede
 - `--fetch --out <dir>`: checks, **in this order and all before any network call**: `PHARN_INCIDENT` against
   `INCIDENT_ID_RE` (`bad-incident`); `GITHUB_REF` equals `refs/heads/` + `PHARN_DEFAULT_BRANCH` (`not-default-branch`);
   `GITHUB_SHA` against `SHA_RE` and `GITHUB_REPOSITORY` against the task schema's repository grammar
-  (`bad-environment`); the two `ACTIONS_ID_TOKEN_REQUEST_*` variables present (`no-oidc`). Then two requests: the OIDC
+  (`bad-environment`); the two `ACTIONS_ID_TOKEN_REQUEST_*` variables present (`no-oidc`). Then the first network call,
+  `git ls-remote --heads origin` (argv array, through an injectable `git` runner): any head whose branch satisfies
+  loop-closeout.mjs `isLoopBranchOf(slugOf(id), branch)` — the same two floor functions that name the branch the loop
+  commits and loop-publish pushes (`fix-task-core.mjs` `slugOf`, `pharn-loop/<slug>` or `pharn-loop/<slug>-<n>`), never a
+  re-typed string — refuses `already-published`; a failed `ls-remote` refuses `remote-unreadable` (fail-closed). Bound,
+  stated: the `-<n>` form also matches another incident whose id is this one plus `-<digits>` (`abc` vs `abc-2`); that is
+  a refusal, the safe direction, and the person deletes or merges the branch. Then two requests: the OIDC
   token for audience `pharn.dev` (pharn-ci's audience, `packages/action/src/app-client.ts`), masked with
   `::add-mask::`; then `GET https://pharn.dev/api/v1/fix-tasks/<id>` with `Authorization: Bearer <token>`, a timeout and
   a byte cap of `MAX_TASK_BYTES` (`oidc-failed`, `fetch-failed`, `too-large`). Then `checkTaskBytes` (`task-invalid` with
@@ -124,8 +135,12 @@ Cases (each enumerated set asserted non-empty first, L34):
 
 - (a) `--fetch` with each invalid id (empty, 65 chars, space, `/`, `..`, `$(x)`, a newline, a NUL, non-ASCII, an object
   where a string goes) makes **zero** `fetchImpl` calls and refuses `bad-incident`; a valid id on a non-default ref
-  makes zero calls and refuses `not-default-branch`; the CLI spawned with a bad id and no OIDC variables exits 2 with no
-  network module touched. Positive control: a valid id with a stub fetch makes exactly two calls (OIDC URL carries
+  makes zero calls and refuses `not-default-branch`; "zero network calls" counts both the injected `git` runner (no
+  `ls-remote`) and `fetchImpl`; the CLI spawned with a bad id and no OIDC variables exits 2. Existing-branch check over a
+  scratch repository whose `origin` is a local bare remote: `pharn-loop/fix-<slug>` present → `already-published` with
+  zero `fetchImpl` calls; `pharn-loop/fix-<slug>-2` present → `already-published`; only an unrelated
+  `pharn-loop/fix-other` present → proceeds; an unreachable origin → `remote-unreadable`. Positive control: a valid id
+  with a stub fetch makes exactly two fetch calls (OIDC URL carries
   `audience=pharn.dev`; the task URL ends `/api/v1/fix-tasks/<id>` with the Bearer header), writes the exact task bytes
   and `build-ref.json`; `incident-mismatch`, `repository-mismatch`, `task-invalid`, `too-large`, `fetch-failed` each
   taken once.
@@ -134,7 +149,7 @@ Cases (each enumerated set asserted non-empty first, L34):
 - (c) job `fix`: `permissions` deep-equals `{ contents: read }`; for EVERY job, `permissions` holds no `id-token` except
   `fetch`, and no `write` except `fetch`'s `id-token` and `publish`'s two; for every job and every step of `fix`, no env
   key `GITHUB_TOKEN`/`GH_TOKEN` and no value mentioning `github.token` or `secrets.GITHUB_TOKEN`; every checkout step
-  in `fix` and `fetch` has `persist-credentials: false`; top-level `permissions` is `{}`. Each rule gets a negative
+  in `fix` has `persist-credentials: false`; top-level `permissions` is `{}`. Each rule gets a negative
   control: the same predicate run over a mutated copy of the parsed template REDs (L29, L60).
 - Every `uses:` matches `@[0-9a-f]{40}`; no `run:` contains `inputs.` or `github.event.inputs`; every job has
   `timeout-minutes`; `needs` chain `fetch → fix → publish`; the `claude -p` line names the task by the fixed path only.
@@ -227,8 +242,12 @@ No `role:` capability is added, so P1's `evals/` does not apply. The floor CLI's
   ordered before the injected fetch; the test counts zero calls. That the template's step runs this CLI first is
   pinned by the parse test (the fetch job's step order); that GitHub runs the steps in that order is GitHub's.
 - "one run per incident at a time, the running one never cancelled" → advisory at runtime (GitHub's concurrency
-  feature); floor only for the template's TEXT (the parse test). Stated: two dispatches do not become one run — the
-  second waits and runs after the first; a third replaces a waiting second.
+  feature); floor only for the template's TEXT (the parse test). The second dispatch waits and then runs job `fetch`;
+  a third replaces a waiting second.
+- "a queued second dispatch stops before the model once the first has pushed" → floor: tested code (`isLoopBranchOf`
+  membership over `ls-remote`'s heads, exercised against a scratch bare remote). Bounded: it reads the remote at that
+  moment (a first run still in its publish job has not pushed yet — but the concurrency group holds the second run
+  until the first run ends); a deleted branch reads as never published; an `ls-remote` failure refuses.
 - "the model's job holds no write permission, no id-token, no persisted credential, no token in env" → floor over the
   template text (the parse test, each rule with a negative control). At runtime: advisory, and bounded — a process on a
   GitHub-hosted runner can read what the runner holds for that job (the runner has passwordless sudo), so the bound
@@ -261,12 +280,12 @@ model classification. Unclear state ends in a refusal, never a guess.
 
 ## Open questions (HALT)
 
-1. **Version.** CORE-655 is being built in parallel. Recommend **7.35.0** (assume CORE-655 merges first as 7.34.0);
-   renumber by diff against `origin/main` at PR time if this PR goes first.
-2. **"Two dispatches → one run".** GitHub concurrency with `cancel-in-progress: false` serialises, it does not dedupe:
-   the second dispatch runs after the first. Recommend: ship concurrency as briefed, state the semantics exactly in the
-   template and docs, and file a follow-up for a pre-model check in job `fetch` that skips when `pharn-loop/fix-<slug>`
-   already exists on the remote (the second run's push would be refused without force anyway, after spending a model
-   run).
-3. **Claude Code version pin in the template.** Recommend pinning the version on this machine (`2.1.333`), marked
-   "update deliberately"; npm's registry integrity for a global install is not pinned by a lockfile (stated).
+None open. GATE 1 was decided on 2026-12-06 by the batch orchestrator, a model decision made under the user's
+delegation (not a human approval):
+
+1. **Version:** 7.35.0 (CORE-655 assumed to merge first as 7.34.0); renumber by diff against `origin/main` at PR time.
+2. **"Two dispatches → one run":** build the existing-branch check in job `fetch` in this PR (Design §1, §2, §3), not a
+   follow-up.
+3. **Claude Code pin:** `@anthropic-ai/claude-code@2.1.333`, marked update-deliberately; the docs state the
+   registry-integrity residual. The secret is `ANTHROPIC_API_KEY`; one docs sentence may name `CLAUDE_CODE_OAUTH_TOKEN`
+   as the alternative a team can switch to.
