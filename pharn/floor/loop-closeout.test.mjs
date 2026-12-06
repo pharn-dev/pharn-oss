@@ -47,7 +47,10 @@ import {
   isolationWitness,
   commitGateArgs,
   createBranch,
+  fixIncident,
   gitRun,
+  incidentTrailers,
+  isFixRun,
   isLoopBranchOf,
   knownRisk,
   parseArgs,
@@ -1780,6 +1783,107 @@ test("CORE-535 — recordDoc refuses a symlinked state directory and reports it;
     );
     assert.match(lines.join(""), /closeout\.json not removed: refuses a path that traverses a symlink/);
     assert.equal(existsSync(join(fx.dir, "elsewhere", FEATURE, "closeout.json")), true, "nothing removed through the link");
+  } finally {
+    fx.done();
+  }
+});
+
+// ── 7.35.0 (CORE-655, loop-fix-wiring): a fix run's incident is checked before the commit and names the commit ─────────
+// The whole witnessed path (a real task through fix-task.mjs --intake/--witness, a real SPEC, a real commit parsed by
+// git) is driven in fix-run-fixture.test.mjs; here the closeout's own branches, with the stubbed runner.
+
+const withIncident = (fx, id = "inc_7Hq2") => {
+  const p = join(fx.dir, "pharn", "features", FEATURE, "SPEC.md");
+  writeFileSync(p, readFileSync(p, "utf8").replace('spec_content_hash: ""\n', `spec_content_hash: ""\nincident: ${id}\n`));
+};
+
+test("CORE-655 — incidentTrailers: the agent trailer alone unless the id is inside INCIDENT_ID_RE; commitArgs ends with it", () => {
+  for (const hostile of [null, undefined, 7, "", "a b", "inc\nCo-Authored-By: x", "x".repeat(65), "inc`1", ["inc_1"]]) {
+    assert.equal(incidentTrailers(hostile), AGENT_TRAILER, String(hostile));
+  }
+  assert.equal(incidentTrailers("inc_7Hq2"), `Pharn-Incident: inc_7Hq2\n${AGENT_TRAILER}`);
+  const base = commitArgs("L", "n", "STOP_GREEN_QUICK", "1");
+  assert.deepEqual(commitArgs("L", "n", "STOP_GREEN_QUICK", "1", null, null, null, null, null), base, "no id: byte-identical argv");
+  const withId = commitArgs("L", "n", "STOP_GREEN_QUICK", "1", null, null, null, null, "inc_7Hq2");
+  assert.deepEqual(withId.slice(0, -1), base.slice(0, -1), "only the last paragraph changes");
+  assert.equal(withId.at(-1), `Pharn-Incident: inc_7Hq2\n${AGENT_TRAILER}`);
+  assert.ok(NOT_COMMITTED_REASONS.includes("incident unverifiable"));
+  assert.ok(DOC_KEYS.includes("incident"));
+});
+
+test("CORE-655 — a run that is not a fix run spawns no fix-task.mjs and its document's incident is null", () => {
+  for (const record of [loopRecord(), loopRecord({ decision: "STOP_GREEN_QUICK", mode: "quick" })]) {
+    const fx = fixture({ record });
+    try {
+      assert.equal(
+        inDir(fx.dir, () => isFixRun(FEATURE)),
+        false
+      );
+      const s = stub();
+      const { doc, out } = close(fx, { run: s.run });
+      assert.equal(doc.exit, EXIT.COMMITTED, out);
+      assert.equal(doc.incident, null);
+      assert.ok(!s.ids().includes("fix-task.mjs --check-spec"), "nothing spawned for a run that is not a fix run");
+    } finally {
+      fx.done();
+    }
+  }
+});
+
+test("CORE-655 — a quick run whose SPEC carries an incident line is a fix run: the report renders, and with no witness nothing commits (incident unverifiable)", () => {
+  for (const checkExit of [0, 1]) {
+    const fx = fixture({ record: loopRecord({ decision: "STOP_GREEN_QUICK", mode: "quick" }) });
+    try {
+      withIncident(fx);
+      assert.equal(
+        inDir(fx.dir, () => isFixRun(FEATURE)),
+        true
+      );
+      const s = stub({ exits: { "fix-task.mjs --check-spec": checkExit } });
+      const { doc, out } = close(fx, { run: s.run });
+      assert.equal(doc.exit, EXIT.OWED, out);
+      assert.equal(doc.outcome, "not committed: incident unverifiable");
+      assert.equal(doc.incident, null);
+      assert.equal(doc.report, "rendered", "a fix run renders RUN-REPORT.md although it is quick");
+      assert.ok(s.ids().includes("render-run-report.mjs"));
+      assert.ok(s.ids().includes("fix-task.mjs --check-spec"));
+      assert.ok(!s.ids().includes("check-loop-fresh.mjs --commit-gate --front"), "the incident is checked before the commit gate");
+      assert.equal(fx.hasBranch("pharn-loop/demo"), false, "nothing committed");
+      assert.match(out, /incident not verifiable: /);
+    } finally {
+      fx.done();
+    }
+  }
+});
+
+test("CORE-655 — a fix run that decided a full-mode STOP_GREEN is incident unverifiable, and fix-task.mjs is not spawned", () => {
+  const fx = fixture();
+  try {
+    withIncident(fx);
+    const s = stub();
+    const { doc, out } = close(fx, { run: s.run });
+    assert.equal(doc.outcome, "not committed: incident unverifiable", out);
+    assert.equal(doc.exit, EXIT.OWED);
+    assert.ok(!s.ids().includes("fix-task.mjs --check-spec"));
+    assert.match(out, /a fix run stopped on STOP_GREEN, not STOP_GREEN_QUICK/);
+  } finally {
+    fx.done();
+  }
+});
+
+test("CORE-655 — fixIncident spawns exactly `node pharn/floor/fix-task.mjs --check-spec --feature '<name>'`", () => {
+  const fx = fixture({ record: loopRecord({ decision: "STOP_GREEN_QUICK", mode: "quick" }) });
+  try {
+    withIncident(fx);
+    const s = stub({ exits: { "fix-task.mjs --check-spec": 1 } });
+    close(fx, { run: s.run });
+    const c = s.calls.find((x) => x.id === "fix-task.mjs --check-spec");
+    assert.deepEqual(callTokens(c, fx.base), lineTokens("node pharn/floor/fix-task.mjs --check-spec --feature '<name>'"));
+    assert.deepEqual(
+      inDir(fx.dir, () => fixIncident(FEATURE, { decision: "STOP_GREEN_QUICK", fix: false, run: s.run, steps: null })),
+      { ok: true, id: null },
+      "not a fix run: nothing read, nothing run"
+    );
   } finally {
     fx.done();
   }

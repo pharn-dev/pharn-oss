@@ -224,6 +224,13 @@ node pharn/floor/check-loop-decision.mjs <LOOP.md>
 # 7.28.0 (CORE-535): loop-closeout KEEPS its closing document in pharn/.run/pharn-loop/<name>/closeout.json (recordDoc,
 # byte-equal to the closing line, on exit 0/3/4/5), after removing an earlier one once the preflight passes — so a crash
 # leaves none and a refused re-run touches none. It is loop-publish.mjs's one input (below).
+# 7.35.0 (CORE-655, /pharn-loop --fix): a FIX RUN — a witness under pharn/.run/pharn-loop/<name>/ or an `incident:` line
+# in the SPEC (isFixRun; a run with neither spawns nothing new and its bytes are unchanged) — renders RUN-REPORT.md
+# although quick, and before the commit gate runs fixIncident: the decision must be STOP_GREEN_QUICK, then
+# `fix-task.mjs --check-spec --feature <name>` must exit 0, the witness must read ok, and the SPEC's id must equal the
+# witnessed one; any miss is `not committed: incident unverifiable` (exit 4). A pass puts `Pharn-Incident: <id>` in the
+# last paragraph, before AGENT_TRAILER, so `git interpret-trailers --parse` reads exactly those two; the document gains
+# `incident` (the id, or null). pharn/floor/fix-run-fixture.test.mjs drives the chain over a scratch repo.
 node pharn/floor/loop-closeout.mjs --feature <name> --base <40-hex> [--after-repair]
 node pharn/floor/ship-closeout.mjs --feature <name>
 ```
@@ -500,6 +507,11 @@ node pharn/floor/check-cost-ledger.mjs <cost.json> [--verify-transcript]
 # pharn/.run/ cannot fool it) is not the one cost.json recorded — means a later run's emission failed; the
 # report renders STALE LEDGER and never shows that file's outcome/tokens/base as this run's. With no live
 # markers file it says "currency not checked". check-cost-ledger stays GREEN on a stale file (consistency only).
+# INCIDENT (7.35.0, CORE-655): `## Incident`, after `## Outcome`, says "None — not a fix run" for a SPEC with no
+# `incident:` line; n/a when the witness is absent, does not check, or names another id; else the incident id, the
+# `Pharn-Incident:` trailer, and that the task's facts are not checked and the trailer is not a fix claim. A
+# `/pharn-loop` cost.json whose run is quick by loop-mode-core.mjs `loopModeOf` (the SPEC's pinned kind — a fix run's)
+# reads its regress verdict as "not part of this run", never a missing file.
 node pharn/floor/render-run-report.mjs <name> [--base <dir>] [--repo <dir>] [--markers-base <dir>] [--stdout]
 ```
 

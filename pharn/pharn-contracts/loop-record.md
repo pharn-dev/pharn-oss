@@ -109,7 +109,7 @@ could be a previous iteration's stale reports. The record then carries `decision
 member) plus the extra frontmatter key `blocked: <id>`, which exists so a reader can tell a blocked stop from a
 malformed-report stop. **Since 7.3.0 `<id>` is a closed set** — before, any value passed, and any value made
 `check-loop-decision.mjs` skip its re-derivation, so a measured red could be recorded as a blocked stop under an
-invented id. The set is the ids of `/pharn-loop`'s stuck-point rows S1–S18, owned in code by
+invented id. The set is the ids of `/pharn-loop`'s stuck-point rows S1–S20, owned in code by
 `pharn/floor/loop-record-core.mjs` `BLOCKED_IDS` and rendered here; tests hold this list, that constant and the
 command's stuck-point table equal both ways:
 
@@ -138,6 +138,8 @@ command's stuck-point table equal both ways:
 - `grill-escalation`
 - `supervisor-red`
 - `spec-amend-red`
+- `fix-task-invalid`
+- `no-red-reproduction`
 
 <!-- LOOP-BLOCKED-IDS:END -->
 
@@ -313,7 +315,8 @@ unreadable; and `ISOLATION_MISMATCH` when the witness line is not byte-equal to 
   `(host execution accepted by operator)` when the flag was used, and a `— NOT ADMITTED …` marker when the witness
   holds an outcome no admitted run can write. Both are built by tested code from the **witness**
   (`loop-closeout.mjs`, `render-run-report.mjs`), never from the record, so a committed branch names what the witness
-  says whatever the record says. A `--quick` run writes no `RUN-REPORT.md`.
+  says whatever the record says. A `--quick` run writes no `RUN-REPORT.md`, except a `--fix` run (7.35.0), whose
+  closeout renders one.
 - The record check does **not** gate the commit: after one `--after-repair` the closeout goes on, as for every record
   RED.
 - Agreement between two files the run can write, never provenance (lessons-learned L43). The witness is git-ignored
