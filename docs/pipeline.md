@@ -484,7 +484,7 @@ the push. The pull request is a draft so that a person reviews it before it is m
 Since 7.34.0 PHARN ships a GitHub Actions workflow template, `pharn/floor/fix-workflow.yml`. When you dispatch it for
 one pharn.dev incident, it runs `/pharn-loop --fix` and opens a draft pull request if the run is green. The live
 dispatch is **unmeasured**: no run of it has happened yet. It needs the pharn.dev route that serves a fix task
-(pharn-app CORE-508, not live yet).
+(pharn-app CORE-508, not live yet); `/pharn-loop --fix <task-file>`, which it runs, shipped in 7.35.0 (CORE-655).
 
 What is measured (2026-12-06, PHARN 7.35.0, Claude Code 2.1.333, `ubuntu-latest`): a copy of the template in a fixture
 repository, its fetch job reading a committed task in place of pharn.dev, dispatched before any model credential was
