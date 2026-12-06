@@ -158,9 +158,11 @@ function parseYaml(text) {
       const rest = l.text === "-" ? "" : l.text.slice(2).trimStart();
       if (rest === "") fail(l, "an empty sequence item");
       if (/^[A-Za-z0-9_-]+:(?: |$)/.test(rest)) {
-        // `- key: v`: the item is a mapping whose keys sit two columns past the dash.
-        lines[pos] = { ...l, indent: ind + 2, text: rest };
-        out.push(map(ind + 2));
+        // `- key: v`: the item is a mapping whose keys sit in the first key's own column, so `-   a: 1` followed by
+        // a key two columns past the dash is an unexpected indent, as it is to YAML.
+        const keyCol = ind + l.text.length - rest.length;
+        lines[pos] = { ...l, indent: keyCol, text: rest };
+        out.push(map(keyCol));
       } else {
         pos++;
         out.push(scalar(rest, l));
@@ -202,8 +204,11 @@ test("YAML reader: the subset it reads, and a throw on each construct outside it
     "a: 1.5\n",
     "a:\n  b: 1\n   c: 2\n",
     "? a\n",
+    "a:\n  -   b: 1\n    c: 2\n",
   ])
     assert.throws(() => parseYaml(bad), undefined, JSON.stringify(bad));
+  // Extra spaces after the dash are YAML: the item's keys then sit in its first key's column (the control).
+  assert.deepEqual(parseYaml("a:\n  -   b: 1\n      c: 2\n"), { a: [{ b: 1, c: 2 }] });
 });
 
 // ── (1) the template ─────────────────────────────────────────────────────────────────────────────────────────

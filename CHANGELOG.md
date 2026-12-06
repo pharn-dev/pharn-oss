@@ -34,15 +34,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   below `pharn/` and never writes into `.github/`; you copy it with
   `mkdir -p .github/workflows && cp pharn/floor/fix-workflow.yml .github/workflows/pharn-fix.yml`. The workflow has
   one input, the incident id, and three jobs. `fetch` runs no model:
-  it checks the id and that the run is on the default branch before any network call (the tests count the git and
-  fetch calls: an invalid id makes none), stops if `origin` already has this incident's `pharn-loop/` branch, then
+  it checks the id and that the run is on the default branch before the CLI makes any git, OIDC or task request (the
+  tests count those calls: an invalid id makes none; the job's checkout runs first), stops if `origin` already has this incident's `pharn-loop/` branch, then
   fetches the task with the job's OIDC token. `fix` runs the loop with `contents: read` only, no `id-token`, a checkout
   with `persist-credentials: false` and no GitHub token in any environment, then bundles the green branch with the
   run's closeout document and isolation witness. `publish` runs no model: it runs `loop-publish.mjs` from its own
   checkout of the default branch against a worktree of the handed-off branch, with git hooks and the git-lfs filter
   off, and only when the run's feature is the incident's slug. A per-incident concurrency group that never cancels, plus the branch check in `fetch`, means a queued second
   dispatch stops before any model runs once the first has pushed; a first run that ended blocked lets a later dispatch
-  retry. Claude Code is pinned (`@anthropic-ai/claude-code@2.1.333`); a global npm install is not locked, so the
+  retry, and a run that pushed but failed to open its draft pull request needs that pull request opened by hand. Claude Code is pinned (`@anthropic-ai/claude-code@2.1.333`); a global npm install is not locked, so the
   template trusts the registry for that version. The template's permissions, token surface, concurrency, action pins
   and job contract are read by a strict YAML-subset reader in the test suite, with a negative control per rule. The
   bump-triggering set now includes `pharn/floor/*.yml` (CLAUDE.md and `check-surface-bump.mjs`, edited together).

@@ -9,8 +9,9 @@
 # (pharn-app CORE-508, not live) and `/pharn-loop --fix <task-file>` (CORE-655). CORE-536 makes the first headless run.
 #
 # WHAT IT DOES, for one incident id (the one input), in three jobs:
-#   fetch    no model. Checks the id (^[A-Za-z0-9_-]{1,64}$) and that the run is on the default branch, before any
-#            network call; stops if origin already has this incident's pharn-loop/ branch; then fetches the fix task
+#   fetch    no model. Checks the id (^[A-Za-z0-9_-]{1,64}$) and that the run is on the default branch before the CLI
+#            makes any git, OIDC or task request (the job's checkout of the default branch runs first); stops if
+#            origin already has this incident's pharn-loop/ branch; then fetches the fix task
 #            from pharn.dev with the job's OIDC token and hands it on as a file, with build-ref.json: the ref and commit
 #            every job builds on, beside the task's production commit (the loop builds on that commit, never on the
 #            production commit).
@@ -25,7 +26,9 @@
 # ONE MODEL RUN PER INCIDENT. The concurrency group runs one dispatch per incident at a time and never cancels the
 # running one; GitHub keeps at most one waiting run per group (a newer dispatch replaces a waiting one). A queued second
 # dispatch stops in job `fetch` once the first has pushed its branch, before any model runs. A first run that ended
-# blocked pushed no branch, so a later dispatch retries.
+# blocked pushed no branch, so a later dispatch retries. A run whose push succeeded but whose draft pull request failed
+# (loop-publish exit 4) left its branch on origin, so a later dispatch stops at `already-published` and does not retry
+# it: open the draft pull request from that branch by hand.
 #
 # SETUP: a repository secret ANTHROPIC_API_KEY (a team may switch the step to CLAUDE_CODE_OAUTH_TOKEN instead), and
 # Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests". A pull request opened with

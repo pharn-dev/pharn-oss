@@ -494,8 +494,9 @@ mkdir -p .github/workflows && cp pharn/floor/fix-workflow.yml .github/workflows/
 
 The workflow has one input, the incident id, and three jobs. Each runs `pharn/floor/fix-workflow.mjs` in one mode:
 
-1. **`fetch`** (no model; `contents: read`, `id-token: write`). Before any network call it checks the id against
-   `^[A-Za-z0-9_-]{1,64}$` and that the run is on the default branch. It then stops if `origin` already has a
+1. **`fetch`** (no model; `contents: read`, `id-token: write`). Before the CLI makes any git, OIDC or task request it
+   checks the id against `^[A-Za-z0-9_-]{1,64}$` and that the run is on the default branch. The job's checkout of the
+   default branch runs before that. It then stops if `origin` already has a
    `pharn-loop/` branch for this incident. Otherwise it fetches the fix task from pharn.dev with the job's OIDC token,
    checks it against the fix-task schema and hands it to the next job as a file.
 2. **`fix`** (the model; `contents: read` only). It runs `claude -p "/pharn-loop --fix pharn/.run/fix-workflow/task.json"`
@@ -514,7 +515,9 @@ The workflow has one input, the incident id, and three jobs. Each runs `pharn/fl
 **One model run per incident.** The concurrency group allows one run per incident at a time and never cancels the
 running one. GitHub keeps at most one waiting run per group, and a newer dispatch replaces a waiting one. A queued second
 dispatch stops in `fetch` once the first has pushed its branch, before any model runs. A first run that ended blocked
-pushed no branch, so a later dispatch retries.
+pushed no branch, so a later dispatch retries. A run whose push succeeded but whose draft pull request failed
+(`loop-publish.mjs` exit 4) left its branch on `origin`. A later dispatch then stops at `already-published` and does not
+retry the pull request, so open the draft pull request from that branch by hand.
 
 **Setup.** Add a repository secret named `ANTHROPIC_API_KEY`. A team that uses a Claude subscription can change the
 loop step to `CLAUDE_CODE_OAUTH_TOKEN` instead; the template uses one secret. Turn on Settings → Actions → General →
