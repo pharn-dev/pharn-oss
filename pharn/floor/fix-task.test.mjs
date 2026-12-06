@@ -159,7 +159,27 @@ test("--witness — binds the staged task to the run: copy + witness, staged rem
       sha256: sha256(VALID_BYTES),
     });
     assert.equal(existsSync(join(p.root, STAGED)), false);
+    // 7.35.0 (CodeRabbit, PR #530): the SAME task again, before any feature directory exists, is a retry — bound, exit 0,
+    // the staged copy consumed and the witness unchanged.
+    const witnessBytes = readFileSync(join(dir, "fix-witness.json"));
     assert.equal(intake(p.root).code, 0);
+    const again = cli(p.root, "--witness", "--feature", `${NAME}-2`);
+    assert.equal(again.code, 0, again.out);
+    assert.equal(again.out, `fix-task: WITNESSED incident=${VALID.incident} feature=${NAME}-2\n`);
+    assert.equal(existsSync(join(p.root, STAGED)), false, "the retry consumes the staged copy");
+    assert.deepEqual(readFileSync(join(dir, "fix-witness.json")), witnessBytes, "the witness is never rewritten");
+    // Another task for the same incident is never a retry.
+    const other = Buffer.from(JSON.stringify({ ...VALID, frames: [{ ...VALID.frames[0], line: 13 }, VALID.frames[1]] }));
+    assert.equal(intake(p.root, other).code, 0);
+    refusedWith(cli(p.root, "--witness", "--feature", `${NAME}-2`), "witness-exists");
+    assert.equal(existsSync(join(p.root, STAGED)), true, "a refused retry keeps the staged copy");
+    // The same task once the feature directory exists is not a retry either.
+    assert.equal(intake(p.root).code, 0);
+    mkdirSync(join(p.root, "pharn/features", `${NAME}-2`), { recursive: true });
+    refusedWith(cli(p.root, "--witness", "--feature", `${NAME}-2`), "witness-exists");
+    // Nor is a retry with no staged copy.
+    rmSync(join(p.root, "pharn/features", `${NAME}-2`), { recursive: true });
+    rmSync(join(p.root, STAGED));
     refusedWith(cli(p.root, "--witness", "--feature", `${NAME}-2`), "witness-exists");
   } finally {
     p.done();

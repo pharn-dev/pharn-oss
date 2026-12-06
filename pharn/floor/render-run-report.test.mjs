@@ -3021,3 +3021,23 @@ test("CORE-655 Verdicts: a quick /pharn-loop run (its SPEC's pinned kind) says r
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("CodeRabbit PR #530 Verdicts: a quick SPEC with no ledger never shows a regression-report.json on disk as this run's verdict", () => {
+  const root = scratch();
+  try {
+    feature(root, "feat", {
+      "SPEC.md": kindSpec("quick"),
+      "regression-report.json": { verdict: "clean", regressions: [] },
+    });
+    const md = renderRunReport("feat", { repo: root });
+    assert.match(md, /^- regress: .*no current ledger binds a regression-report\.json to this run/m);
+    assert.doesNotMatch(md, /regressions, quoted as DATA/, "the report on disk is not rendered as a verdict");
+    // Control: a feature SPEC with no ledger still reads the report on disk, as before.
+    feature(root, "feat", { "SPEC.md": kindSpec("feature") });
+    const full = renderRunReport("feat", { repo: root });
+    assert.doesNotMatch(full, /no current ledger binds/);
+    assert.match(full, /regressions, quoted as DATA/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

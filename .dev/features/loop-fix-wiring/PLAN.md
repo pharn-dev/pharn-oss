@@ -176,6 +176,8 @@ after the patch commit.
   mismatch (new) — floor tests
 - `pharn/floor/fix-workflow.test.mjs` — added after the merge of CORE-537 (#529): its green closeout fixture mirrors
   `DOC_KEYS`, which now holds `incident` — floor tests
+- `pharn/floor/fix-task.test.mjs` — added for CodeRabbit's second review: `--witness` treats the same task, with no
+  feature directory yet, as a retry — floor tests
 - `pharn/pharn-contracts/loop-record.md` — `LOOP-BLOCKED-IDS` + 2; a `--fix` run's report — pharn-contracts
 - `pharn/pharn-contracts/fix-task.md` — the wiring, the closeout's re-check, the trailer — pharn-contracts
 - `pharn/pharn-contracts/spec-template.md` — `incident`: who writes it now — pharn-contracts

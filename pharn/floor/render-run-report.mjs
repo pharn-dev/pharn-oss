@@ -891,7 +891,7 @@ export function isolationVerdictLine(repo, name, cost) {
   return `- ${isolationLine(rec, name)}`;
 }
 
-function verdictsSection({ verify, regress, cost, stale = false, isolation = null, quickLoop = false }) {
+function verdictsSection({ verify, regress, cost, stale = false, isolation = null, quickLoop = false, quickUnbound = false }) {
   const iters = cost && cost.outcome && cost.outcome.iterations;
   const label = typeof iters === "number" ? `iteration ${iters} (final)` : "the final iteration";
   const out = [
@@ -933,6 +933,12 @@ function verdictsSection({ verify, regress, cost, stale = false, isolation = nul
     // 7.35.0 (CORE-655): a quick `/pharn-loop` run (a fix run is one) skips regress's base-and-head comparison, so a
     // regression-report.json on disk is never this run's comparison — the same rule as the quick ship above.
     out.push("- regress: not part of this run: a quick `/pharn-loop` run starts no `/pharn-regress`");
+  } else if (quickUnbound) {
+    // CodeRabbit, PR #530: with no current ledger the command is unknown, but a quick SPEC's run — ship or loop — skips
+    // regress's base-and-head comparison either way, so a regression-report.json on disk is never shown as its verdict.
+    out.push(
+      `- regress: ${na("no current ledger binds a regression-report.json to this run, and a quick SPEC's run skips the comparison")}`
+    );
   } else if (!regress) {
     out.push(`- regress: ${na("no regression-report.json — the run stopped before a regress, or it was blocked")}`);
   } else {
@@ -1410,6 +1416,7 @@ export function renderRunReport(name, opts = {}) {
       stale: Boolean(staleReason),
       isolation: isolationVerdictLine(repo, name, cost),
       quickLoop: isQuickLoop(staleReason ? null : cost, dir),
+      quickUnbound: (staleReason !== null || !cost) && loopModeOf(dir) === "quick",
     }),
     "## Briefing": briefingSection({ dir, cost: staleReason ? null : cost }),
     "## What the run ran into": handoffSection(loopText, cost),

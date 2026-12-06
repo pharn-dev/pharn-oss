@@ -445,8 +445,8 @@ last three feeds `check-loop.mjs`'s inputs.
   `Pharn-Incident:` trailer holds only an id inside the incident grammar, written only after the closeout's own check.
   That check is agreement between run-writable files (the task copy, its witness, the SPEC), never provenance: a Bash
   write can rewrite all three. ADVISORY — that you never read the task file or its copies: the Read tool reaches them.
-  What a green fix run shows is that AC-1's test failed for the reported error before the build and passes after it,
-  never that the change fixes the production error. **Struck:** "the model never saw the task"; "the incident is fixed".
+  What a green fix run shows is that AC-1's test failed before the build with a message naming the reported error class
+  and frame-1 file, and passes after it — never that the change fixes the production error. **Struck:** "the model never saw the task"; "the incident is fixed".
 - **The re-read after a compaction (6.70.0):** `pharn/floor/command-section.mjs` prints one section of this command by
   its heading rules and refuses any file but a regular, non-symlinked `pharn-*.md` directly in `.claude/commands` —
   floor (regex, equality and realpath identity, tested), and the bound the grant's `*` for it relies on. That you run

@@ -128,6 +128,16 @@ push the fix to the same PR, unmerged. A person decides the merge.
   - the fix part's item 6 now states the `incident unverifiable` rule as GATE 1 decided it. The closeout code was
     already right.
 
+- **Iteration 5 (CodeRabbit's second review).** `fix-task.test.mjs` was declared in `## Files` and the build
+  re-anchored first. Three findings, all valid (`BUILD.md`, iteration 5):
+  - a fix run that stopped before its SPEC was permanently refused `witness-exists` on retry. `--witness` now binds
+    the same task again (matching sha256, no feature directory), and another task is still refused;
+  - a quick SPEC with no ledger no longer shows an older `regression-report.json` as the run's regress verdict;
+  - the close part's green-fix-run claim names the class-and-file match.
+
+  Evidence is the full `npm run check` over the final tree, plus the per-PR gates. Verify and regress were not
+  re-run as stages for iterations 4–5.
+
 - **Four version strings in the trusted docs still say 7.34.0 and need a human patch** to 7.35.0. All four came in
   with this PR's patch `173b594c`; main's copies hold no `7.34.0`:
   - `pharn/LIMITS.md:101`;

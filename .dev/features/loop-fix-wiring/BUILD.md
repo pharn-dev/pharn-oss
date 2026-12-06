@@ -79,6 +79,28 @@ Both are handled here:
   `pharn-loop-fix.md` item 6 said "decided anything but `STOP_GREEN_QUICK`", which overstated the rule. It now names
   the full `STOP_GREEN` and the ordinary non-green outcome, trimmed to stay under the command's byte ceiling.
 
+## Iteration 5 (CodeRabbit's second review, on `0419f4cf`)
+
+`pharn/floor/fix-task.test.mjs` was declared in `## Files` and the build re-anchored before any write. Three findings,
+all valid:
+
+- **Major — a fix run that stops before its SPEC could never be retried.** In Step 1a, `--witness` runs before
+  `--open`, the isolation check (S15), S15b and the entry gates, and the feature directory only appears at the spec
+  stage. A retry therefore picks the same name through `feature-name.mjs --fresh`, and `--witness` refused it as
+  `witness-exists` every time.
+  - Fix in `fix-task.mjs`: an existing witness is a retry when it checks (`readWitnessed` ok), the staged bytes hash
+    to its sha256, and `pharn/features/<name>` does not exist. The staged copy is consumed and the call exits 0.
+  - Every other case stays `witness-exists`, and the witness is never rewritten.
+  - `fix-task.test.mjs` pins the retry and three negative controls: another task, an existing feature directory, and
+    no staged copy.
+  - The contract and the CHANGELOG say so.
+- **`render-run-report.mjs`: a quick SPEC with no current ledger.** `isQuickLoop` needs the ledger's command, so
+  without `cost.json` an older `regression-report.json` was rendered as the verdict. With no current ledger and a
+  quick SPEC, the regress line is now n/a: both quick ship and quick loop skip the comparison. A test pins this,
+  with a feature-SPEC control.
+- **`pharn-loop-close.md`:** the green-fix-run claim now names the class-and-file match instead of "failed for the
+  reported error".
+
 ## Follow-ups (not in `## Files`)
 
 - `pharn/floor/loop-mode-core.mjs`'s header says `loopModeOf` has two readers; `render-run-report.mjs` is a third.

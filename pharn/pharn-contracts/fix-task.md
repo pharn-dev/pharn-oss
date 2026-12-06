@@ -99,7 +99,9 @@ state path is not a safe location) · `3` not a fix feature.
   first. Its own codes: `path-file-missing`, `path-file-unsafe`, `bad-task-path`, `task-missing`, `task-not-regular`,
   `write-refused`.
 - `--witness --feature <name>` — `<name>` must be the staged task's slug or that slug plus `-<n>` (`feature-not-derived`).
-  It refuses an existing witness (`witness-exists`) and a missing staged copy (`no-staged-task`). It writes
+  It refuses an existing witness (`witness-exists`) and a missing staged copy (`no-staged-task`), except a retry of the
+  same task (7.35.0): the witness checks, the staged bytes hash to its sha256 and `pharn/features/<name>/` does not
+  exist yet — a run that stopped before its SPEC — so the staged copy is consumed and the run is bound, exit 0. It writes
   the copy to an exclusive temporary sibling, then `pharn/.run/pharn-loop/<name>/fix-witness.json`
   `{schema: "fix-witness/1", incident, sha256}` by exclusive create, then renames the copy to `fix-task.json` and removes
   the staged copy. A witness that an overlapping run created first (`witness-exists`), or that cannot be written (it is

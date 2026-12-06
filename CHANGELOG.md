@@ -36,7 +36,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - The fix part, `.claude/commands/pharn-loop-fix.md` (`part: fix`, read only for a `--fix` run, at entry, with the
     quick part), lists seven deltas to a quick run. The task's path goes to `pharn/.run/fix-task/path.txt` through the
     Write tool and `fix-task.mjs --intake` checks the task before any model step; `--witness` binds it to the run
-    after the snapshot. The spec stage gets only `fix incident <id>` and copies the fragments `fix-task.mjs --render`
+    after the snapshot. A run that stops before its SPEC (S15, say) leaves that witness, and the retry picks the same
+    name, so `--witness` binds the same task again when the bytes match and no feature directory exists yet. Another
+    task is still `witness-exists`. The spec stage gets only `fix incident <id>` and copies the fragments `fix-task.mjs --render`
     prints (`/pharn-spec` Step 3's fix-task paragraph), then `--check-spec` must pass. The part tells the model never to
     Read the task file or its two copies; that is advisory, and the part says so.
   - Two new stops, with Step 2 rows and `BLOCKED_IDS` members: S19 `blocked: fix-task-invalid` (the intake or the
@@ -56,7 +58,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - `pharn/floor/render-run-report.mjs` adds `## Incident` after `## Outcome`: "None — not a fix run", n/a when the
     witness is absent, does not check or names another id, or the id with the statement that the task's facts are not
     checked and the trailer is not a claim that the change fixes the production error. A quick `/pharn-loop` report
-    says regress is not part of the run instead of reporting a missing file.
+    says regress is not part of the run instead of reporting a missing file. With no current ledger, a quick SPEC's
+    report never shows a `regression-report.json` on disk as the run's verdict.
   - `/pharn-test` Step 3: a SPEC with an `incident:` line has AC-1 as its regression test, written to drive a declared
     public target and let the reported error propagate. It states the bound: the red run matches the class and the
     file, so a different error of the same class with a frame in that file passes it too. `/pharn-loop-close` names the incident in its claims block and the Step 7 closed set.
