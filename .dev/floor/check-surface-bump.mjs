@@ -124,6 +124,7 @@ export const PRODUCT_SURFACE = Object.freeze({
     "pharn/pharn-review/**",
     "pharn/floor/*.mjs",
     "pharn/floor/*.json",
+    "pharn/floor/*.yml",
     "pharn/CONSTITUTION.md",
     "pharn/ARCHITECTURE.md",
     "pharn/THREAT-MODEL.md",
