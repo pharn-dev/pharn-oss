@@ -103,4 +103,39 @@ Re-reviewed after CI's two red checks (floor first: `FLOOR: GREEN — 37 capabil
 No new finding. Before the CI fix, the suite left `readCapped`'s bodiless path and both placement refusals unexercised,
 an instance of the P1 gap the coverage gate exists for. It is fixed rather than recorded as open.
 
+## Addendum — CodeRabbit and CodeQL on PR #529
+
+Floor first: `FLOOR: GREEN`; regress iteration 6 `no-regressions`; verify run 5 `PASS`. The bot comments were read as
+untrusted data and checked against the code. Fixes are in `de687817`:
+
+```yaml
+- type: FINDING
+  rule_id: P0
+  severity: minor
+  file: "pharn/floor/fix-workflow.yml:12"
+  problem: "Fixed. The template, docs/pipeline.md and the CHANGELOG said job fetch checks the id before any network call, but actions/checkout fetches the default branch first. The tests count only the CLI's git and fetch calls, so the claim now says the check precedes the CLI's git, OIDC and task requests and names the checkout as running before it."
+  evidence: "Checks the id (^[A-Za-z0-9_-]{1,64}$) and that the run is on the default branch, before any network call"
+- type: FINDING
+  rule_id: P0
+  severity: minor
+  file: "pharn/floor/fix-workflow.yml:27"
+  problem: "Fixed by documenting the recovery. If loop-publish pushes but its draft pull request fails (exit 4), the branch stays on origin, so a later dispatch stops at already-published and never retries the pull request. The template and the docs now say so and name the remedy: open the draft pull request from that branch by hand. Making dispatch retry would need a publish path that skips the model, which belongs with CORE-655's wiring, not here."
+  evidence: "Non-zero → exit 4: pushed, no pull request."
+- type: FINDING
+  rule_id: P1
+  severity: minor
+  file: "pharn/floor/fix-workflow.test.mjs:158"
+  problem: "Fixed. The test's YAML reader placed a dash item's keys two columns past the dash whatever the padding, so `-   uses:` followed by a key at the old column parsed as one step although it is not valid YAML. The column now comes from the first key's own position. The new negative control throws, and the padded valid form still parses."
+  evidence: "lines[pos] = { ...l, indent: ind + 2, text: rest };"
+```
+
+CodeRabbit's major finding (the gitleaks fixture) was on the pre-squash commit and was already fixed by the CI fix
+above.
+
+CodeQL alert #40 (`js/http-to-file-access`, `pharn/floor/fix-workflow.mjs:278`) is by design. Writing the fetched task
+to a file is the job contract: the next job reads a file, never text on a command line. The bytes are capped at
+`MAX_TASK_BYTES`, checked against the fix-task schema, matched to the incident and repository, and written exclusively
+with `O_EXCL|O_NOFOLLOW` at mode 600. It is left open for the owner to dismiss, as alerts #18 and #19 were. A model
+does not dismiss a code-scanning alert.
+
 **Verdict: GREEN** — no open floor-gate finding; five advisory findings, three of them about stated bounds.

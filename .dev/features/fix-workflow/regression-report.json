@@ -2,6 +2,12 @@
   "base": "e051f786f94379a5d3e43d639e44df1c276721a4",
   "inside": [
     ".dev/features/fix-workflow/PLAN.md",
+    ".dev/features/fix-workflow/REGRESSION.md",
+    ".dev/features/fix-workflow/REVIEW.md",
+    ".dev/features/fix-workflow/SHIP.md",
+    ".dev/features/fix-workflow/VERIFY.md",
+    ".dev/features/fix-workflow/regression-report.json",
+    ".dev/features/fix-workflow/verify-report.json",
     ".dev/floor/check-surface-bump.mjs",
     ".dev/guides/floor-orchestration.md",
     "CHANGELOG.md",
@@ -13,13 +19,7 @@
     "pharn/floor/fix-workflow.mjs",
     "pharn/floor/fix-workflow.test.mjs",
     "pharn/floor/fix-workflow.yml",
-    "pharn/floor/stage-runtime.test.mjs",
-    ".dev/features/fix-workflow/REGRESSION.md",
-    ".dev/features/fix-workflow/REVIEW.md",
-    ".dev/features/fix-workflow/SHIP.md",
-    ".dev/features/fix-workflow/VERIFY.md",
-    ".dev/features/fix-workflow/regression-report.json",
-    ".dev/features/fix-workflow/verify-report.json"
+    "pharn/floor/stage-runtime.test.mjs"
   ],
   "outside_gates": {
     "structural:expected-injection-comment": {

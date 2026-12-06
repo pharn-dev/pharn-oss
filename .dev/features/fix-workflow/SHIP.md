@@ -5,7 +5,8 @@ Stages run, in order: `/pharn-dev-plan` → GATE 1 → `/pharn-dev-grill` → `/
 environment cause, run 2 stopped for a review fix) → `--loop` fix → `/pharn-dev-regress` (iteration 3 clean) →
 `/pharn-dev-verify` (run 3 PASS) → `/pharn-dev-review` → GATE 2 → PR #529 → CI red (`gitleaks`, diff coverage) → fix
 in the PR → `/pharn-dev-regress` (iteration 4 clean) → `/pharn-dev-verify` (run 4 PASS) → `/pharn-dev-review`
-(addendum) → GATE 2.
+(addendum) → GATE 2 → CodeRabbit findings fixed in the PR → `/pharn-dev-regress` (iteration 5 RED from load,
+iteration 6 clean) → `/pharn-dev-verify` (run 5 PASS) → `/pharn-dev-review` (addendum) → GATE 2.
 
 - GATE 1: the orchestrator's model decision under the user's delegation, not a human approval. It approved the plan
   with one change: build the existing-branch check in job `fetch` (git ls-remote, the branch derived from the floor's
@@ -31,8 +32,20 @@ in the PR → `/pharn-dev-regress` (iteration 4 clean) → `/pharn-dev-verify` (
   The fix is test-only. The token is joined at run time, and three cases cover the lines. The branch was squashed from
   `e051f786` into one build commit (`7f8b71a8`) so no commit holds the literal, and it is pushed with
   `--force-with-lease` to the PR branch only. Then build Step 0 re-anchored, regress iteration 4 ran in full (clean),
-  verify run 4 passed (the one in `verify-report.json`, all four runs in `VERIFY.md`), and review added an addendum.
-  GATE 2 was decided the same way again.
+  verify run 4 passed, and review added an addendum. GATE 2 was decided the same way again.
+
+- CodeRabbit then raised three valid minor findings, fixed in `de687817`:
+  - the id-check claim now names the job's checkout as running first;
+  - the template and docs document the recovery for a pushed-but-no-PR run;
+  - the test's YAML reader takes a dash item's key column from the key, with a new negative control.
+
+  The epoch was re-anchored. Regress iteration 5 was RED: one `stage-direct.test.mjs` timing test failed at head only,
+  at load about 167. It was investigated (no coupling to this feature, and it passes alone), and iteration 6 at low load
+  was clean. Verify run 5 PASS is the one in `verify-report.json`; all five runs are in `VERIFY.md`. GATE 2 was decided
+  the same way.
+
+- CodeQL alert #40 (`js/http-to-file-access` on the task-file write) is by design and stays open for the owner to
+  dismiss (`REVIEW.md`).
 
 - The live dispatch is unmeasured: it is blocked on pharn-app CORE-508 and CORE-655, and CORE-536 does the headless
   run.
