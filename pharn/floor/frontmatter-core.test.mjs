@@ -62,6 +62,7 @@ const CONSUMERS = [
   "instruction-files-core.mjs",
   "ac-tests-lock.mjs",
   "spec-template-core.mjs",
+  "spec-contract.mjs", // 7.36.0: reads the SPEC's spec_id / spec_content_hash / approved_by for the spec contract
 ];
 
 // A module that tests the frontmatter fence, by any of the spellings the floor uses: the shared anchor, the matcher,

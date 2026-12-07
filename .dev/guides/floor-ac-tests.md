@@ -233,3 +233,26 @@ node pharn/floor/check-test-stage.mjs <name> [--base <features-dir>] [--require-
 # ac-tests.md "The AC gate" + verify-report.md "The additive ac_gate block".
 node pharn/floor/check-verify.mjs --stamp <stamp.json> --feature <name> --ac-gate
 ```
+
+## `spec-contract.mjs` — the spec contract a CI reader compares against
+
+```bash
+# THE SPEC CONTRACT (7.36.0, CORE-538) — pharn/features/<name>/spec-contract.json, the small tool-neutral file a CI
+# reader (pharn-ci, CORE-473) compares a pull request against. /pharn-spec Step 5 item 4 runs --start after the pin:
+# the APPROVED part (schema, spec {id, content_hash, path}, approval {by: model | unstated}, criteria [{id}]), derived
+# from the pinned SPEC alone, replacing any earlier contract. /pharn-test Step 6b runs --complete after the red run is
+# recorded: it re-derives the approved part and REFUSES (approved-part-changed, nothing written) when the file's part
+# differs, then adds tests [{criterion, test}] from red_run.acs and pinned [{path, sha256}] = the lock's files, read
+# from a lock checkLock finds clean with requireRedRun; a bootstrap lock → exit 3 (approved part only); no contract on
+# disk (a SPEC pinned before 7.36.0) → the approved part is written too, with a NOTE. --check re-derives both and
+# compares (RED kinds in the module header); no contract → exit 3. Canonical bytes: sorted keys, JSON.stringify(v,
+# null, 2), one trailing LF. The schema's tool-neutral half is spec-contract.v1.schema.json (draft-07);
+# .dev/floor/spec-contract-schema.test.mjs validates written contracts with ajv (skips only when ajv cannot be
+# resolved — the stdlib-only floor workflow) and binds the schema's keys, enum and patterns to the floor validator.
+# CLASSIFIED like the lock: PIPELINE_ARTIFACTS (regress-exempt), reconcile `pre_anchor_artifacts` (NOT exempt), the
+# fingerprint INCLUDES it, loop-closeout STAGE_ARTIFACTS stages it, and check-ac-tests.mjs ownArtifacts REDs a PLAN
+# naming it (ac-artifact-in-plan; CONTRACT_NAME is a literal, parity-tested). The lock itself does not change (D7).
+# BOUNDS: agreement, not provenance (LIMITS §9) — the SPEC, lock and contract are all writable; approval.by never names
+# a person; no PHARN gate reads it; a Bash write reaches it (LIMITS §6). Contract: pharn/pharn-contracts/spec-contract.md.
+node pharn/floor/spec-contract.mjs (--start | --complete | --check) <name> [--base <features-dir>]
+```

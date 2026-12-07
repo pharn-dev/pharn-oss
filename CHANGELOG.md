@@ -23,8 +23,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
      `npm run check:changelog` holds this file's shape; the CI step "CHANGELOG per-PR entry check" holds
      each PR's diff. Details and known costs: CONTRIBUTING.md, "CHANGELOG entries". -->
 
+## [7.36.0] - 2026-12-07
+
 ### Added
 
+- 2026-12-07: **PHARN writes `pharn/features/<name>/spec-contract.json`, a small tool-neutral file a CI check can
+  compare a pull request against, next to the AC-TESTS lock (CORE-538).** It holds the approved SPEC's id, pin,
+  criteria ids and `approval.by` (`model` or `unstated`, never a person), then the tests and test files the lock pinned
+  before the build, in canonical bytes (sorted keys, two-space indent, one trailing LF).
+  - A new floor CLI, `pharn/floor/spec-contract.mjs`, writes and checks it. `/pharn-spec` Step 5 item 4 runs
+    `--start` after the pin. `/pharn-test` Step 6b runs `--complete` after the red run is recorded, which refuses
+    (`approved-part-changed`, nothing written) when the approved part on disk no longer matches the pinned SPEC, then
+    `--check`. A quick run writes it through the same two steps. A bootstrap lock keeps the approved part only, and
+    a SPEC pinned before 7.36.0 gets the whole file at `/pharn-test`.
+  - The first draft of the schema is `pharn/floor/spec-contract.v1.schema.json` (JSON Schema draft-07), and the
+    contract is `pharn/pharn-contracts/spec-contract.md`. A dev test validates written contracts with ajv (now a
+    declared devDependency, already in the lockfile) and binds the schema's keys, enum and patterns to the floor
+    validator.
+  - The loop commits the file with the feature's other artifacts. Regress exempts it, reconcile does not, the worktree
+    fingerprint includes it, and `/pharn-plan`'s mapping check REDs a PLAN naming it (`ac-artifact-in-plan`).
+  - **Bounds:** the contract is agreement between files the run can write, never provenance (`pharn/LIMITS.md §9`);
+    no PHARN gate reads it in this release; the lock does not change. The pharn-ci reader, its fixture and the
+    schema drift check are deferred to CORE-473.
 - 2026-12-06: **The record of the Copilot CLI hook probe is committed: what PHARN's two write guards do under GitHub
   Copilot CLI 1.0.121, with the kit that made the runs and a scrubbed copy of the evidence (CORE-630).**
   `.dev/features/copilot-hook-probe/RECORD.md` holds the nine comments posted on the issue, as posted. Measured in `-p`

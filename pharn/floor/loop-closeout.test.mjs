@@ -65,6 +65,7 @@ import {
 import { commandFamilyText } from "../../.dev/floor/command-family.mjs";
 import { captureSnapshot } from "./pre-run-snapshot.mjs";
 import { closingLine } from "./closeout-core.mjs";
+import { CONTRACT_NAME } from "./spec-contract.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, "..", "..");
@@ -817,6 +818,22 @@ test("buildStageList — the lock's pinned tests are staged", () => {
   }
 });
 
+test("buildStageList — the spec contract (7.36.0) is staged beside the lock, so a loop commit carries it", () => {
+  const fx = fixture();
+  try {
+    inDir(fx.dir, () => {
+      writeFileSync(join("pharn", "features", FEATURE, CONTRACT_NAME), "{}\n");
+      writeFileSync(join("pharn", ".run", "writes-scope.json"), JSON.stringify({ set_by: "pharn/features/demo/PLAN.md", scope: [] }));
+      const r = buildStageList(FEATURE);
+      assert.equal(r.code, 0);
+      assert.ok(r.paths.includes("pharn/features/demo/spec-contract.json"), JSON.stringify(r.paths));
+      assert.ok(STAGE_ARTIFACTS.includes(CONTRACT_NAME), "the staging list names the writer's own file name");
+    });
+  } finally {
+    fx.done();
+  }
+});
+
 // ── ★ 7.3.0 (loop-record-honesty): a scope path the user had edited before the run is left out ─────────────────
 // The review's probe: `src/c.js` dirty BEFORE the run and named in `## Files` was committed on pharn-loop/<name> with
 // the user's bytes. These tests take a REAL snapshot (pre-run-snapshot.mjs captureSnapshot, bound to a written run
@@ -934,6 +951,7 @@ test("STAGE_ARTIFACTS is the close part's former list, in its order, plus the gr
       "PLAN.md",
       "AC-TESTS.md",
       "AC-TESTS.lock.json",
+      "spec-contract.json", // 7.36.0 (spec-contract.mjs CONTRACT_NAME)
       "GRILL.md",
       "grill-findings.json",
       "grill-triage.json",

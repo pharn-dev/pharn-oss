@@ -342,8 +342,9 @@ for such a SPEC is a `spec-kind` RED. Exit **0** → continue. Exit **2** → th
      this feature without it. `package.json` / `pharn.config.json` may stay (a dependency is an ordinary build
      change); the checker prints an **advisory** `NOTE —` line for them and never changes its exit code, because it
      cannot see which part of the file the build will change.
-   - **Never name this feature's `AC-TESTS.md` or `AC-TESTS.lock.json` in PLAN.md** (6.31.0): the build is judged
-     against the lock, so a build scoped to it could re-pin its own change — an **`ac-artifact-in-plan`** RED.
+   - **Never name this feature's `AC-TESTS.md`, `AC-TESTS.lock.json` or (7.36.0) `spec-contract.json` in PLAN.md**
+     (6.31.0): the build is judged against the lock, so a build scoped to it could re-pin its own change — an
+     **`ac-artifact-in-plan`** RED.
 
 3. **Check it (FLOOR)** and branch only on the exit code:
 

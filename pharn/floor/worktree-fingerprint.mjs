@@ -40,8 +40,9 @@
 //     They diverge on the INCLUDED names. `SPEC.md`, `PLAN.md`, `GRILL.md` and `BUILD.md` are EXEMPT to
 //     reconcile and INCLUDED here, because a `PLAN.md` edit changes build-completeness and the spec->plan
 //     chain gate — it changes what a gate would decide. `AC-TESTS.md` and `AC-TESTS.lock.json` (6.17.0) are
-//     INCLUDED here too — they pin the AC tests a gate will judge. Reconcile exempts AC-TESTS.md (a re-plan
-//     rewrites it, like PLAN.md) but NOT the lock (reconcile-ignore.json `pre_anchor_artifacts`). The
+//     INCLUDED here too — they pin the AC tests a gate will judge — and so is the spec contract (7.36.0), which a CI
+//     reader compares the tree against. Reconcile exempts AC-TESTS.md (a re-plan rewrites it, like PLAN.md) but NOT
+//     the lock or the contract (reconcile-ignore.json `pre_anchor_artifacts`). The
 //     EXCLUDED names are written AT or AFTER regress, never before the gates they would be bound to, so a
 //     change to one cannot alter a gate's verdict.
 //
@@ -190,6 +191,7 @@ export const INCLUDED_ARTIFACTS = Object.freeze([
   "BUILD.md",
   "AC-TESTS.md",
   "AC-TESTS.lock.json",
+  "spec-contract.json",
 ]);
 
 /** /pharn-review writes one findings.json per lens, NESTED. An exact-filename set cannot express that,
