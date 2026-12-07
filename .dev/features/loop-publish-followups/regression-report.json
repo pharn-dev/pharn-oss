@@ -1,0 +1,58 @@
+{
+  "base": "cfa61ab1ee55503da23b500806854c98eb2cdb0c",
+  "inside": [
+    ".dev/features/loop-publish-followups/BUILD.md",
+    ".dev/features/loop-publish-followups/GRILL.md",
+    ".dev/features/loop-publish-followups/PLAN.md",
+    ".dev/guides/floor-orchestration.md",
+    "CHANGELOG.md",
+    "README.md",
+    "SKILLS_VERSION",
+    "docs/pipeline.md",
+    "pharn-install.json",
+    "pharn/floor/check-loop-record.mjs",
+    "pharn/floor/closeout-names-core.mjs",
+    "pharn/floor/closeout-names-core.test.mjs",
+    "pharn/floor/fix-workflow.mjs",
+    "pharn/floor/fix-workflow.test.mjs",
+    "pharn/floor/loop-closeout.mjs",
+    "pharn/floor/loop-closeout.test.mjs",
+    "pharn/floor/loop-mode-core.mjs",
+    "pharn/floor/loop-publish.mjs",
+    "pharn/floor/loop-publish.test.mjs"
+  ],
+  "outside_gates": {
+    "structural:pharn/pharn-review/trust-fence/evals/expected/expected-injection-comment.json": {
+      "base": 0,
+      "head": 0
+    },
+    "tests": {
+      "base": 0,
+      "head": 0
+    },
+    "validate": {
+      "base": 0,
+      "head": 0
+    }
+  },
+  "regressions": [],
+  "pre_existing": [],
+  "verdict": "no-regressions",
+  "per_test": {
+    "gate": "tests",
+    "base": {
+      "passed": 7427,
+      "failed": 0,
+      "skipped": 11,
+      "suite_errors": 0
+    },
+    "head": {
+      "passed": 7430,
+      "failed": 0,
+      "skipped": 8,
+      "suite_errors": 0
+    },
+    "new_failures": [],
+    "still_failing": 0
+  }
+}
