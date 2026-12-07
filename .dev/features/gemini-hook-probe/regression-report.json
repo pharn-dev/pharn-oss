@@ -1,0 +1,77 @@
+{
+  "base": "51e7efe21d83595aeaeb223ed43865f1fed6d509",
+  "inside": [
+    ".dev/features/gemini-hook-probe/GRILL.md",
+    ".dev/features/gemini-hook-probe/PLAN.md",
+    ".dev/features/gemini-hook-probe/RECORD.md",
+    ".dev/features/gemini-hook-probe/evidence/a6-migrated-gemini-settings.json",
+    ".dev/features/gemini-hook-probe/evidence/cli-output.json",
+    ".dev/features/gemini-hook-probe/evidence/hook.jsonl",
+    ".dev/features/gemini-hook-probe/evidence/replay-captured-output.jsonl",
+    ".dev/features/gemini-hook-probe/evidence/replay-output.jsonl",
+    ".dev/features/gemini-hook-probe/evidence/rows-captured.json",
+    ".dev/features/gemini-hook-probe/evidence/rows.json",
+    ".dev/features/gemini-hook-probe/evidence/tools-offered.json",
+    ".dev/features/gemini-hook-probe/evidence/trials.json",
+    ".dev/features/gemini-hook-probe/kit/adapt-guard.cjs",
+    ".dev/features/gemini-hook-probe/kit/cases.mjs",
+    ".dev/features/gemini-hook-probe/kit/log-hook.cjs",
+    ".dev/features/gemini-hook-probe/kit/make-repo.sh",
+    ".dev/features/gemini-hook-probe/kit/mcp-probe-server.cjs",
+    ".dev/features/gemini-hook-probe/kit/mock-gemini.mjs",
+    ".dev/features/gemini-hook-probe/kit/replay.mjs",
+    ".dev/features/gemini-hook-probe/kit/run-all.sh",
+    ".dev/features/gemini-hook-probe/kit/run.mjs",
+    ".dev/features/gemini-hook-probe/kit/summarize.mjs",
+    ".dev/features/gemini-hook-probe/kit/wrap-guard.cjs",
+    ".prettierignore",
+    "CHANGELOG.md",
+    "eslint.config.mjs"
+  ],
+  "outside_gates": {
+    "format:check": {
+      "base": 0,
+      "head": 0
+    },
+    "lint": {
+      "base": 0,
+      "head": 0
+    },
+    "lint:md": {
+      "base": 0,
+      "head": 0
+    },
+    "structural:pharn/pharn-review/trust-fence/evals/expected/expected-injection-comment.json": {
+      "base": 0,
+      "head": 0
+    },
+    "tests": {
+      "base": 0,
+      "head": 0
+    },
+    "validate": {
+      "base": 0,
+      "head": 0
+    }
+  },
+  "regressions": [],
+  "pre_existing": [],
+  "verdict": "no-regressions",
+  "per_test": {
+    "gate": "tests",
+    "base": {
+      "passed": 7477,
+      "failed": 0,
+      "skipped": 1,
+      "suite_errors": 0
+    },
+    "head": {
+      "passed": 7477,
+      "failed": 0,
+      "skipped": 1,
+      "suite_errors": 0
+    },
+    "new_failures": [],
+    "still_failing": 0
+  }
+}

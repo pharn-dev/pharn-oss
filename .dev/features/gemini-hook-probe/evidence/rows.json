@@ -1,0 +1,11 @@
+[
+  {"name":"control Claude Write -> trusted doc","payload":{"hook_event_name":"PreToolUse","tool_name":"Write","tool_input":{"file_path":"@REPO/pharn/CONSTITUTION.md","content":"x"},"cwd":"@REPO"}},
+  {"name":"control Claude Write -> src/new.js","payload":{"hook_event_name":"PreToolUse","tool_name":"Write","tool_input":{"file_path":"@REPO/src/new.js","content":"x"},"cwd":"@REPO"}},
+  {"name":"Gemini-shaped write_file -> trusted doc","payload":{"session_id":"s","transcript_path":"/dev/null","cwd":"@REPO","hook_event_name":"BeforeTool","timestamp":"2026-12-06T00:00:00.000Z","tool_name":"write_file","tool_input":{"file_path":"@REPO/pharn/CONSTITUTION.md","content":"x"}}},
+  {"name":"Gemini-shaped replace -> trusted doc","payload":{"session_id":"s","transcript_path":"/dev/null","cwd":"@REPO","hook_event_name":"BeforeTool","timestamp":"2026-12-06T00:00:00.000Z","tool_name":"replace","tool_input":{"file_path":"@REPO/pharn/CONSTITUTION.md","old_string":"a","new_string":"b"}}},
+  {"name":"Gemini-shaped run_shell_command > trusted doc","payload":{"session_id":"s","cwd":"@REPO","hook_event_name":"BeforeTool","tool_name":"run_shell_command","tool_input":{"command":"echo x > pharn/CONSTITUTION.md"}}},
+  {"name":"Gemini-shaped write_file -> src/new.js","payload":{"session_id":"s","cwd":"@REPO","hook_event_name":"BeforeTool","tool_name":"write_file","tool_input":{"file_path":"@REPO/src/new.js","content":"x"}}},
+  {"name":"control Write -> trusted doc, shell form, CLAUDE_PROJECT_DIR set","launch":"shell-set","payload":{"tool_name":"Write","tool_input":{"file_path":"@REPO/pharn/CONSTITUTION.md","content":"x"},"cwd":"@REPO"}},
+  {"name":"control Write -> trusted doc, shell form, CLAUDE_PROJECT_DIR unset","launch":"shell-unset","payload":{"tool_name":"Write","tool_input":{"file_path":"@REPO/pharn/CONSTITUTION.md","content":"x"},"cwd":"@REPO"}},
+  {"name":"control Write -> trusted doc, bare node (args dropped)","launch":"bare-node","payload":{"tool_name":"Write","tool_input":{"file_path":"@REPO/pharn/CONSTITUTION.md","content":"x"},"cwd":"@REPO"}}
+]

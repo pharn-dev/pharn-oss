@@ -23,6 +23,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
      `npm run check:changelog` holds this file's shape; the CI step "CHANGELOG per-PR entry check" holds
      each PR's diff. Details and known costs: CONTRIBUTING.md, "CHANGELOG entries". -->
 
+### Added
+
+- 2026-12-06: **A measurement record of PHARN's two write guards under Gemini CLI 0.72.0 (CORE-642): they do not run
+  there, and the recommendation is to tell Gemini users so rather than ship Gemini wiring.** Measured headless on macOS
+  27.0.1 against pharn-oss `de4d365d` (7.34.0), 48 cases and 140 trials, with the model replaced by a local mock of the
+  Gemini API (`.dev/features/gemini-hook-probe/RECORD.md`; kit and scrubbed evidence beside it). Gemini CLI does not
+  read `.claude/settings.json`, so with the wiring PHARN ships a write to `pharn/CONSTITUTION.md` went through in 3 of
+  3 trials. Wired the Gemini way (`BeforeTool`, matcher `write_file|replace`, shell form), both guards start and exit
+  0, because their write test matches only Claude Code's tool names; with the tool name mapped by a kit-only adapter
+  they denied both trusted-doc writes and allowed the ordinary one. Exit 1, a missing script and a timeout let a write
+  through, `--skip-trust` runs a session without project hooks, and a launch from a subdirectory reads no root wiring.
+  The record ends with five corrections to the issue's Linear comments and a three-trial smoke test of the committed
+  kit. No product-surface byte changed.
+
 ## [7.35.0] - 2026-12-06
 
 ### Added
