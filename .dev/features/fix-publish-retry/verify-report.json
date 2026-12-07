@@ -1,0 +1,26 @@
+{
+  "feature": "fix-publish-retry",
+  "gates": {
+    "format:check": 0,
+    "instruction-growth": 0,
+    "lint": 0,
+    "lint:md": 0,
+    "reconcile": 0,
+    "test": 0,
+    "validate": 0
+  },
+  "verdict": "PASS",
+  "failing_gates": [],
+  "gate_run": {
+    "stamp_sha256": "d5d2c7c653b33f4ee1550211afdfa4979760bcb72ba67c5a8445f92a041dc432",
+    "source": "explicit",
+    "fingerprint": {
+      "algo": "worktree-fingerprint/3+sha256",
+      "final": "e4e827ad7b1aba723a7d539cb97d84aa82f58770087294790fd7eb03696297c1"
+    }
+  },
+  "verifiers": {
+    "registered": 0,
+    "findings": []
+  }
+}

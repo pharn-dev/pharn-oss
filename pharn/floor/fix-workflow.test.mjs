@@ -1162,3 +1162,117 @@ test("★ E2E: --handoff then --publish (the CLI) push the branch and open one d
     fx.done();
   }
 });
+
+// ── (4) ★ a re-run of the failed `publish` job (7.37.2, fix-publish-retry) ────────────────────────────────────
+// GitHub's "Re-run failed jobs" runs `publish` again in a new attempt of the same run: the same GITHUB_SHA, the same
+// handoff artifact, a fresh runner, and an origin that already holds the branch the first attempt pushed before its
+// pull request failed (loop-publish exit 4). That GitHub behaves so is ADVISORY (its docs, unmeasured here); what these
+// cases pin is the code's part: `--publish` over that state opens the draft, and over another commit opens nothing.
+
+/**
+ * A gh stub on PATH: the label read answers the agent label; `pr create` exits `prStatus`. Each call is logged, and
+ * `calls()` names the label read "label read" whichever form loop-publish uses for it (`gh label list` or a
+ * `gh api graphql` read of one label), so these cases pin the publish path, not the shape of that read.
+ */
+function ghStub(fx, name, prStatus) {
+  const bin = join(fx.root, `bin-${name}`);
+  const log = join(fx.root, `gh-${name}.log`);
+  mkdirSync(bin);
+  const pr =
+    prStatus === 0 ? "echo https://github.com/acme/shop/pull/9; exit 0" : `echo 'pull request create failed' >&2; exit ${prStatus}`;
+  writeFileSync(
+    join(bin, "gh"),
+    "#!/bin/sh\n" +
+      `{ for a in "$@"; do printf '%s\\037' "$a"; done; printf '\\n'; } >> "${log}"\n` +
+      'if [ "$1" = label ]; then printf \'%s\\n\' \'[{"name":"agent"}]\'; exit 0; fi\n' +
+      'if [ "$1" = api ]; then printf \'%s\\n\' \'{"data":{"repository":{"label":{"name":"agent"}}}}\'; exit 0; fi\n' +
+      `if [ "$1" = pr ]; then cat > /dev/null; ${pr}; fi\n` +
+      "exit 99\n"
+  );
+  chmodSync(join(bin, "gh"), 0o755);
+  const name2 = (l) => {
+    const [a, b] = l.split("\x1f");
+    return a === "label" || a === "api" ? "label read" : `${a} ${b}`;
+  };
+  const calls = () => (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : []).map(name2);
+  return { path: `${bin}:${process.env.PATH}`, calls };
+}
+
+/** The publish checkout of one attempt: a fresh clone whose origin is the GitHub URL, rewritten to the bare remote. */
+function attemptCheckout(fx, name) {
+  const origin = "https://github.com/acme/shop.git";
+  const pub = fx.clone(name);
+  fx.g(pub, "config", "remote.origin.url", origin);
+  fx.g(pub, "config", `url.${fx.bare}.insteadOf`, origin);
+  return pub;
+}
+
+const publishCli = (fx, cwd, from, worktree, PATH) =>
+  spawnSync(process.execPath, [CLI, "--publish", "--from", from, "--worktree", worktree], {
+    cwd,
+    encoding: "utf8",
+    env: { ...fx.genv, PATH, PHARN_INCIDENT: ID },
+  });
+const closingDoc = (stdout) => JSON.parse(stdout.split("\n").find((l) => l.startsWith('{"schema":"pharn-loop-publish/1"')));
+
+test("★ re-run: attempt 1 pushes and its pull request fails (exit 4); attempt 2, a fresh checkout over the same handoff, opens the one draft", () => {
+  const fx = gitFixture();
+  try {
+    const m = modelRepo(fx);
+    const from = join(fx.root, "handoff");
+    const h = spawnSync(process.execPath, [CLI, "--handoff", "--out", from], {
+      cwd: m.dir,
+      encoding: "utf8",
+      env: { ...fx.genv, GITHUB_SHA: fx.base, PHARN_INCIDENT: ID },
+    });
+    assert.equal(h.status, EXIT.OK, h.stderr);
+
+    // Attempt 1: the push lands, the pull request is refused (the repository setting was off).
+    const gh1 = ghStub(fx, "attempt-1", 1);
+    const a1 = publishCli(fx, attemptCheckout(fx, "attempt-1"), from, join(fx.root, "wt-1"), gh1.path);
+    assert.equal(a1.status, 4, a1.stdout + a1.stderr);
+    assert.equal(fx.g(fx.bare, "rev-parse", `refs/heads/${BRANCH}`), m.sha, "attempt 1 left the branch on origin");
+    assert.deepEqual(gh1.calls(), ["label read", "pr create"]);
+    assert.equal(closingDoc(a1.stdout).pushed, true);
+
+    // Attempt 2: a fresh runner — a new clone of the default branch, the SAME handoff directory, a working gh.
+    const gh2 = ghStub(fx, "attempt-2", 0);
+    const a2 = publishCli(fx, attemptCheckout(fx, "attempt-2"), from, join(fx.root, "wt-2"), gh2.path);
+    assert.equal(a2.status, 0, a2.stdout + a2.stderr);
+    assert.match(a2.stdout, /\[up to date\]/, "the push of the same commit changes nothing on origin");
+    assert.equal(fx.g(fx.bare, "rev-parse", `refs/heads/${BRANCH}`), m.sha, "origin's branch is unchanged");
+    assert.deepEqual(gh2.calls(), ["label read", "pr create"], "exactly one pull request, opened by attempt 2");
+    const doc = closingDoc(a2.stdout);
+    assert.equal(doc.exit, 0);
+    assert.equal(doc.draft, true);
+    assert.equal(doc.pr_url, "https://github.com/acme/shop/pull/9");
+  } finally {
+    fx.done();
+  }
+});
+
+test("★ re-run control (L60): origin holding ANOTHER commit on the branch is never overwritten — exit 3, no pull request", () => {
+  const fx = gitFixture();
+  try {
+    const m = modelRepo(fx);
+    const from = handedOff(fx, m);
+    // Someone else's commit on the loop branch, unrelated to the loop's: the push is not a fast-forward.
+    const other = fx.clone("other");
+    fx.g(other, "switch", "-q", "-c", BRANCH);
+    writeFileSync(join(other, "OTHER"), "someone else's commit\n");
+    fx.g(other, "add", "-A");
+    fx.g(other, "commit", "-q", "-m", "another commit");
+    fx.g(other, "push", "-q", "origin", `HEAD:refs/heads/${BRANCH}`);
+    const theirs = fx.g(other, "rev-parse", "HEAD");
+    assert.notEqual(theirs, m.sha);
+
+    const gh = ghStub(fx, "control", 0);
+    const r = publishCli(fx, attemptCheckout(fx, "attempt"), from, join(fx.root, "wt"), gh.path);
+    assert.equal(r.status, 3, r.stdout + r.stderr);
+    assert.equal(fx.g(fx.bare, "rev-parse", `refs/heads/${BRANCH}`), theirs, "no force push: origin keeps its commit");
+    assert.deepEqual(gh.calls(), ["label read"], "no pull request is opened");
+    assert.equal(closingDoc(r.stdout).pushed, false);
+  } finally {
+    fx.done();
+  }
+});
