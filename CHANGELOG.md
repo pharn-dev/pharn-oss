@@ -35,15 +35,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   one to a trusted doc. Shell and MCP writes reach no hook, and a hook that times out is passed over. So on Copilot CLI
   no PHARN guard reduces to a floor primitive in this measurement. The record recommends telling Copilot users this and
   shipping no Copilot wiring on it; it does not decide Copilot support.
-  - `kit/` holds the scripts as run plus `paths.mjs`: the runs root now comes from `PROBE_ROOT` and is refused when
-    unset or inside a git repository, because every condition writes a `.claude/settings.json` there. The committed kit
-    was not run against Copilot CLI after that change.
+  - `kit/` holds the scripts that made the runs, plus `paths.mjs`. Sixteen of the seventeen are not the bytes that ran:
+    seven were changed before the commit and nine differ in formatting only (`kit/README.md` lists each file's as-run
+    SHA-256). The runs root now comes from `PROBE_ROOT` and is refused when unset or inside a git repository, because
+    every condition writes a `.claude/settings.json` there. The committed kit was not run against Copilot CLI after
+    that change.
   - `evidence/` holds every hook-log line (120) and the 124 debug-log and session-event lines the record cites, with
     paths replaced by placeholders. The raw logs are not in the repository, so that a committed line is the line
     Copilot wrote rests on `kit/collect-evidence.mjs` and is not checked.
-  - `kit/evidence.test.mjs` runs in `npm test`: every citation in the record has its row, no file of the feature holds
-    a home path, a temp root, a token shape or an e-mail address, and three totals the record states equal the counts
-    over the evidence.
+  - `kit/evidence.test.mjs` runs in `npm test`: every citation in the record has its row, and three totals the record
+    states equal the counts over the evidence. No file of the feature matches four shapes: a path below `/Users/` or
+    `/home/`, a macOS temp root, a GitHub token prefix, an e-mail address outside the reserved `.invalid` (the kit
+    commits as one such address). It does not look for a plain `/tmp/` path or another vendor's token. It also runs
+    the collector on a small runs folder it builds, which holds how the collector scrubs and what it refuses there,
+    not what it did on the real runs.
 
   Dev apparatus only, so no `SKILLS_VERSION` bump.
 

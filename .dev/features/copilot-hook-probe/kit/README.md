@@ -152,20 +152,27 @@ paths scrubbed. The logger recorded the value of eight variables only (`env_valu
 `evidence.test.mjs` runs in `npm test`. It holds:
 
 1. every citation in `RECORD.md` has its row in `../evidence/`, and no citation-looking text escapes the parser;
-2. no file under this feature folder holds a home path, a temp root, a token shape or an e-mail address, with a
-   mutation control;
+2. no file under this feature folder matches four shapes or holds the home directory of the machine the test runs on,
+   with a mutation control. The shapes are a path below `/Users/` or `/home/`, a macOS temp root (a path through
+   `private/tmp` or `var/folders`), a GitHub token prefix (`ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_`) and an e-mail
+   address outside the reserved `.invalid`. `run.mjs` holds one `.invalid` address, the identity it commits with;
 3. no file of this feature sits at a path a coding harness discovers;
 4. `paths.mjs` refuses an unset or relative root and one inside a repository (`.git` directory or `.git` file), and
    accepts one outside;
-5. three totals the record states equal the counts over the evidence.
+5. three totals the record states equal the counts over the evidence;
+6. `collect-evidence.mjs`, run on a small runs folder the test builds in a temp directory, writes the four evidence
+   files scrubbed, writes the same bytes on a second run, withholds a cited line it cannot scrub, and refuses each
+   input its header says it refuses, writing nothing.
 
 What it does not hold:
 
-- That a committed line is the line Copilot wrote. The raw logs are not in the repository.
+- That a committed line is the line Copilot wrote. The raw logs are not in the repository. Check 6 holds how the
+  collector behaves on the folder the test builds, and that folder is not the real runs.
 - That `RECORD.md` equals the comments on CORE-630. The comment ids are in the record so a reader can compare.
 - That the citation parser expands a citation correctly. The collector and the test share one parser, so a wrong
   expansion writes the wrong row and then finds it. The parser's forms are pinned by examples in the test.
-- Any identifying string outside the shapes of check 2. A GitHub login has no shape; it was removed through
-  `--redact-file` and the test cannot look for it.
+- Any identifying string outside the four shapes of check 2: a plain `/tmp/` path and another vendor's token are
+  two it does not look for. A GitHub login has no shape; it was removed through `--redact-file` and the test cannot
+  look for it.
 - Anything about a stage artifact written into this folder later: check 2 sweeps every file here, so a report that
   quotes a home path turns it red.

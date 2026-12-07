@@ -54,5 +54,45 @@ deferred: two observations, neither promotable from this run because it holds no
 - When this file was written nothing was committed or pushed and no pull request existed. The maintainer had already
   answered "Yes, commit it" to committing the record through this chain; merging is not covered by that answer.
 
+## GATE 2 and the fix iteration (2026-12-07)
+
+The pull request was opened as pharn-dev/pharn-oss#535 after `main` (`2bff6c47`) was merged into the branch. At
+GATE 2 the maintainer was told that CI's `check` job was red and was asked to choose between two ways of fixing it
+and abandoning. The maintainer answered "merge it".
+
+That answer could not be carried out on the tree as it stood, for two reasons the maintainer had not both seen:
+
+- `main` had moved again (`555d4277`, #534), so the pull request conflicted and could not merge. This was found
+  after the answer.
+- `check` was red on the pharn-ci diff coverage gate: 35.09% against a threshold of 100%. The increment's test
+  imports `kit/collect-evidence.mjs` and `kit/paths.mjs`, so the gate counted them: 102 of 376 and 51 of 60 lines
+  covered.
+
+**A model decision, not a human one:** the maintainer chose no fix route. The session chose to merge `main`, to
+cover the uncounted lines with tests, and to merge the pull request only once CI is green. It did not merge over
+the red check with the owner's bypass.
+
+What the fix changed, all inside the plan's `## Files`:
+
+- `kit/evidence.test.mjs`: 15 more tests (22 in all). They run the collector on a small runs folder built in a
+  temp directory: the four files it writes, the same bytes on a second run, a withheld line, and each refusal its
+  header names. Locally the two kit files read 376 of 376 and 60 of 60 lines covered.
+- `kit/README.md`: what check 2 looks for, shape by shape, and the new check 6.
+- `CHANGELOG.md`: this increment's own unmerged entry. "The scripts as run" became the real figures (seven
+  changed, nine formatted only, one byte-identical), and the sweep sentence now names the four shapes and two
+  things it does not look for. The second point answers the one review comment on the pull request (CodeRabbit).
+  That closes finding 1 of `REVIEW.md`.
+
+Stages of the fix iteration:
+
+1. Merge of `main` at `555d4277` (commit `625a2cd4`); one conflict, in `CHANGELOG.md`, both sides kept.
+2. Build Step 0 again after that commit (setter, then a new anchor), the three edits, `validate` GREEN.
+3. `/pharn-dev-verify`, first run: `FAIL` on `test`. The increment's sweep caught a temp-root path the fix had
+   written into `kit/README.md`. Reworded; second run from `init`: `PASS`, reconcile `CLEAN` (`VERIFY.md`).
+4. `/pharn-dev-regress` and `/pharn-dev-review` were not run again. The regress verdict above is over the first
+   build; the review's other eight findings stand as written.
+
+The verdict block above still reads true: `verify-report.json` now holds the fix iteration's `PASS`.
+
 chain ran; the named floor verdicts are as shown — this is NOT a judgment that the increment is good or wise; that is the
 human's call at the post-review gate.
