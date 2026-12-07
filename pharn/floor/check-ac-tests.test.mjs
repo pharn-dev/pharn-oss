@@ -16,8 +16,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, wri
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { KINDS, LEVELS, LOCK_NAME, MAPPING_RE, badPath, checkMapping, mappingOf, ownArtifacts } from "./check-ac-tests.mjs";
+import { CONTRACT_NAME, KINDS, LEVELS, LOCK_NAME, MAPPING_RE, badPath, checkMapping, mappingOf, ownArtifacts } from "./check-ac-tests.mjs";
 import { LOCK_NAME as LOCK_SCRIPT_NAME } from "./ac-tests-lock.mjs";
+import { CONTRACT_NAME as CONTRACT_SCRIPT_NAME } from "./spec-contract.mjs";
 import { specAcceptanceCriteria, specVerdict } from "./spec-template-core.mjs";
 import { acRowsOf, scopeKey, scopedPath } from "./ac-tests-core.mjs";
 
@@ -114,7 +115,7 @@ function world({ spec = SPEC, ac = acTests(), plan = planText(), others = {}, fi
   return root;
 }
 /** THIS feature's AC artifacts as main() computes them for a run from the project root. */
-const ART = [`pharn/features/${NAME}/AC-TESTS.md`, `pharn/features/${NAME}/${LOCK_NAME}`];
+const ART = [`pharn/features/${NAME}/AC-TESTS.md`, `pharn/features/${NAME}/${LOCK_NAME}`, `pharn/features/${NAME}/${CONTRACT_NAME}`];
 /** checkMapping with its required inputs defaulted to this world's (no script names a file; 6.36.0: no level excluded). */
 const cm = (input) => checkMapping({ acArtifacts: ART, scriptFiles: [], excludedLevels: {}, ...input });
 function run(root, extra = []) {
@@ -752,6 +753,7 @@ test("★ HOOK — the RED is load-bearing: over the six probed spellings it fir
 // ── 6.31.0 (H2): the build may be scoped neither to what it is judged by, nor to what the level gates run ───────────
 
 const LOCK = `pharn/features/${NAME}/${LOCK_NAME}`;
+const CONTRACT = `pharn/features/${NAME}/${CONTRACT_NAME}`;
 const MAPPING = `pharn/features/${NAME}/AC-TESTS.md`;
 const REPORTER = "tools/pharn-reporter.mjs";
 /** A project whose `test` gate names a pharn-json reporter (the review's wB), with a chained script naming another file. */
@@ -767,6 +769,12 @@ test("ac-artifact-in-plan — THIS feature's lock or AC-TESTS.md in PLAN.md `## 
   assert.match(r.out, /names "pharn\/features\/demo\/AC-TESTS\.lock\.json", this feature's "AC-TESTS\.lock\.json"/);
   assert.match(r.out, /the build may never be scoped to it; drop the entry/);
   onlyKind({ plan: planText(["src/demo.js", MAPPING]) }, "ac-artifact-in-plan");
+  // 7.36.0: the spec contract a CI reader compares against, with its own reason
+  const c = onlyKind({ plan: planText(["src/demo.js", CONTRACT]) }, "ac-artifact-in-plan");
+  assert.match(
+    c.out,
+    /this feature's "spec-contract\.json" — \/pharn-spec and \/pharn-test write it before the build and a CI reader compares/
+  );
   // every spelling the setter scopes to either file is RED — the fold over-reports a case variant the guard would deny
   for (const spelling of [`${LOCK} (re-pinned)`, `pharn/features/Demo/ac-tests.lock.json`, `${MAPPING} (mapping)`]) {
     onlyKind({ plan: planText(["src/demo.js", spelling]) }, "ac-artifact-in-plan");
@@ -777,6 +785,7 @@ test("ac-artifact-in-plan — THIS feature's lock or AC-TESTS.md in PLAN.md `## 
     "pharn/features/*/AC-TESTS.lock.json",
     "pharn/features/other/AC-TESTS.lock.json",
     "pharn/features/other/AC-TESTS.md",
+    "pharn/features/other/spec-contract.json",
   ]) {
     const g = cm({ acTestsText: acTests(), specText: SPEC, planText: planText(["src/demo.js", entry]), others: [] });
     assert.deepEqual(infraKinds(g), [], JSON.stringify(entry));
@@ -786,13 +795,13 @@ test("ac-artifact-in-plan — THIS feature's lock or AC-TESTS.md in PLAN.md `## 
 test("ac-artifact-in-plan: the pair is spelled relative to the invoking directory — the root the setter resolves entries against", () => {
   const root = world();
   try {
-    assert.deepEqual(ownArtifacts(MAPPING, root), [MAPPING, LOCK]);
-    assert.deepEqual(ownArtifacts(`./${MAPPING}`, root), [MAPPING, LOCK], "a ./-led argv");
-    assert.deepEqual(ownArtifacts(join(root, MAPPING), root), [MAPPING, LOCK], "an absolute argv inside the root");
-    assert.deepEqual(ownArtifacts("AC-TESTS.md", join(root, "pharn", "features", NAME)), ["AC-TESTS.md", LOCK_NAME]);
+    assert.deepEqual(ownArtifacts(MAPPING, root), [MAPPING, LOCK, CONTRACT]);
+    assert.deepEqual(ownArtifacts(`./${MAPPING}`, root), [MAPPING, LOCK, CONTRACT], "a ./-led argv");
+    assert.deepEqual(ownArtifacts(join(root, MAPPING), root), [MAPPING, LOCK, CONTRACT], "an absolute argv inside the root");
+    assert.deepEqual(ownArtifacts("AC-TESTS.md", join(root, "pharn", "features", NAME)), ["AC-TESTS.md", LOCK_NAME, CONTRACT_NAME]);
     assert.deepEqual(
       ownArtifacts(`features/${NAME}/AC-TESTS.md`, join(root, "pharn")),
-      [`features/${NAME}/AC-TESTS.md`, `features/${NAME}/${LOCK_NAME}`],
+      [`features/${NAME}/AC-TESTS.md`, `features/${NAME}/${LOCK_NAME}`, `features/${NAME}/${CONTRACT_NAME}`],
       "from a subdirectory, as that directory spells it"
     );
     assert.ok(
@@ -802,12 +811,17 @@ test("ac-artifact-in-plan: the pair is spelled relative to the invoking director
     mkdirSync(join(root, "elsewhere"));
     assert.deepEqual(
       ownArtifacts(join(root, MAPPING), join(root, "elsewhere")),
-      [`../${MAPPING}`, `../${LOCK}`],
+      [`../${MAPPING}`, `../${LOCK}`, `../${CONTRACT}`],
       "a mapping outside the invoking directory: `..`-led, which no setter scope entry opens"
     );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("✧ CONTRACT_NAME parity (7.36.0): check-ac-tests.mjs spells the spec contract exactly as spec-contract.mjs does, without importing it", () => {
+  assert.equal(CONTRACT_NAME, CONTRACT_SCRIPT_NAME);
+  assert.doesNotMatch(readFileSync(CHECK, "utf8"), /from "\.\/spec-contract\.mjs"/, "the mapping checker's load graph stays small");
 });
 
 test("✧ LOCK_NAME parity: check-ac-tests.mjs spells the lock exactly as ac-tests-lock.mjs does, without importing it", () => {
@@ -980,6 +994,8 @@ const ARTIFACT_HOOK_ROWS = [
   [`./${LOCK}`, false, false, false],
   ["pharn/features/*/AC-TESTS.lock.json", false, false, false],
   [MAPPING, true, true, false],
+  [CONTRACT, true, true, false], // 7.36.0
+  [`${CONTRACT} (x)`, true, true, false],
   [REPORTER, true, true, false],
   [`${REPORTER} (x)`, true, true, false],
   ["Tools/pharn-reporter.mjs", false, true, true],
@@ -987,7 +1003,7 @@ const ARTIFACT_HOOK_ROWS = [
   [`./${REPORTER}`, false, false, false],
 ];
 /** The files the build is judged by, and every spelling the rows' guard is asked about. */
-const JUDGED = [LOCK, MAPPING, REPORTER];
+const JUDGED = [LOCK, MAPPING, CONTRACT, REPORTER];
 const ARTIFACT_TARGETS = [...JUDGED, ...ARTIFACT_HOOK_ROWS.filter((row) => row[3]).map((row) => row[0])];
 
 /** The raw measurement a row must read on a volume: a spelling the guard allows exists iff the row opens a judged
@@ -1022,7 +1038,7 @@ test("★ HOOK — every PLAN spelling that opens the lock, AC-TESTS.md or a scr
   const caseInsensitive = caseInsensitiveVolume();
   for (const row of ARTIFACT_HOOK_ROWS) {
     const [entry, opens, isRed] = row;
-    const root = world({ plan: planText(["src/demo.js", entry]), files: { ...REPORTER_FILES, [LOCK]: "{}\n" } });
+    const root = world({ plan: planText(["src/demo.js", entry]), files: { ...REPORTER_FILES, [LOCK]: "{}\n", [CONTRACT]: "{}\n" } });
     try {
       assert.equal(caseInsensitiveVolume(root), caseInsensitive, "the probe and the world are on one volume");
       const writable = buildScopeAllows(root, ARTIFACT_TARGETS);

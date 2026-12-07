@@ -228,6 +228,7 @@ test("★ ENUMERATION (L23/L29): every machine-written JSON pipeline artifact is
     "findings.json": "merge-findings.mjs",
     "merge-report.json": "merge-findings.mjs",
     "regression-report.json": "check-regress.mjs",
+    "spec-contract.json": "spec-contract.mjs",
     "verify-report.json": "check-verify.mjs",
   };
   // name → why it is not machine-written (so the ignore rule does not apply)

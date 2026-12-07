@@ -200,6 +200,9 @@ goes stale (`--check` REDs `spec-not-approved`); the next approval re-runs `--st
 - `pharn/floor/worktree-fingerprint.mjs` — `INCLUDED_ARTIFACTS` gains it — layer floor
 - `pharn/floor/check-ac-tests.mjs` — `ownArtifacts` names the contract (L65) — layer floor
 - `pharn/floor/check-ac-tests.test.mjs` — the contract's `ac-artifact-in-plan` + ★ HOOK row — layer floor (test)
+- `pharn/floor/frontmatter-core.test.mjs` — `CONSUMERS` lists `spec-contract.mjs` (its 6.65.2 closure REDs a module
+  that tests the fence unlisted). Added at build, after the first full `npm test`, as a build re-entry: a new anchor
+  follows, and the first epoch's reconcile (CLEAN, 0 escapes) is recorded in SHIP.md — layer floor (test)
 - `.dev/floor/spec-contract-schema.test.mjs` — ajv validation of full + quick contracts, mutants agree, schema ↔ floor
   key-set binding, install-manifest listing; skips without the dev toolchain — apparatus
 - `.dev/floor/command-hygiene.test.mjs` — a `COMMAND_BYTE_CEILINGS` row only if a command crosses its ceiling —

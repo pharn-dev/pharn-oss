@@ -850,7 +850,7 @@ test("✧ PARITY: pipeline_artifacts.names ∪ pre_anchor_artifacts.names equals
 test("✧ a PRE-ANCHOR artifact (the AC-tests lock) is NOT reconcile-exempt; AC-TESTS.md, a plan file, IS", () => {
   const raw = JSON.parse(readFileSync(IGNORE_JSON, "utf8"));
   const data = loadIgnoreData(IGNORE_JSON);
-  assert.deepEqual(raw.pre_anchor_artifacts.names, ["AC-TESTS.lock.json"]);
+  assert.deepEqual(raw.pre_anchor_artifacts.names, ["AC-TESTS.lock.json", "spec-contract.json"]);
   for (const name of raw.pre_anchor_artifacts.names) {
     assert.equal(isPipelineArtifact(`pharn/features/demo/${name}`, data), false, `${name} was exempted`);
   }

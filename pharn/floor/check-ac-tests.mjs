@@ -45,7 +45,8 @@
 // THE FEATURE'S OWN AC ARTIFACTS STAY OUT OF THE BUILD'S SCOPE (6.31.0, `ac-artifact-in-plan`): a PLAN.md `## Files`
 // entry the setter would scope to THIS feature's AC-TESTS.md or AC-TESTS.lock.json is RED. The lock is what the AC gate
 // compares the tree with — a build scoped to it re-pinned whatever it changed, with every floor check green (the
-// review's H2) — and it pins AC-TESTS.md's bytes, so the two go together. Both are named as the invoking directory
+// review's H2) — and it pins AC-TESTS.md's bytes, so the two go together. Since 7.36.0 the spec contract
+// (spec-contract.json) is RED there too: a CI reader compares the change against it (L65). All are named as the invoking directory
 // spells them: the mapping path on argv and the lock beside it, relative to the project root the setter resolves
 // scope entries against. Compared FOLDED (scopeKey), which over-reports a case variant the guard would deny anyway.
 //
@@ -104,6 +105,9 @@ const CHECK_PLAN_SPEC_AGREE = join(HERE, "check-plan-spec-agree.mjs");
  *  (red-run-core, gate-run-core, a spawn of check-spec-approved) has no business in a mapping checker; a ✧ parity test
  *  pins the two spellings equal. */
 export const LOCK_NAME = "AC-TESTS.lock.json";
+/** The spec contract's file name, beside the lock (7.36.0). A literal for the same reason, pinned equal to
+ *  spec-contract.mjs's CONTRACT_NAME by a ✧ parity test. */
+export const CONTRACT_NAME = "spec-contract.json";
 
 /** The closed set of RED kinds. In full mode every one exits 1, `legacy-spec` included; exit 3 is `--spec` mode's
  *  legacy verdict (specVerdict), never this set's. */
@@ -287,7 +291,11 @@ export function checkMapping({ acTestsText, specText, planText, others, acArtifa
     if (k !== null && artifactKeys.has(k)) {
       red(
         "ac-artifact-in-plan",
-        `PLAN.md \`## Files\` names ${shown(entry)}, this feature's ${shown(basename(artifactKeys.get(k)))} — /pharn-test writes it before the build and the AC gate judges the build against it, so the build may never be scoped to it; drop the entry`
+        `PLAN.md \`## Files\` names ${shown(entry)}, this feature's ${shown(basename(artifactKeys.get(k)))} — ${
+          basename(artifactKeys.get(k)) === CONTRACT_NAME
+            ? "/pharn-spec and /pharn-test write it before the build and a CI reader compares the change against it"
+            : "/pharn-test writes it before the build and the AC gate judges the build against it"
+        }, so the build may never be scoped to it; drop the entry`
       );
     }
     const kind = testInfraPathKind(entry);
@@ -367,7 +375,7 @@ function canon(p) {
   }
 }
 
-/** THIS feature's AC artifacts — the mapping path on argv and the lock beside it — spelled relative to the invoking
+/** THIS feature's AC artifacts — the mapping path on argv, and the lock and (7.36.0) the spec contract beside it — spelled relative to the invoking
  *  directory, the project root the writes-scope setter resolves `## Files` entries against (POSIX separators). A
  *  mapping outside that directory yields `..`-led spellings no setter scope entry opens (the guard's own containment). */
 export function ownArtifacts(acPath, cwd) {
@@ -375,7 +383,7 @@ export function ownArtifacts(acPath, cwd) {
     .split(sep)
     .join("/");
   const at = (n) => (rel === "" ? n : `${rel}/${n}`);
-  return [at(basename(acPath)), at(LOCK_NAME)];
+  return [at(basename(acPath)), at(LOCK_NAME), at(CONTRACT_NAME)];
 }
 
 /** `<root>/package.json` `scripts`, or null when there is none to read (absent, unreadable, not JSON, no object) —

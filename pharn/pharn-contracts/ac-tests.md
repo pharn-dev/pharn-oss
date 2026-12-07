@@ -119,11 +119,12 @@ prevented. A test executes that composition: a GREEN plan naming
 does to a named manifest is not.
 
 **And one more, since 6.31.0 — `ac-artifact-in-plan`:** a PLAN.md `## Files` entry that, as the setter scopes it
-(folded), names THIS feature's `AC-TESTS.md` or `AC-TESTS.lock.json` — the mapping path on argv and the lock beside
-it, spelled relative to the invoking directory (the project root the setter resolves scope entries against). The lock
+(folded), names THIS feature's `AC-TESTS.md`, `AC-TESTS.lock.json` or, since 7.36.0, `spec-contract.json` (which a
+CI reader compares the change against, `spec-contract.md`) — the mapping path on argv and the two files beside it,
+spelled relative to the invoking directory (the project root the setter resolves scope entries against). The lock
 is what the AC gate compares the tree with, and it pins AC-TESTS.md's bytes: a build scoped to the lock could re-pin
 whatever it changed — a reporter, a script, a test — with every floor check green (the review that found it measured
-exactly that). Only this feature's pair (another feature's lock decides nothing in this feature's verdict); the fold
+exactly that). Only this feature's files (another feature's lock decides nothing in this feature's verdict); the fold
 over-reports a case variant the write guard would deny anyway (measured: only the exact and the annotated spellings
 open the existing file), and a `./`-led or glob entry opens nothing and is not RED. The lock's file name is a literal
 in the checker, held equal to `ac-tests-lock.mjs`'s by a parity test.

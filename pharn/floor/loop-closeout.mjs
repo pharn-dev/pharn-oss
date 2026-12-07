@@ -178,6 +178,8 @@ export const STAGE_ARTIFACTS = Object.freeze([
   "PLAN.md",
   "AC-TESTS.md",
   "AC-TESTS.lock.json",
+  // The spec contract (7.36.0, spec-contract.mjs CONTRACT_NAME): /pharn-spec and /pharn-test write it beside the lock.
+  "spec-contract.json",
   "GRILL.md",
   "grill-findings.json",
   "grill-triage.json",
