@@ -23,6 +23,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
      `npm run check:changelog` holds this file's shape; the CI step "CHANGELOG per-PR entry check" holds
      each PR's diff. Details and known costs: CONTRIBUTING.md, "CHANGELOG entries". -->
 
+### Added
+
+- 2026-12-07: **A decision record for what a checker outside the run may read as "this SPEC was approved" (CORE-540,
+  epic CORE-493).** `.dev/features/spec-approval-decision/DECISION.md` records the decision, made by the epic's
+  orchestrator under the owner's delegation, and checks each claim against the code at 7.35.0. Approval is read from
+  review: the SPEC and the approved part of its `spec-contract.json` are merged in their own pull request, pinned before
+  the merge, and the build's pull request may only add the tests, pinned files and scope, which are the run's own
+  record. Where spec and code are one pull request, a label from a reviewer who is not the author stands in; a developer
+  who works alone gets the spec checks at warn level. The contract never says a person approved. What the record does
+  not prove is stated beside it. `PROTECTED-FOLLOWUPS.md` holds draft `pharn/LIMITS.md` §1d text for the maintainer,
+  applied with CORE-538. Nothing in the product changes.
+
 ## [7.36.0] - 2026-12-07
 
 ### Added
