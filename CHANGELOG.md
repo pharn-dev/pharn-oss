@@ -25,6 +25,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- 2026-12-07: **A decision record for what a checker outside the run may read as "this SPEC was approved" (CORE-540,
+  epic CORE-493).** `.dev/features/spec-approval-decision/DECISION.md` records the decision, made by the epic's
+  orchestrator under the owner's delegation, and checks each claim against the code at 7.35.0. Approval is read from
+  review: the SPEC and the approved part of its `spec-contract.json` are merged in their own pull request, pinned before
+  the merge, and the build's pull request may only add the tests, pinned files and scope, which are the run's own
+  record. Where spec and code are one pull request, a label from a reviewer who is not the author stands in; a developer
+  who works alone gets the spec checks at warn level. The contract never says a person approved. What the record does
+  not prove is stated beside it. `PROTECTED-FOLLOWUPS.md` holds draft `pharn/LIMITS.md` §1d text for the maintainer,
+  applied with CORE-538. Nothing in the product changes.
 - 2026-12-06: **A measurement record of PHARN's two write guards under Gemini CLI 0.72.0 (CORE-642): they do not run
   there, and the recommendation is to tell Gemini users so rather than ship Gemini wiring.** Measured headless on macOS
   27.0.1 against pharn-oss `de4d365d` (7.34.0), 48 cases and 140 trials, with the model replaced by a local mock of the
