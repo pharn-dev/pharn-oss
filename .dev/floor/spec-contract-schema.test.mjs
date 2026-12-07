@@ -150,7 +150,8 @@ test(
       // the approved part alone (what --start writes) is valid too, and so is a contract without its scope (7.36.0)
       const approved = Object.fromEntries(APPROVED_KEYS.map((k) => [k, c[k]]));
       assert.equal(validate(approved), true, JSON.stringify(validate.errors));
-      const { scope: _scope, ...unscoped } = c;
+      const unscoped = { ...c };
+      delete unscoped.scope;
       assert.equal(validate(unscoped), true, JSON.stringify(validate.errors));
     }
   }

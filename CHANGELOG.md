@@ -23,6 +23,40 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
      `npm run check:changelog` holds this file's shape; the CI step "CHANGELOG per-PR entry check" holds
      each PR's diff. Details and known costs: CONTRIBUTING.md, "CHANGELOG entries". -->
 
+## [7.37.0] - 2026-12-07
+
+### Added
+
+- 2026-12-07: **The spec contract now lists the paths the plan allowed and the paths it excluded, and `/pharn-build`
+  stops when the PLAN's lists change after `/pharn-test` (CORE-539).** `spec-contract.json` gains its optional
+  `scope {allowed, forbidden}`, in pharn-ci's glob syntax, each list sorted and unique.
+  - `allowed` is the PLAN's `## Files`, AC-TESTS.md's `## Files` and `pharn/features/<name>/**`. Both files are first
+    put through the writes-scope setter's own `--check`, so the contract never lists a path the build would refuse.
+    `forbidden` is the PLAN's `### Explicitly not touched` list, read with the same `## Files` grammar. pharn-ci has no
+    escape syntax, so `[`, `]`, `{`, `}` and a leading `!` become `?` (`app/[slug]/page.tsx` is written
+    `app/?slug?/page.tsx`). An allowed path with a symlink component is refused.
+  - `/pharn-test` writes the scope with `--complete` (Step 6b). `pharn/floor/check-test-stage.mjs` now shells the new
+    read-only `spec-contract.mjs --check-scope` after each READY reading, so `/pharn-build`, `/pharn-ship`,
+    `/pharn-loop` and `check-loop-fresh.mjs` refuse with `RED contract-scope-changed` (naming the paths each side
+    lacks) or `RED contract-unusable`. The remedy is to revert the PLAN edit, or re-run `/pharn-test` after a
+    deliberate re-plan. A feature with a lock and no contract, or a contract written by 7.36.0 without a scope, still
+    builds and verifies.
+  - `/pharn-plan` Step 4b runs the new read-only `spec-contract.mjs --scope <name>`, so a refusal shows up at plan time.
+    The PLAN template note now says the `### Explicitly not touched` list holds back-tick path items only, in one
+    contiguous list (globs allowed, no placeholders). Plans whose exclusion list mixes prose between items are refused
+    with the offending PLAN line quoted.
+  - `/pharn-loop` gains one grant, `Bash(node pharn/floor/spec-contract.mjs --scope *)`. The schema file gets a `glob`
+    definition for scope entries, bound to the floor's rule by a dev test.
+  - The glob rule models pharn-ci `e1c0cf4d`. The drift check against pharn-ci, and "a clean loop run passes pharn-ci
+    SC03 on a fixture", are deferred to pharn-ci CORE-476: the reader is not in this repo.
+
+### Changed
+
+- 2026-12-07: **A bootstrap run now gets a spec contract with its approved part and its scope (CORE-539).** Until
+  7.36.0, `spec-contract.mjs --complete` over a bootstrap lock exited 3 and wrote nothing, and `/pharn-test` Step B
+  had no contract step. It now writes the approved part and the scope and exits 0, and Step B runs the same setter,
+  `--complete` and `--check` lines as Step 6b.
+
 ## [7.36.0] - 2026-12-07
 
 ### Added

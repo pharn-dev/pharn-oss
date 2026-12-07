@@ -81,16 +81,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { matchFrontmatter, readField } from "./frontmatter-core.mjs";
 import { specAcceptanceCriteria } from "./spec-template-core.mjs";
-import {
-  DEFAULT_BASE,
-  LOCK_NAME,
-  MAPPING_NAME,
-  SPEC_NAME,
-  checkLock,
-  lockShapeError,
-  modeOf,
-  scopedFilesOf,
-} from "./ac-tests-lock.mjs";
+import { DEFAULT_BASE, LOCK_NAME, MAPPING_NAME, SPEC_NAME, checkLock, lockShapeError, modeOf, scopedFilesOf } from "./ac-tests-lock.mjs";
 import { scopedPath } from "./ac-tests-core.mjs";
 import { LINE_SPLIT_RE, clean, pathsFromPlanFiles, scanLines } from "./plan-files-core.mjs";
 import { childCrashedLine, crashedDetail, shelledVerdict } from "./shelled-verdict-core.mjs";
@@ -128,8 +119,8 @@ export const EXCLUSIONS_HEADING_RE = /^ {0,3}###[ \t]+Explicitly not touched\b/i
 /** pharn-ci's glob subset as one pattern — the schema's `glob` definition is bound to it by the dev test, and
  *  `globError` agrees with it over the production list (spec-contract.test.mjs). No leading `/` or `!`, no `//`, no
  *  trailing `/`, no `.` or `..` segment, `**` only as a whole segment, no backslash, `{ } [ ]` or control character. */
-export const GLOB_RE =
-  /^(?![/!])(?!.*\/\/)(?!.*\/$)(?!(?:.*\/)?\.\.?(?:\/|$))(?!.*[^/]\*\*)(?!.*\*\*[^/])[^\u0000-\u001f\u007f\\[\]{}]+$/;
+// eslint-disable-next-line no-control-regex
+export const GLOB_RE = /^(?![/!])(?!.*\/\/)(?!.*\/$)(?!(?:.*\/)?\.\.?(?:\/|$))(?!.*[^/]\*\*)(?!.*\*\*[^/])[^\u0000-\u001f\u007f\\[\]{}]+$/;
 const SPAWN_TIMEOUT_MS = 60_000;
 const MAX_LISTED = 20;
 const CHECK_SPEC_APPROVED = join(dirname(fileURLToPath(import.meta.url)), "check-spec-approved.mjs");
@@ -177,7 +168,8 @@ export function globError(g) {
   if (g.includes("//")) return "it holds `//`";
   const segments = g.split("/");
   if (segments.some((s) => s === "." || s === "..")) return "it has a `.` or `..` segment";
-  if (segments.some((s) => s.includes("**") && s !== "**")) return "it uses `**` inside a segment (pharn-ci allows it only as a whole segment)";
+  if (segments.some((s) => s.includes("**") && s !== "**"))
+    return "it uses `**` inside a segment (pharn-ci allows it only as a whole segment)";
   return null;
 }
 
@@ -379,7 +371,10 @@ export function runSetter(root, file, spawn = spawnSync) {
 
 /** The PLAN lines a refusal reason names (`line N`, `lines A and B`), each quoted through `shown()` (P2). */
 function quotedLines(reason, lines) {
-  const nums = [...reason.matchAll(/\blines? (\d+)(?: and (\d+))?/g)].flatMap((m) => [m[1], m[2]]).filter(Boolean).map(Number);
+  const nums = [...reason.matchAll(/\blines? (\d+)(?: and (\d+))?/g)]
+    .flatMap((m) => [m[1], m[2]])
+    .filter(Boolean)
+    .map(Number);
   return [...new Set(nums)].filter((n) => n >= 1 && n <= lines.length).map((n) => `line ${n} reads ${shown(lines[n - 1])}`);
 }
 
@@ -401,7 +396,9 @@ export function exclusionsOf(text) {
   if (top.length > 1)
     return {
       ok: false,
-      reasons: [`the PLAN has more than one \`### Explicitly not touched\` heading (lines ${top.map((i) => i + 1).join(" and ")}) — keep one`],
+      reasons: [
+        `the PLAN has more than one \`### Explicitly not touched\` heading (lines ${top.map((i) => i + 1).join(" and ")}) — keep one`,
+      ],
     };
   const h = top[0];
   // The same line count, every line before the heading blanked, the heading itself a `## Files`: the reader's line
@@ -474,7 +471,9 @@ export function scopePart(name, base, root, setter = runSetter) {
     return {
       ok: false,
       code: 2,
-      lines: [`UNUSABLE — no-setter: no ${SETTER} under the project root, so the PLAN's paths cannot be put through the build's own scope check`],
+      lines: [
+        `UNUSABLE — no-setter: no ${SETTER} under the project root, so the PLAN's paths cannot be put through the build's own scope check`,
+      ],
     };
   const refused = [];
   for (const file of mapText === null ? [planPath] : [planPath, mapPath]) {
@@ -496,7 +495,8 @@ export function scopePart(name, base, root, setter = runSetter) {
   const literal = [];
   for (const entry of plan.value) {
     const p = scopedPath(entry);
-    if (p === null) return scopeRed([`RED — plan-scope-refused: ${planPath} has a \`## Files\` entry ${shown(entry)} that is a placeholder or a glob`]);
+    if (p === null)
+      return scopeRed([`RED — plan-scope-refused: ${planPath} has a \`## Files\` entry ${shown(entry)} that is a placeholder or a glob`]);
     literal.push(p);
   }
   if (mapText !== null) {
@@ -519,7 +519,9 @@ export function scopePart(name, base, root, setter = runSetter) {
     const s = symlinkIn(root, p);
     if (s.error) return { ok: false, code: 2, lines: [`UNUSABLE — a component of ${shown(p)} cannot be inspected (${s.error})`] };
     if (s.link)
-      lines.push(`RED — scope-symlink: ${shown(p)} passes through the symlink ${shown(s.link)} — list the path it points to, or remove the link`);
+      lines.push(
+        `RED — scope-symlink: ${shown(p)} passes through the symlink ${shown(s.link)} — list the path it points to, or remove the link`
+      );
   }
   const ex = exclusionsOf(planText);
   if (!ex.ok) lines.push(...ex.reasons.map((r) => `RED — exclusions-unusable: ${planPath}: ${r}`));
@@ -530,7 +532,10 @@ export function scopePart(name, base, root, setter = runSetter) {
 /** What changed between the scope the contract holds and the one the files yield now: one `scope-changed` reason per
  *  list that differs, naming the paths each side lacks (bounded, each through `shown()`). */
 export function scopeDiff(have, want) {
-  const listed = (xs) => (xs.length > MAX_LISTED ? `${xs.slice(0, MAX_LISTED).map(shown).join(", ")} and ${xs.length - MAX_LISTED} more` : xs.map(shown).join(", "));
+  const listed = (xs) =>
+    xs.length > MAX_LISTED
+      ? `${xs.slice(0, MAX_LISTED).map(shown).join(", ")} and ${xs.length - MAX_LISTED} more`
+      : xs.map(shown).join(", ");
   const reasons = [];
   for (const k of SCOPE_KEYS) {
     const added = want[k].filter((g) => !have[k].includes(g));
@@ -623,7 +628,9 @@ export function completeContract(name, base, root) {
     return { code: 0, lines };
   }
   writeContract(path, root, { ...ap.part, tests: cp.tests, pinned: cp.pinned, scope: sp.scope });
-  lines.push(`WROTE — ${path}: ${ap.part.criteria.length} criteria, ${cp.tests.length} test(s), ${cp.pinned.length} pinned file(s), ${counts}`);
+  lines.push(
+    `WROTE — ${path}: ${ap.part.criteria.length} criteria, ${cp.tests.length} test(s), ${cp.pinned.length} pinned file(s), ${counts}`
+  );
   return { code: 0, lines };
 }
 
@@ -715,7 +722,10 @@ export function scopeContract(name, base, root) {
     return { code: 2, lines: [`UNUSABLE — ${specPath} is not readable: ${e.code ?? e.message}`] };
   }
   if (!specAcceptanceCriteria(text).templated)
-    return { code: 3, lines: [`NOT-APPLICABLE — ${specPath} is a legacy SPEC (no spec_template): no contract will be written, so no scope`] };
+    return {
+      code: 3,
+      lines: [`NOT-APPLICABLE — ${specPath} is a legacy SPEC (no spec_template): no contract will be written, so no scope`],
+    };
   const sp = scopePart(name, base, root);
   if (!sp.ok) return { code: sp.code, lines: sp.lines };
   return {
@@ -748,7 +758,9 @@ export function checkScopeContract(name, base, root) {
     };
   return {
     code: 0,
-    lines: [`GREEN — ${path}: the scope (${sc.scope.allowed.length} allowed, ${sc.scope.forbidden.length} forbidden) matches the PLAN and AC-TESTS.md`],
+    lines: [
+      `GREEN — ${path}: the scope (${sc.scope.allowed.length} allowed, ${sc.scope.forbidden.length} forbidden) matches the PLAN and AC-TESTS.md`,
+    ],
   };
 }
 

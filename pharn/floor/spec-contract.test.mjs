@@ -551,8 +551,14 @@ const scope = (root, setter) => scopePart(NAME, BASE, root, setter);
 function expectScopeRed(r, kind) {
   assert.equal(r.ok, false, JSON.stringify(r));
   assert.equal(r.code, 1, JSON.stringify(r));
-  assert.ok(r.lines.every((l) => l.startsWith("RED — ")), JSON.stringify(r.lines));
-  assert.ok(r.lines.some((l) => l.startsWith(`RED — ${kind}: `)), `${kind} expected: ${JSON.stringify(r.lines)}`);
+  assert.ok(
+    r.lines.every((l) => l.startsWith("RED — ")),
+    JSON.stringify(r.lines)
+  );
+  assert.ok(
+    r.lines.some((l) => l.startsWith(`RED — ${kind}: `)),
+    `${kind} expected: ${JSON.stringify(r.lines)}`
+  );
   assert.ok(SCOPE_REDS.includes(kind));
 }
 
@@ -587,7 +593,13 @@ test("--check RED scope-changed: the PLAN's lists moved after /pharn-test, or th
     writePlan(root, planText(["src/demo.js", "src/new.js"]));
     const r = check(root);
     expectRed(r, "scope-changed");
-    assert.ok(r.lines.some((l) => /scope\.allowed — the PLAN now yields "src\/new\.js", which the contract lacks; the contract lists "app\/\?slug\?\/page\.tsx"/.test(l)));
+    assert.ok(
+      r.lines.some((l) =>
+        /scope\.allowed — the PLAN now yields "src\/new\.js", which the contract lacks; the contract lists "app\/\?slug\?\/page\.tsx"/.test(
+          l
+        )
+      )
+    );
   });
   withWorld(completed, (root) => {
     editContract(root, (c) => (c.scope.forbidden = ["docs/**"]));
@@ -624,8 +636,14 @@ test("--check-scope: NOT-APPLICABLE without a contract or a scope; GREEN when eq
     writePlan(root, planText(["src/demo.js"]));
     const moved = checkScopeContract(NAME, BASE, root);
     assert.equal(moved.code, 1);
-    assert.match(moved.lines[0], /^RED — scope-changed: scope\.allowed — the contract lists "app\/\?slug\?\/page\.tsx", which the PLAN no longer yields$/);
-    assert.match(moved.lines.at(-1), /^RED — the PLAN's lists differ from, or no longer derive, the scope .* re-run \/pharn-test after a deliberate re-plan$/);
+    assert.match(
+      moved.lines[0],
+      /^RED — scope-changed: scope\.allowed — the contract lists "app\/\?slug\?\/page\.tsx", which the PLAN no longer yields$/
+    );
+    assert.match(
+      moved.lines.at(-1),
+      /^RED — the PLAN's lists differ from, or no longer derive, the scope .* re-run \/pharn-test after a deliberate re-plan$/
+    );
     writePlan(root, planText(["src/demo.js"], ["a\\b"]));
     const underived = checkScopeContract(NAME, BASE, root);
     assert.equal(underived.code, 1);
@@ -643,13 +661,25 @@ test("--scope (/pharn-plan Step 4b): counts on a clean PLAN, RED on a split excl
   withWorld(world, (root) => {
     const ok = scopeContract(NAME, BASE, root);
     assert.equal(ok.code, 0, JSON.stringify(ok));
-    assert.match(ok.lines[0], /^SCOPE — pharn\/features\/demo: 4 allowed, 2 forbidden glob\(s\); \/pharn-test writes them into spec-contract\.json$/);
+    assert.match(
+      ok.lines[0],
+      /^SCOPE — pharn\/features\/demo: 4 allowed, 2 forbidden glob\(s\); \/pharn-test writes them into spec-contract\.json$/
+    );
     assert.throws(() => readFileSync(contractPath(root)), /ENOENT/, "--scope writes nothing");
-    writePlan(root, `${planText(["src/demo.js"], ["docs/**"])}`.replace("- `docs/**` — kept", "- `docs/**` — kept\nAnd also:\n- `vendor/**` — kept"));
+    writePlan(
+      root,
+      `${planText(["src/demo.js"], ["docs/**"])}`.replace("- `docs/**` — kept", "- `docs/**` — kept\nAnd also:\n- `vendor/**` — kept")
+    );
     const split = scopeContract(NAME, BASE, root);
     assert.equal(split.code, 1);
-    assert.ok(split.lines.some((l) => /exclusions-unusable: .*interrupts the path list/.test(l)), JSON.stringify(split.lines));
-    assert.ok(split.lines.some((l) => /line \d+ reads "And also:"/.test(l)), "the refusal quotes the offending line");
+    assert.ok(
+      split.lines.some((l) => /exclusions-unusable: .*interrupts the path list/.test(l)),
+      JSON.stringify(split.lines)
+    );
+    assert.ok(
+      split.lines.some((l) => /line \d+ reads "And also:"/.test(l)),
+      "the refusal quotes the offending line"
+    );
     unlinkSync(planPath(root));
     assert.equal(scopeContract(NAME, BASE, root).code, 2);
   });
@@ -672,7 +702,10 @@ test("scope RED plan-scope-refused: the setter's own --check refuses the PLAN (i
     writePlan(root, planText(["src/demo.js", "../escape.js"]));
     const r = scope(root);
     expectScopeRed(r, "plan-scope-refused");
-    assert.match(r.lines[0], /PLAN\.md: the writes-scope setter's --check refuses it \(exit 1\): "set-writes-scope: .*" — fix its `## Files` until `node \.claude\/hooks\/set-writes-scope\.cjs --check --from-plan pharn\/features\/demo\/PLAN\.md` exits 0$/);
+    assert.match(
+      r.lines[0],
+      /PLAN\.md: the writes-scope setter's --check refuses it \(exit 1\): "set-writes-scope: .*" — fix its `## Files` until `node \.claude\/hooks\/set-writes-scope\.cjs --check --from-plan pharn\/features\/demo\/PLAN\.md` exits 0$/
+    );
     // a refusal with nothing on stderr, and AC-TESTS.md refused while the PLAN passes
     writePlan(root, planText());
     const quiet = scope(root, (_root, file) => (file.endsWith("AC-TESTS.md") ? { status: 1, stderr: "", error: null } : ACCEPT_SETTER()));
@@ -720,8 +753,14 @@ test("scope RED scope-unexpressible (an allowed path, or the feature dir, pharn-
     writePlan(root, planText(["src/demo.js", "gone/x.js"]));
     const r = scope(root, ACCEPT_SETTER);
     expectScopeRed(r, "scope-symlink");
-    assert.ok(r.lines.some((l) => /"src\/demo\.js" passes through the symlink "src"/.test(l)), JSON.stringify(r.lines));
-    assert.ok(r.lines.some((l) => /"gone\/x\.js" passes through the symlink "gone"/.test(l)), "a dangling link is a link (L54)");
+    assert.ok(
+      r.lines.some((l) => /"src\/demo\.js" passes through the symlink "src"/.test(l)),
+      JSON.stringify(r.lines)
+    );
+    assert.ok(
+      r.lines.some((l) => /"gone\/x\.js" passes through the symlink "gone"/.test(l)),
+      "a dangling link is a link (L54)"
+    );
   });
 });
 
@@ -758,7 +797,10 @@ test("runSetter reads the spawn: exit code and stderr; a spawn error or a kill i
     runSetter("/r", "p", () => ({ status: 1, stderr: "x", signal: null })),
     { status: 1, stderr: "x", error: null }
   );
-  assert.deepEqual(runSetter("/r", "p", () => ({ status: 0, signal: null })), { status: 0, stderr: "", error: null });
+  assert.deepEqual(
+    runSetter("/r", "p", () => ({ status: 0, signal: null })),
+    { status: 0, stderr: "", error: null }
+  );
   assert.equal(runSetter("/r", "p", () => ({ error: { code: "ENOENT" } })).error, "ENOENT");
   assert.equal(runSetter("/r", "p", () => ({ error: { message: "boom" } })).error, "boom");
   assert.equal(runSetter("/r", "p", () => ({ status: null, signal: "SIGTERM" })).error, "SIGTERM");
@@ -790,7 +832,10 @@ test("exclusionsOf: absent → []; the heading in any case; line numbers are the
   assert.equal(fenced.ok, false);
   assert.match(fenced.reasons[0], /reads differently depending on whether a code fence sits inside a list item/);
   // a heading inside a fence or a comment is not the subsection
-  assert.deepEqual(exclusionsOf("```\n### Explicitly not touched\n- `a`\n```\n<!--\n### Explicitly not touched\n-->\n"), { ok: true, value: [] });
+  assert.deepEqual(exclusionsOf("```\n### Explicitly not touched\n- `a`\n```\n<!--\n### Explicitly not touched\n-->\n"), {
+    ok: true,
+    value: [],
+  });
 });
 
 // The glob production list (L67): each rule of pharn-ci's subset (e1c0cf4d, `parseExcludePattern`) as a rejected case,
@@ -1004,4 +1049,24 @@ test("/pharn-spec runs --start after re-scoping to the contract; /pharn-test run
     tst.indexOf("node pharn/floor/ac-tests-lock.mjs --check <name> --require-red-run") < tst.indexOf(completeLine),
     "after the red-run check"
   );
+  // 7.37.0: Step B (bootstrap) completes the contract too — the same three lines, after its bootstrap lock check
+  const stepB = tst.slice(tst.indexOf("## Step B"), tst.indexOf("## What you may claim"));
+  const bootCheck = stepB.indexOf("node pharn/floor/ac-tests-lock.mjs --check <name> --require-red-run --allow-bootstrap");
+  assert.ok(bootCheck !== -1, "Step B checks its bootstrap lock");
+  assert.ok(bootCheck < stepB.indexOf(tSetter), "Step B re-scopes to the contract after the lock check");
+  assert.ok(
+    stepB.indexOf(tSetter) < stepB.indexOf(completeLine) && stepB.indexOf(completeLine) < stepB.indexOf(checkLine),
+    "Step B: --complete, then --check"
+  );
+  assert.ok(!stepB.includes("No contract step"), "the pre-7.37.0 sentence is gone");
+});
+
+test("/pharn-plan Step 4b runs --scope after the setter's --check, and states the exclusion-list rule", () => {
+  const plan = readFileSync(join(REPO, ".claude", "commands", "pharn-plan.md"), "utf8");
+  const step = plan.slice(plan.indexOf("## Step 4b"), plan.indexOf("## Step 4c"));
+  const setterCheck = "node .claude/hooks/set-writes-scope.cjs --check --from-plan pharn/features/<name>/PLAN.md";
+  const scopeLine = "node pharn/floor/spec-contract.mjs --scope <name>";
+  assert.ok(step.includes(setterCheck) && step.indexOf(setterCheck) < step.indexOf(scopeLine), "--scope follows the setter's --check");
+  assert.match(plan, /The `### Explicitly not touched` list is read with the same grammar/);
+  assert.match(plan, /^ {4}"pharn\/floor\/spec-contract\.mjs",$/m, "reads: names the module");
 });

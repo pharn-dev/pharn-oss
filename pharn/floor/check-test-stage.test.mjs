@@ -793,7 +793,10 @@ test("7.37.0 — the scope child crashing (exit 1, no RED line) or exiting off i
       const copy = floorCopy();
       try {
         breakIt(join(copy, "pharn", "floor"));
-        const r = spawnSync(process.execPath, [join(copy, "pharn", "floor", "check-test-stage.mjs"), NAME], { cwd: root, encoding: "utf8" });
+        const r = spawnSync(process.execPath, [join(copy, "pharn", "floor", "check-test-stage.mjs"), NAME], {
+          cwd: root,
+          encoding: "utf8",
+        });
         assert.equal(r.status, 2, `${label}: ${r.stdout}`);
         assert.match(r.stdout.split("\n")[0], want, label);
       } finally {
