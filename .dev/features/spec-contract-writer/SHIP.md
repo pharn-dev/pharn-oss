@@ -23,6 +23,11 @@
 9. **GATE 2: delegated to this agent by the orchestrator. This is a model decision made under delegation, not a human
    approval.** The review has no blocking finding, so the decision is to push, open the PR to `main` and drive CI to
    green. The PR is **not merged** (D8).
+10. **GATE-2 in-PR fix.** On PR #537, pharn-ci's diff coverage read 99.78% against 100 (line 191 of
+    `spec-contract.mjs`). Build Step 0 was re-run (a third anchor), the line was covered (commit `5fc33d8b`), and
+    `/pharn-dev-verify` was re-run on that tree: PASS (`VERIFY.md`, "Runs"). Regress was not re-run. The fix touches
+    only `inside` paths (`spec-contract.mjs`, its test, `pharn-install.json`), so no outside gate can flip, and
+    verify's whole-repo gates cover the rest.
 
 ## Verdict block
 
@@ -55,7 +60,8 @@ CORE-539 stacking on this branch. D7: the lock does not change. D8: no merge.
   `pharn/floor/frontmatter-core.test.mjs`, which requires `spec-contract.mjs` in `CONSUMERS`. That file was not in
   `## Files`. Before widening, the first epoch was reconciled (`CLEAN`, 0 escapes). The plan gained the one path,
   build Step 0 was re-run (setter, then `--anchor`), and the file was edited through the guarded Write surface.
-  Verify's `reconcile` judges the second epoch (`VERIFY.md`, "The reconcile epoch").
+  The first verify's `reconcile` judged the second epoch. The coverage fix (stage 10) opened a third, which the second
+  verify's `reconcile` judged (`VERIFY.md`, "Runs").
 - **`node_modules` installed in the worktree** (`npm ci`) between the two head runs of regress, because the style
   probes skip themselves without it (`REGRESSION.md`, "Run note").
 - The ajv-in-CI check (GATE 1 requirement 1) is read from the PR's `ci.yml` log after push, and reported with the PR.
