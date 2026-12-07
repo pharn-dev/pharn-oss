@@ -14,6 +14,14 @@
 //                   stated bound) — then `ac-tests-lock.mjs --check <name> --require-red-run`   → READY test-first
 //   bootstrap (4) → `ac-tests-lock.mjs --check <name> --require-red-run --allow-bootstrap`       → READY bootstrap
 //   legacy    (3) → no AC ids, nothing to test first; an AC-TESTS.md or a lock present is RED      → NOT-APPLICABLE
+// THE CONTRACT'S SCOPE (7.37.0): after either READY reading, `spec-contract.mjs --check-scope <name>` is shelled — the
+// scope /pharn-test pinned in spec-contract.json must still equal what the PLAN's `## Files`, its `### Explicitly not
+// touched` list and AC-TESTS.md yield. 0 or 3 (no contract, or one without a scope: a feature from before 7.37.0) →
+// the READY stands; 1 with a `RED — ` line → `contract-scope-changed` (the lists differ from, or no longer derive, the
+// pinned scope); 2 → `contract-unusable` (a malformed contract, a scope that cannot be re-derived — `--check-scope`
+// shells no checker of its own, so it has no child-crash report to read); 1 without a RED line (a crash), or any other
+// code → UNUSABLE. Cost: one more spawn per gate, and the setter once or twice when a
+// contract carries a scope. BOUND: deleting the contract, or its `scope`, reads as a feature from before 7.37.0.
 // In both non-legacy branches the lock's recorded `mode` must MATCH the SPEC's (`lock-mode-mismatch`): a test-first
 // lock's own `--check` reads SPEC.md only for its `incident:` line (7.29.0, `fixReds`), never its kind, so without it a
 // SPEC re-approved as test-infra beside an old test-first lock read `READY bootstrap` (grill G1).
@@ -75,12 +83,15 @@ import { FEATURE_SLUG_RE } from "./gate-run-core.mjs";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CHECK_AC_TESTS = join(HERE, "check-ac-tests.mjs");
 const AC_TESTS_LOCK = join(HERE, "ac-tests-lock.mjs");
+const SPEC_CONTRACT = join(HERE, "spec-contract.mjs");
 
 /** The features directory the lock script defaults to — passed through, never re-guessed. */
 export const FEATURE_BASE = "pharn/features";
 
 /** The closed RED vocabulary. Sorted; both closure directions are tested (L36). */
 export const TEST_STAGE_REASONS = Object.freeze([
+  "contract-scope-changed",
+  "contract-unusable",
   "legacy-with-mapping",
   "lock-mode-mismatch",
   "lock-red",
@@ -183,6 +194,28 @@ function fromLock(lock, readyToken, readyDetail) {
   return unusable(`ac-tests-lock.mjs exited ${lock.status}`, lock.lines);
 }
 
+/** After a READY reading: the contract's scope must still be what the PLAN yields (see THE CONTRACT'S SCOPE above). */
+function withScope(r, name, baseArgs, cwd) {
+  if (r.code !== 0) return r;
+  return fromScopeCheck(r, run(SPEC_CONTRACT, ["--check-scope", name, ...baseArgs], cwd));
+}
+
+/** Map a `spec-contract.mjs --check-scope` result (`run`'s shape) onto the gate's vocabulary, over the READY result `r`:
+ *  that result with the child's lines added, or the refusal. Exported so each branch is tested in-process. */
+export function fromScopeCheck(r, sc) {
+  if (sc.status === 0 || sc.status === 3) return { ...r, child: [...(r.child ?? []), ...sc.lines] };
+  if (sc.status === 1 && !sc.redLine) return crashed("spec-contract.mjs", sc.lines);
+  if (sc.status === 1)
+    return red(
+      "contract-scope-changed",
+      "the PLAN's `## Files`, its `### Explicitly not touched` list or AC-TESTS.md differ from, or no longer derive, the scope spec-contract.json pinned at /pharn-test — revert the PLAN edit, or re-run /pharn-test after a deliberate re-plan",
+      sc.lines
+    );
+  if (sc.status === 2)
+    return red("contract-unusable", "spec-contract.json is malformed, or its scope cannot be re-derived from the PLAN", sc.lines);
+  return unusable(`spec-contract.mjs --check-scope exited ${sc.status}`, sc.lines);
+}
+
 /**
  * The gate. `cwd` is the project root the children run in (test paths resolve against it); `base` is the features
  * directory relative to it.
@@ -227,7 +260,12 @@ function decide({ name, base, cwd }) {
       return red("lock-mode-mismatch", `the SPEC is spec_kind: test-infra but the lock is a ${recorded} lock — re-run /pharn-test`);
     }
     const lock = run(AC_TESTS_LOCK, ["--check", name, "--require-red-run", "--allow-bootstrap", ...baseArgs], cwd);
-    return fromLock(lock, "READY bootstrap", "a spec_kind: test-infra SPEC with a bootstrap lock — no test ran before the build (weaker)");
+    return withScope(
+      fromLock(lock, "READY bootstrap", "a spec_kind: test-infra SPEC with a bootstrap lock — no test ran before the build (weaker)"),
+      name,
+      baseArgs,
+      cwd
+    );
   }
   if (mode.status !== 0) return unusable(`check-ac-tests.mjs --spec exited ${mode.status}`, mode.lines);
 
@@ -259,7 +297,7 @@ function decide({ name, base, cwd }) {
       lock.lines
     );
   }
-  return r;
+  return withScope(r, name, baseArgs, cwd);
 }
 
 export function main(argv) {

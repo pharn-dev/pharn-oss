@@ -168,8 +168,9 @@ function pinOf(text) {
 /** AC-TESTS.md's `## Files` as the writes-scope setter scopes them (ac-tests-core.mjs `scopedPath`: `clean`, then
  *  `isConcrete`), de-duplicated and sorted — `{ok, paths}` — or a refusal naming the first entry the setter would not scope.
  *  Until 6.20.5 the lock pinned the RAW entry, so `tests/a.test.js (new)` — GREEN at check-ac-tests and scoped by the
- *  setter as the bare path — made `--write` refuse "… (new) is missing". */
-function scopedFilesOf(text) {
+ *  setter as the bare path — made `--write` refuse "… (new) is missing". Exported (7.37.0) for spec-contract.mjs, whose
+ *  scope lists the same AC test files the lock pins. */
+export function scopedFilesOf(text) {
   const parsed = pathsFromPlanFiles(text);
   if (!parsed.ok || parsed.value.length === 0) return { ok: false, reason: "has no `## Files` entries" };
   const paths = [];

@@ -14,7 +14,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,16 +26,20 @@ import {
   COMPLETED_KEYS,
   CONTRACT_NAME,
   CRITERION_KEYS,
+  GLOB_RE,
   HEX64_RE,
+  MAX_GLOB,
   MAX_STRING,
   OPTIONAL_KEYS,
   PINNED_KEYS,
   SCHEMA,
   SCOPE_KEYS,
+  SETTER,
   SLUG_RE,
   SPEC_KEYS,
   TEST_KEYS,
   completeContract,
+  globError,
   shapeError,
   startContract,
 } from "../../pharn/floor/spec-contract.mjs";
@@ -99,6 +103,13 @@ function writtenContract(kind = null) {
     );
     mkdirSync(join(root, "tests", "ac"), { recursive: true });
     writeFileSync(join(root, UNIT), 'test("AC-1: resets", async () => { await import("../../src/demo.js"); });\n');
+    // 7.37.0: the scope's PLAN (with an exclusion list) and the setter the scope shells, as an install places it
+    writeFileSync(
+      join(fd, "PLAN.md"),
+      "## Files\n\n- `src/demo.js` — x\n- `app/[slug]/page.tsx` — x\n\n### Explicitly not touched\n\n- `docs/**` — x\n"
+    );
+    mkdirSync(join(root, ".claude", "hooks"), { recursive: true });
+    copyFileSync(join(REPO, SETTER), join(root, SETTER));
     assert.equal(startContract(NAME, "pharn/features", root).code, 0, "fixture: --start");
     assert.equal(spawnSync(process.execPath, [LOCK, "--write", NAME], { cwd: root, encoding: "utf8" }).status, 0, "fixture: --write");
     const lockPath = join(fd, "AC-TESTS.lock.json");
@@ -127,13 +138,20 @@ test(
     const validate = new AJV.Ajv({ allErrors: true }).compile(SCHEMA_JSON);
     for (const kind of [null, "quick"]) {
       const c = writtenContract(kind);
-      assert.deepEqual(Object.keys(c).sort(), [...APPROVED_KEYS, ...COMPLETED_KEYS].sort(), `${kind ?? "full"}: a completed contract`);
+      assert.deepEqual(
+        Object.keys(c).sort(),
+        [...APPROVED_KEYS, ...COMPLETED_KEYS, ...OPTIONAL_KEYS].sort(),
+        `${kind ?? "full"}: a completed contract with its scope (CORE-539 AC 4 for the quick world)`
+      );
+      assert.deepEqual(c.scope.forbidden, ["docs/**"]);
+      assert.ok(c.scope.allowed.includes("app/?slug?/page.tsx"), JSON.stringify(c.scope));
       assert.equal(validate(c), true, `${kind ?? "full"}: ${JSON.stringify(validate.errors)}`);
       assert.equal(shapeError(c), null);
-      // the approved part alone (what --start writes) is valid too, and the optional scope is admitted
+      // the approved part alone (what --start writes) is valid too, and so is a contract without its scope (7.36.0)
       const approved = Object.fromEntries(APPROVED_KEYS.map((k) => [k, c[k]]));
       assert.equal(validate(approved), true, JSON.stringify(validate.errors));
-      assert.equal(validate({ ...c, scope: { allowed: ["src/**"], forbidden: [] } }), true, JSON.stringify(validate.errors));
+      const { scope: _scope, ...unscoped } = c;
+      assert.equal(validate(unscoped), true, JSON.stringify(validate.errors));
     }
   }
 );
@@ -158,6 +176,10 @@ test("ajv and the floor validator both reject each mutant", { skip: AJV.skip ?? 
     "an uppercase sha256": (c) => (c.pinned[0].sha256 = "A".repeat(64)),
     "a scope without forbidden": (c) => (c.scope = { allowed: [] }),
     "an empty glob": (c) => (c.scope = { allowed: [""], forbidden: [] }),
+    "a glob pharn-ci rejects (brackets)": (c) => (c.scope.allowed = ["app/[slug]/page.tsx"]),
+    "a glob with a leading slash": (c) => (c.scope.forbidden = ["/etc/x"]),
+    "a glob with ** inside a segment": (c) => (c.scope.forbidden = ["a/**b"]),
+    "a glob over 1024 characters": (c) => (c.scope.forbidden = ["x".repeat(MAX_GLOB + 1)]),
   };
   for (const [what, mutate] of Object.entries(mutants)) {
     const c = JSON.parse(JSON.stringify(base));
@@ -209,8 +231,6 @@ test("schema ↔ floor: the const, the enum, the patterns and the string bound a
     s.properties.spec.properties.path,
     s.properties.tests.items.properties.test,
     s.properties.pinned.items.properties.path,
-    s.properties.scope.properties.allowed.items,
-    s.properties.scope.properties.forbidden.items,
   ]) {
     const d = deref(node);
     assert.equal(d.maxLength, MAX_STRING);
@@ -218,6 +238,19 @@ test("schema ↔ floor: the const, the enum, the patterns and the string bound a
     const re = new RegExp(d.pattern);
     assert.equal(re.test("a\u0000b") || re.test("a\u001fb") || re.test("a\u007fb"), false, "no control character");
     assert.equal(re.test("tests/a b.js::AC-1: é"), true, "the control: an ordinary id passes");
+  }
+  // 7.37.0: scope entries are pharn-ci globs — the schema's `glob` is the floor's GLOB_RE and MAX_GLOB, and agrees with
+  // globError on a sample of each rule (the full production list is pharn/floor/spec-contract.test.mjs's)
+  for (const node of [s.properties.scope.properties.allowed.items, s.properties.scope.properties.forbidden.items]) {
+    assert.equal(deref(node), SCHEMA_JSON.definitions.glob);
+  }
+  const glob = SCHEMA_JSON.definitions.glob;
+  assert.equal(glob.pattern, GLOB_RE.source);
+  assert.equal(glob.maxLength, MAX_GLOB);
+  assert.equal(glob.minLength, 1);
+  const re = new RegExp(glob.pattern);
+  for (const g of ["src/**", "app/?slug?/page.tsx", "/a", "!a", "a/", "a//b", "a/../b", "a\\b", "a/[b]", "a/**b", "a\u0001b"]) {
+    assert.equal(re.test(g), globError(g) === null, g);
   }
   assert.equal(deref(s.properties.criteria.items.properties.id), SCHEMA_JSON.definitions.acId);
   assert.equal(deref(s.properties.tests.items.properties.criterion), SCHEMA_JSON.definitions.acId);
