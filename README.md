@@ -164,7 +164,12 @@ project's gates under your session's permission mode, so when nobody will be wat
 for them (auto mode, or allow rules). In the measured runs, an interactive `claude --permission-mode auto` session on
 Claude Code 2.1.310 launched each stage agent in the background and the loop waited it out (one completed `--quick`
 run, PHARN 7.1.1); a headless `claude -p --permission-mode auto` session ran them in the foreground on 6.73.2, which
-sent `run_in_background: false` (headless under 7.1.1, which sends no such parameter, is not measured).
+sent `run_in_background: false` (7.1.1 sends no such parameter; no full headless loop has run since). In a GitHub
+Actions job on PHARN 7.35.0 and Claude Code 2.1.333, a no-model preflight of the fix workflow measured that the fix
+step's environment holds no `GITHUB_TOKEN` or `GH_TOKEN` and git's config no extraheader (what else the runner holds
+was not probed), that the isolation check reads `ISOLATED` (`env:GITHUB_ACTIONS`), and that
+Claude Code starts headless with `/pharn-loop` loaded. A full headless fix run, its cost and its duration are not
+measured yet (#531; [the record](./.dev/features/headless-fix-e2e/RECORD.md)).
 
 The test stage needs your project's test runner and its per-test results: a `test` script (and a `test:e2e` or
 `e2e` script for end-to-end criteria) whose reporter writes JSON to the path PHARN passes
