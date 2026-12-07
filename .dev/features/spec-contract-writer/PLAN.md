@@ -187,6 +187,10 @@ goes stale (`--check` REDs `spec-not-approved`); the next approval re-runs `--st
 - `.claude/commands/pharn-spec.md` — writes/reads, Step 5 item 4, one claims bullet — product command
 - `.claude/commands/pharn-test.md` — writes/reads, Step 6b, Step B sentence, one claims bullet — product command
 - `.claude/commands/pharn-loop.md` — five `allowed-tools` grants — product command
+- `.claude/commands/pharn-plan.md` — the "Never name this feature's …" item names the contract too (GRILL F1) —
+  product command
+- `pharn/pharn-contracts/ac-tests.md` — the `ac-artifact-in-plan` paragraph names the contract too (GRILL F1) — layer
+  pharn-contracts
 - `pharn/floor/loop-closeout.mjs` — `STAGE_ARTIFACTS` gains `spec-contract.json` after the lock — layer floor
 - `pharn/floor/loop-closeout.test.mjs` — the verbatim list + a staging test — layer floor (test)
 - `pharn/floor/check-regress.mjs` — `PIPELINE_ARTIFACTS` gains it — layer floor
@@ -214,7 +218,7 @@ goes stale (`--check` REDs `spec-not-approved`); the next approval re-runs `--st
 
 - `pharn/LIMITS.md`, `pharn/ARCHITECTURE.md`, `pharn/THREAT-MODEL.md`, `pharn/CONSTITUTION.md`, `pharn/spec-template.md`,
   `.claude/settings.json`, the hooks — human-only; none is needed.
-- `pharn/floor/ac-tests-lock.mjs` and the lock schema (D7); `pharn/pharn-contracts/ac-tests.md`; the quick and fix parts
+- `pharn/floor/ac-tests-lock.mjs` and the lock schema (D7); `ac-tests.md` beyond the one RED paragraph; the quick and fix parts
   (`pharn-ship-quick.md`, `pharn-loop-quick.md`, `pharn-loop-fix.md`) — no delta needed (Discovery).
 - pharn-ci (CORE-473 adopts the schema and adds the reader + fixture, D1).
 
