@@ -1,0 +1,37 @@
+{
+  "note": "Written by kit/collect-evidence.mjs. Counts of replacements per pattern class and output file; the strings themselves are read from the machine at run time and are not recorded.",
+  "placeholders": {
+    "runs-root": "<runs>",
+    "scratch-parent": "<scratch>",
+    "pharn-src": "<pharn-src>",
+    "home": "<home>",
+    "user": "<user>",
+    "host": "<host>",
+    "email": "<email>",
+    "extra": "<redacted>",
+    "account-field": "<redacted>"
+  },
+  "replacements": {
+    "hook-logs.jsonl": {
+      "home": 216,
+      "runs-root": 779
+    },
+    "cited-lines.jsonl": {
+      "runs-root": 65
+    },
+    "runs.json": {}
+  },
+  "extra_strings_supplied": 1,
+  "account_fields_met": [],
+  "withheld": [],
+  "hits_left": 0,
+  "rows": {
+    "hook-logs.jsonl": 120,
+    "cited-lines.jsonl": 124,
+    "recorded_runs": 78
+  },
+  "citations": {
+    "parsed": 164,
+    "distinct_log_and_event_lines": 124
+  }
+}
