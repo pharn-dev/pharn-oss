@@ -33,14 +33,12 @@ import {
   DOC_KEYS,
   EXIT,
   GIT_TIMEOUT_MS,
-  GREEN_TOKENS,
   NOT_COMMITTED_REASONS,
   STAGE_ARTIFACTS,
   addArgs,
   buildStageList,
   closeAndRecord,
   closeLoop,
-  closeoutDocPath,
   recordDoc,
   removeStaleDoc,
   commitArgs,
@@ -51,7 +49,6 @@ import {
   gitRun,
   incidentTrailers,
   isFixRun,
-  isLoopBranchOf,
   knownRisk,
   parseArgs,
   phasePath,
@@ -62,6 +59,7 @@ import {
   undoArgs,
   undoBranch,
 } from "./loop-closeout.mjs";
+import { GREEN_TOKENS, closeoutDocPath, isLoopBranchOf } from "./closeout-names-core.mjs";
 import { commandFamilyText } from "../../.dev/floor/command-family.mjs";
 import { captureSnapshot } from "./pre-run-snapshot.mjs";
 import { closingLine } from "./closeout-core.mjs";

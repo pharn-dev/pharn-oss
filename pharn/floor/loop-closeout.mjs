@@ -105,7 +105,8 @@
 // closing line, before that line is printed. It is the input `loop-publish.mjs` reads: a decision re-derivation cannot
 // run after the close, whose `--close` removes the Stop-guard marker it needs. A write that fails is reported and never
 // changes the exit. Bash-side state outside fix #7 (L19); protect-trusted-paths.cjs denies the write tools
-// pharn/.run/pharn-loop/** (7.3.0).
+// pharn/.run/pharn-loop/** (7.3.0). Since 7.37.1 the document's schema token, its path, the green tokens and the loop
+// branch test live in closeout-names-core.mjs, which this file and both readers import (L35).
 //
 // ================================ BOUNDS (P0) ================================
 // • FLOOR (tested code over floor verdicts): the commit happens only on a green token that agrees with the record's
@@ -146,8 +147,8 @@ import { INCIDENT_ID_RE, specIncident } from "./spec-template-core.mjs";
 import { readAmend } from "./spec-amend.mjs";
 import { knownRiskLine } from "./supervisor-core.mjs";
 import { readSupervision } from "./supervisor.mjs";
-
-export const SCHEMA = "pharn-loop-closeout/1";
+// The document's names (7.37.1, #533): one owner, closeout-names-core.mjs, which its readers import too (L35).
+import { GREEN_TOKENS, SCHEMA, closeoutDocPath, isLoopBranchOf } from "./closeout-names-core.mjs";
 
 /** The exit-code classes, one per outcome class. Anything else (1 included) is a crash. */
 export const EXIT = Object.freeze({ COMMITTED: 0, UNUSABLE: 2, NOT_COMMITTED: 3, OWED: 4, REPAIR: 5 });
@@ -162,9 +163,6 @@ export const NOT_COMMITTED_REASONS = Object.freeze([
   "commit failed",
   "incident unverifiable",
 ]);
-
-/** The green token of each record mode. */
-export const GREEN_TOKENS = Object.freeze({ full: "STOP_GREEN", quick: "STOP_GREEN_QUICK" });
 
 // The record's `decision` vocabulary — check-loop-record.mjs's and check-loop-decision.mjs's own, held equal by a test.
 const DECISION_ENUM = new Set(["STOP_GREEN", "STOP_GREEN_QUICK", "STOP_CAP", "STOP_TERMINAL", "INCONCLUSIVE"]);
@@ -266,19 +264,10 @@ const recordPath = (f) => `pharn/features/${f}/LOOP.md`;
 const specPath = (f) => `pharn/features/${f}/SPEC.md`;
 const lockPath = (f) => `pharn/features/${f}/AC-TESTS.lock.json`;
 export const stageListPath = (f) => `pharn/.run/pharn-loop/${f}/stage.list`;
-/** The kept closing document (7.28.0) — the one input loop-publish.mjs reads. */
-export const closeoutDocPath = (f) => `pharn/.run/pharn-loop/${f}/closeout.json`;
 export const phasePath = (f) => `pharn/.run/pharn-loop/${f}/closeout-phase`;
 
 /** The closed set of phases written to `phasePath` (review R1). */
 export const PHASES = Object.freeze(["branch", "add", "commit", "undo", "committed", "finished"]);
-
-/** The branch a run of `feature` creates (pharn-loop/<name> or pharn-loop/<name>-<n>). */
-export function isLoopBranchOf(feature, branch) {
-  if (typeof branch !== "string") return false;
-  const stem = `pharn-loop/${feature}`;
-  return branch === stem || (branch.startsWith(`${stem}-`) && /^\d+$/.test(branch.slice(stem.length + 1)));
-}
 
 /** Record the step about to run, best effort (a write that fails is reported, never fatal): containment first. */
 function writePhase(feature, phase, log) {

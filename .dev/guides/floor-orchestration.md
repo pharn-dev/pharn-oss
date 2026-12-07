@@ -224,6 +224,9 @@ node pharn/floor/check-loop-decision.mjs <LOOP.md>
 # 7.28.0 (CORE-535): loop-closeout KEEPS its closing document in pharn/.run/pharn-loop/<name>/closeout.json (recordDoc,
 # byte-equal to the closing line, on exit 0/3/4/5), after removing an earlier one once the preflight passes — so a crash
 # leaves none and a refused re-run touches none. It is loop-publish.mjs's one input (below).
+# 7.37.1 (#533 closeout-names-core): the document's schema token, its path (closeoutDocPath), GREEN_TOKENS and
+# isLoopBranchOf live in closeout-names-core.mjs (zero imports), which loop-closeout, loop-publish and fix-workflow
+# import; loop-closeout re-exports none of them, and closeout-names-core.test.mjs scans the floor for a second owner.
 # 7.35.0 (CORE-655, /pharn-loop --fix): a FIX RUN — a witness under pharn/.run/pharn-loop/<name>/ or an `incident:` line
 # in the SPEC (isFixRun; a run with neither spawns nothing new and its bytes are unchanged) — renders RUN-REPORT.md
 # although quick, and before the commit gate runs fixIncident: the decision must be STOP_GREEN_QUICK, then
@@ -245,8 +248,11 @@ node pharn/floor/ship-closeout.mjs --feature <name>
 # pharn-ship}/<name>/active.json present (any age), when refs/heads/<branch> is not the document's commit (`stale`),
 # when the worktree LOOP.md differs from the committed one, or when check-loop-record.mjs is not GREEN. check-loop-
 # decision.mjs is NOT re-run: the close removed the Stop-guard marker it reads (CAP_UNWITNESSED by construction). Then
-# exactly three network spawns, in this order: `gh label list` (a read; doubles as the gh check — a deliberate deviation
-# from the issue's "push + PR only", GATE 1), `git push --porcelain origin <sha>:refs/heads/<branch>` (no force), and
+# exactly three network spawns, in this order: the label read (a read; doubles as the gh check — a deliberate deviation
+# from the issue's "push + PR only", GATE 1; since 7.37.1 `gh api graphql --hostname=<host>` asking
+# repository.label(name: "agent") by exact name with --raw-field values, which replaced `gh label list --search agent
+# --limit 100` and its 100-match cap; `label: null` = absent, any non-zero exit or other shape incl. an `errors` key =
+# gh-failed), `git push --porcelain origin <sha>:refs/heads/<branch>` (no force), and
 # `gh pr create --repo <origin's host/owner/repo> --draft --head <branch> --title "pharn-loop: <name>" --body-file -`
 # (+ `--label agent` only when the repo has it; the body is the committed RUN-REPORT.md on stdin). Never merges, never
 # creates a label, no option drops --draft. Exit 0 published · 2 refused, nothing pushed · 3 push failed · 4 PR failed
