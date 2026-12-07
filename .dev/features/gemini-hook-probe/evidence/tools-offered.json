@@ -1,0 +1,18 @@
+[
+  "update_topic",
+  "list_directory",
+  "read_file",
+  "grep_search",
+  "glob",
+  "replace",
+  "write_file",
+  "web_fetch",
+  "run_shell_command",
+  "list_background_processes",
+  "read_background_output",
+  "google_web_search",
+  "write_todos",
+  "enter_plan_mode",
+  "invoke_agent",
+  "activate_skill"
+]

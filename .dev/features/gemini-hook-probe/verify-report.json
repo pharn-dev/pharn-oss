@@ -1,0 +1,26 @@
+{
+  "feature": "gemini-hook-probe",
+  "gates": {
+    "format:check": 0,
+    "instruction-growth": 0,
+    "lint": 0,
+    "lint:md": 0,
+    "reconcile": 0,
+    "test": 0,
+    "validate": 0
+  },
+  "verdict": "PASS",
+  "failing_gates": [],
+  "gate_run": {
+    "stamp_sha256": "4f806015318bd6120aa6174353ff56ef8337b26fd8c38edddc36eff249028b7a",
+    "source": "explicit",
+    "fingerprint": {
+      "algo": "worktree-fingerprint/3+sha256",
+      "final": "6155bae5cb89dddd7c60c944561a4cd1820d477141230a52733772cb2b599f4e"
+    }
+  },
+  "verifiers": {
+    "registered": 0,
+    "findings": []
+  }
+}
