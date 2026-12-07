@@ -167,7 +167,13 @@ node pharn/floor/check-ac-types.mjs <name> --timeout-ms <N>
 # before read as that child's RED (S13 in the loop); and (6.21.1) a child reporting that a checker IT shells crashed —
 # exit 2 with `UNUSABLE child-crashed — …` first (check-plan-spec-agree under check-ac-tests, check-spec-approved under
 # ac-tests-lock; one rule, pharn/floor/shelled-verdict-core.mjs). A crash one level further down is still read by its
-# parent as its own RED (bound in the contract). Contract: pharn/pharn-contracts/ac-tests.md, "The test-stage gate".
+# parent as its own RED (bound in the contract). (7.37.0, CORE-539) After either READY reading the gate shells
+# `spec-contract.mjs --check-scope <name>` and maps it in fromScopeCheck (exported, tested in-process): 0 or 3 (no
+# contract, or no scope) → the READY stands; 1 with a RED line → contract-scope-changed (the PLAN's lists differ from,
+# or no longer derive, the pinned scope); 2 → contract-unusable; 1 without a RED line or any other code → unusable.
+# Cost: one more node spawn per gate, plus the setter once or twice when the contract carries a scope (a few hundred
+# ms per loop iteration through check-loop-fresh check I). Deleting the contract or its scope reads as pre-7.37.0.
+# Contract: pharn/pharn-contracts/ac-tests.md, "The test-stage gate".
 node pharn/floor/check-test-stage.mjs <name> [--base <features-dir>] [--require-test-first]
 ```
 
@@ -243,7 +249,7 @@ node pharn/floor/check-verify.mjs --stamp <stamp.json> --feature <name> --ac-gat
 # from the pinned SPEC alone, replacing any earlier contract. /pharn-test Step 6b runs --complete after the red run is
 # recorded: it re-derives the approved part and REFUSES (approved-part-changed, nothing written) when the file's part
 # differs, then adds tests [{criterion, test}] from red_run.acs and pinned [{path, sha256}] = the lock's files, read
-# from a lock checkLock finds clean with requireRedRun; a bootstrap lock → exit 3 (approved part only); no contract on
+# from a lock checkLock finds clean with requireRedRun (a bootstrap lock: see THE SCOPE below); no contract on
 # disk (a SPEC pinned before 7.36.0) → the approved part is written too, with a NOTE. --check re-derives both and
 # compares (RED kinds in the module header); no contract → exit 3. Canonical bytes: sorted keys, JSON.stringify(v,
 # null, 2), one trailing LF. The schema's tool-neutral half is spec-contract.v1.schema.json (draft-07);
@@ -252,7 +258,15 @@ node pharn/floor/check-verify.mjs --stamp <stamp.json> --feature <name> --ac-gat
 # CLASSIFIED like the lock: PIPELINE_ARTIFACTS (regress-exempt), reconcile `pre_anchor_artifacts` (NOT exempt), the
 # fingerprint INCLUDES it, loop-closeout STAGE_ARTIFACTS stages it, and check-ac-tests.mjs ownArtifacts REDs a PLAN
 # naming it (ac-artifact-in-plan; CONTRACT_NAME is a literal, parity-tested). The lock itself does not change (D7).
-# BOUNDS: agreement, not provenance (LIMITS §9) — the SPEC, lock and contract are all writable; approval.by never names
-# a person; no PHARN gate reads it; a Bash write reaches it (LIMITS §6). Contract: pharn/pharn-contracts/spec-contract.md.
-node pharn/floor/spec-contract.mjs (--start | --complete | --check) <name> [--base <features-dir>]
+# THE SCOPE (7.37.0, CORE-539): --complete also writes scope {allowed, forbidden} in pharn-ci glob syntax — allowed =
+# the PLAN's and AC-TESTS.md's `## Files` (each first put through the setter's own --check, shelled from the root) plus
+# <features-dir>/<name>/**; forbidden = the PLAN's `### Explicitly not touched` items, read by pathsFromPlanFiles over a
+# synthetic copy whose line numbers are the PLAN's. A bootstrap lock now writes the approved part + scope, exit 0 (was
+# exit 3, nothing written). --scope (read-only, /pharn-plan Step 4b) and --check-scope (read-only, shelled by
+# check-test-stage.mjs) are new. RED kinds: plan-scope-refused, exclusions-unusable, scope-unexpressible,
+# scope-symlink, scope-changed. The glob rule (globError / GLOB_RE, bound to the schema's `glob`) models pharn-ci
+# e1c0cf4d; the drift check and the SC03 fixture are pharn-ci CORE-476's.
+# BOUNDS: agreement, not provenance (LIMITS §9) — the SPEC, lock, PLAN and contract are all writable; approval.by never
+# names a person; a Bash write reaches it (LIMITS §6). Contract: pharn/pharn-contracts/spec-contract.md.
+node pharn/floor/spec-contract.mjs (--start | --complete | --check | --scope | --check-scope) <name> [--base <features-dir>]
 ```

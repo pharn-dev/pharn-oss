@@ -6,24 +6,36 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   APPROVED_KEYS,
   CONTRACT_NAME,
+  GLOB_RE,
+  MAX_GLOB,
   SCHEMA,
+  SCOPE_REDS,
+  SETTER,
   approvedPart,
   canonicalBytes,
   checkContract,
+  checkScopeContract,
   cleanString,
   completeContract,
+  exclusionsOf,
+  globError,
   main,
+  runSetter,
+  scopeContract,
+  scopeDiff,
+  scopePart,
   shapeError,
   shown,
   specApproval,
   startContract,
+  toGlob,
 } from "./spec-contract.mjs";
 import { filesDigest } from "./ac-tests-lock.mjs";
 
@@ -101,13 +113,42 @@ function recordRedRun(root) {
   writeFileSync(lockPath(root), JSON.stringify(lock, null, 2));
 }
 
-/** A complete test-first world: SPEC, mapping, the test file, and a lock with a recorded red run. `pinAs` writes the
- *  mapping (and so the lock) against another spec pin. No contract yet. */
+/** The PLAN: its `## Files` and, unless `excluded` is null, a `### Explicitly not touched` subsection. */
+const planText = (files = ["src/demo.js", "app/[slug]/page.tsx"], excluded = ["docs/**", "vendor/"]) =>
+  [
+    "---",
+    `spec_id: ${NAME}`,
+    "applied_lessons: none",
+    "---",
+    "",
+    "## Files",
+    "",
+    ...files.map((f) => `- \`${f}\` — x`),
+    "",
+    ...(excluded === null ? [] : ["### Explicitly not touched", "", ...excluded.map((f) => `- \`${f}\` — kept`), ""]),
+    "## Contracts satisfied",
+    "",
+    "- none",
+    "",
+  ].join("\n");
+const planPath = (root) => join(fd(root), "PLAN.md");
+const writePlan = (root, text) => writeFileSync(planPath(root), text);
+
+/** The writes-scope setter, copied under the root as an install places it (the scope shells it from there). */
+function withSetter(root) {
+  mkdirSync(join(root, ".claude", "hooks"), { recursive: true });
+  cpSync(join(REPO, SETTER), join(root, SETTER));
+}
+
+/** A complete test-first world: SPEC, PLAN, mapping, the test file, the setter, and a lock with a recorded red run.
+ *  `pinAs` writes the mapping (and so the lock) against another spec pin. No contract yet. */
 function world(opts = {}) {
   const root = mkdtempSync(join(tmpdir(), "scw-"));
   mkdirSync(fd(root), { recursive: true });
   const spec = specText(opts);
   writeFileSync(join(fd(root), "SPEC.md"), spec);
+  writePlan(root, planText());
+  withSetter(root);
   writeFileSync(join(fd(root), "AC-TESTS.md"), acTests(opts.pinAs ?? pinOf(spec)));
   mkdirSync(join(root, "tests", "ac"), { recursive: true });
   writeFileSync(join(root, UNIT), 'test("AC-1: resets", async () => { await import("../../src/demo.js"); });\n');
@@ -115,11 +156,13 @@ function world(opts = {}) {
   recordRedRun(root);
   return root;
 }
-/** A bootstrap world: a `spec_kind: test-infra` SPEC and its bootstrap lock. */
+/** A bootstrap world: a `spec_kind: test-infra` SPEC, its PLAN, the setter, and its bootstrap lock (no AC-TESTS.md). */
 function bootstrapWorld() {
   const root = mkdtempSync(join(tmpdir(), "scw-boot-"));
   mkdirSync(fd(root), { recursive: true });
   writeFileSync(join(fd(root), "SPEC.md"), specText({ kind: "test-infra" }));
+  writePlan(root, planText(["test/setup.js"], null));
+  withSetter(root);
   assert.equal(lockCli(root, ["--write-bootstrap", NAME]).status, 0, "fixture: --write-bootstrap");
   return root;
 }
@@ -284,7 +327,7 @@ test("--complete adds tests and pinned from the lock; its approved subset byte-e
     const started = readJson(contractPath(root));
     const r = complete(root);
     assert.equal(r.code, 0, JSON.stringify(r));
-    assert.match(r.lines.at(-1), /^WROTE — .*: 1 criteria, 1 test\(s\), 1 pinned file\(s\)$/);
+    assert.match(r.lines.at(-1), /^WROTE — .*: 1 criteria, 1 test\(s\), 1 pinned file\(s\), scope 4 allowed, 2 forbidden$/);
     const raw = readFileSync(contractPath(root), "utf8");
     const c = JSON.parse(raw);
     assert.equal(raw, canonicalBytes(c));
@@ -327,15 +370,19 @@ test("--complete: a malformed contract on disk is UNUSABLE contract-malformed, e
   });
 });
 
-test("--complete over a BOOTSTRAP lock is NOT-APPLICABLE (exit 3): the contract keeps its approved part only", () => {
+test("--complete over a BOOTSTRAP lock (changed in 7.37.0, was exit 3 and nothing written): the approved part and the scope, exit 0", () => {
   withWorld(bootstrapWorld, (root) => {
     assert.equal(start(root).code, 0);
-    const before = readFileSync(contractPath(root), "utf8");
-    const r = complete(root);
-    assert.equal(r.code, 3, JSON.stringify(r));
-    assert.match(r.lines[0], /BOOTSTRAP lock/);
-    assert.equal(readFileSync(contractPath(root), "utf8"), before);
+    const started = readJson(contractPath(root));
     assert.equal(check(root).code, 0, "an approved-only contract over a bootstrap lock checks GREEN");
+    const r = complete(root);
+    assert.equal(r.code, 0, JSON.stringify(r));
+    assert.match(r.lines[0], /^NOTE — .*BOOTSTRAP lock: no test was pinned/);
+    assert.match(r.lines.at(-1), /^WROTE — .*: 1 criteria, no tests \(bootstrap\), scope 2 allowed, 0 forbidden$/);
+    const c = readJson(contractPath(root));
+    assert.deepEqual(c, { ...started, scope: { allowed: ["pharn/features/demo/**", "test/setup.js"], forbidden: [] } });
+    assert.equal(shapeError(c), null);
+    assert.equal(check(root).code, 0, "the bootstrap contract with its scope checks GREEN");
   });
 });
 
@@ -403,13 +450,16 @@ test("--check GREEN over a completed contract and over an approved-only one; no 
   withWorld(completed, (root) => {
     const r = check(root);
     assert.equal(r.code, 0, JSON.stringify(r));
-    assert.match(r.lines[0], /^GREEN — .*1 test\(s\) and 1 pinned file\(s\) match the lock\. NOTE \(P0\)/);
+    assert.match(
+      r.lines[0],
+      /^GREEN — .*1 test\(s\) and 1 pinned file\(s\) match the lock; the scope \(4 allowed, 2 forbidden\) matches the PLAN\. NOTE \(P0\)/
+    );
   });
   withWorld(specOnly, (root) => {
     assert.equal(check(root).code, 3);
     assert.match(check(root).lines[0], /^NOT-APPLICABLE — no-contract: /);
     assert.equal(start(root).code, 0);
-    assert.match(check(root).lines[0], /the approved part only/);
+    assert.match(check(root).lines[0], /the approved part only; no scope \(written before 7\.37\.0\)/);
   });
 });
 
@@ -507,6 +557,350 @@ test("a quick world (`spec_kind: quick`) writes and checks a complete contract t
   );
 });
 
+// ── the scope (7.37.0, CORE-539) ─────────────────────────────────────────────────────────────────────────────────
+
+const ACCEPT_SETTER = () => ({ status: 0, stderr: "", error: null });
+const scope = (root, setter) => scopePart(NAME, BASE, root, setter);
+/** Every RED result carries a `RED — ` line — what check-test-stage.mjs's crash rule reads (exit 1 without one = crash). */
+function expectScopeRed(r, kind) {
+  assert.equal(r.ok, false, JSON.stringify(r));
+  assert.equal(r.code, 1, JSON.stringify(r));
+  assert.ok(
+    r.lines.every((l) => l.startsWith("RED — ")),
+    JSON.stringify(r.lines)
+  );
+  assert.ok(
+    r.lines.some((l) => l.startsWith(`RED — ${kind}: `)),
+    `${kind} expected: ${JSON.stringify(r.lines)}`
+  );
+  assert.ok(SCOPE_REDS.includes(kind));
+}
+
+test("--complete writes the scope: allowed = the plan's files ∪ the AC test file ∪ the feature dir; forbidden = the exclusions (CORE-539 AC 1)", () => {
+  withWorld(world, (root) => {
+    assert.equal(complete(root).code, 0);
+    const c = readJson(contractPath(root));
+    assert.deepEqual(c.scope, {
+      allowed: ["app/?slug?/page.tsx", "pharn/features/demo/**", "src/demo.js", UNIT],
+      forbidden: ["docs/**", "vendor/**"],
+    });
+    for (const g of [...c.scope.allowed, ...c.scope.forbidden]) assert.equal(globError(g), null, g);
+    const raw = readFileSync(contractPath(root), "utf8");
+    assert.equal(complete(root).code, 0);
+    assert.equal(readFileSync(contractPath(root), "utf8"), raw, "two runs over the same inputs write the same bytes");
+  });
+});
+
+test("CORE-539 AC 4 — a quick world carries the lists the same way", () => {
+  withWorld(
+    () => world({ kind: "quick" }),
+    (root) => {
+      assert.equal(complete(root).code, 0);
+      assert.deepEqual(readJson(contractPath(root)).scope.forbidden, ["docs/**", "vendor/**"]);
+      assert.equal(check(root).code, 0);
+    }
+  );
+});
+
+test("--check RED scope-changed: the PLAN's lists moved after /pharn-test, or the contract's scope was edited", () => {
+  withWorld(completed, (root) => {
+    writePlan(root, planText(["src/demo.js", "src/new.js"]));
+    const r = check(root);
+    expectRed(r, "scope-changed");
+    assert.ok(
+      r.lines.some((l) =>
+        /scope\.allowed — the PLAN now yields "src\/new\.js", which the contract lacks; the contract lists "app\/\?slug\?\/page\.tsx"/.test(
+          l
+        )
+      )
+    );
+  });
+  withWorld(completed, (root) => {
+    editContract(root, (c) => (c.scope.forbidden = ["docs/**"]));
+    const r = check(root);
+    expectRed(r, "scope-changed");
+    assert.ok(r.lines.some((l) => /scope\.forbidden — the PLAN now yields "vendor\/\*\*", which the contract lacks$/.test(l)));
+  });
+  withWorld(completed, (root) => {
+    // the PLAN no longer derives a scope at all: that RED is reported under its own kind
+    writePlan(root, planText(["src/demo.js"], ["docs/<x>"]));
+    expectRed(check(root), "exclusions-unusable");
+  });
+  withWorld(completed, (root) => {
+    unlinkSync(join(root, SETTER));
+    const r = check(root);
+    assert.equal(r.code, 2);
+    assert.match(r.lines[0], /^UNUSABLE — no-setter: /);
+  });
+});
+
+test("--check-scope: NOT-APPLICABLE without a contract or a scope; GREEN when equal; RED naming the difference; UNUSABLE on a malformed contract", () => {
+  withWorld(world, (root) => {
+    const none = checkScopeContract(NAME, BASE, root);
+    assert.equal(none.code, 3);
+    assert.match(none.lines[0], /^NOT-APPLICABLE — no-contract: /);
+    assert.equal(start(root).code, 0);
+    const unscoped = checkScopeContract(NAME, BASE, root);
+    assert.equal(unscoped.code, 3);
+    assert.match(unscoped.lines[0], /^NOT-APPLICABLE — no-scope: .*written before 7\.37\.0/);
+    assert.equal(complete(root).code, 0);
+    const ok = checkScopeContract(NAME, BASE, root);
+    assert.equal(ok.code, 0, JSON.stringify(ok));
+    assert.match(ok.lines[0], /^GREEN — .*the scope \(4 allowed, 2 forbidden\) matches the PLAN and AC-TESTS\.md$/);
+    writePlan(root, planText(["src/demo.js"]));
+    const moved = checkScopeContract(NAME, BASE, root);
+    assert.equal(moved.code, 1);
+    assert.match(
+      moved.lines[0],
+      /^RED — scope-changed: scope\.allowed — the contract lists "app\/\?slug\?\/page\.tsx", which the PLAN no longer yields$/
+    );
+    assert.match(
+      moved.lines.at(-1),
+      /^RED — the PLAN's lists differ from, or no longer derive, the scope .* re-run \/pharn-test after a deliberate re-plan$/
+    );
+    writePlan(root, planText(["src/demo.js"], ["a\\b"]));
+    const underived = checkScopeContract(NAME, BASE, root);
+    assert.equal(underived.code, 1);
+    assert.match(underived.lines[0], /^RED — exclusions-unusable: /);
+    unlinkSync(join(root, SETTER));
+    assert.equal(checkScopeContract(NAME, BASE, root).code, 2, "a scope that cannot be re-derived is UNUSABLE");
+    writeFileSync(contractPath(root), "{");
+    const bad = checkScopeContract(NAME, BASE, root);
+    assert.equal(bad.code, 2);
+    assert.match(bad.lines[0], /^UNUSABLE — contract-malformed: /);
+  });
+});
+
+test("--scope (/pharn-plan Step 4b): counts on a clean PLAN, RED on a split exclusion list, 3 on a legacy SPEC, 2 when unreadable", () => {
+  withWorld(world, (root) => {
+    const ok = scopeContract(NAME, BASE, root);
+    assert.equal(ok.code, 0, JSON.stringify(ok));
+    assert.match(
+      ok.lines[0],
+      /^SCOPE — pharn\/features\/demo: 4 allowed, 2 forbidden glob\(s\); \/pharn-test writes them into spec-contract\.json$/
+    );
+    assert.throws(() => readFileSync(contractPath(root)), /ENOENT/, "--scope writes nothing");
+    writePlan(
+      root,
+      `${planText(["src/demo.js"], ["docs/**"])}`.replace("- `docs/**` — kept", "- `docs/**` — kept\nAnd also:\n- `vendor/**` — kept")
+    );
+    const split = scopeContract(NAME, BASE, root);
+    assert.equal(split.code, 1);
+    assert.ok(
+      split.lines.some((l) => /exclusions-unusable: .*interrupts the path list/.test(l)),
+      JSON.stringify(split.lines)
+    );
+    assert.ok(
+      split.lines.some((l) => /line \d+ reads "And also:"/.test(l)),
+      "the refusal quotes the offending line"
+    );
+    unlinkSync(planPath(root));
+    assert.equal(scopeContract(NAME, BASE, root).code, 2);
+  });
+  withWorld(
+    () => specOnly({ legacy: true }),
+    (root) => {
+      const r = scopeContract(NAME, BASE, root);
+      assert.equal(r.code, 3);
+      assert.match(r.lines[0], /^NOT-APPLICABLE — .*legacy SPEC/);
+    }
+  );
+  withWorld(specOnly, (root) => {
+    unlinkSync(join(fd(root), "SPEC.md"));
+    assert.equal(scopeContract(NAME, BASE, root).code, 2);
+  });
+});
+
+test("scope RED plan-scope-refused: the setter's own --check refuses the PLAN (its message quoted) or AC-TESTS.md", () => {
+  withWorld(world, (root) => {
+    writePlan(root, planText(["src/demo.js", "../escape.js"]));
+    const r = scope(root);
+    expectScopeRed(r, "plan-scope-refused");
+    assert.match(
+      r.lines[0],
+      /PLAN\.md: the writes-scope setter's --check refuses it \(exit 1\): "set-writes-scope: .*" — fix its `## Files` until `node \.claude\/hooks\/set-writes-scope\.cjs --check --from-plan pharn\/features\/demo\/PLAN\.md` exits 0$/
+    );
+    // a refusal with nothing on stderr, and AC-TESTS.md refused while the PLAN passes
+    writePlan(root, planText());
+    const quiet = scope(root, (_root, file) => (file.endsWith("AC-TESTS.md") ? { status: 1, stderr: "", error: null } : ACCEPT_SETTER()));
+    expectScopeRed(quiet, "plan-scope-refused");
+    assert.match(quiet.lines[0], /AC-TESTS\.md: the writes-scope setter's --check refuses it \(exit 1\) — fix/);
+  });
+});
+
+test("scope: the readers behind the setter fail closed when the setter (stubbed) accepts what they refuse", () => {
+  withWorld(world, (root) => {
+    writePlan(root, "## Files\n\n- `a.js`\nprose\n- `b.js`\n");
+    expectScopeRed(scope(root, ACCEPT_SETTER), "plan-scope-refused");
+    writePlan(root, planText(["src/*.js"]));
+    assert.match(scope(root, ACCEPT_SETTER).lines[0], /a placeholder or a glob$/);
+    writePlan(root, planText());
+    writeFileSync(join(fd(root), "AC-TESTS.md"), "## Files\n\n- `tests/<x>.js`\n");
+    assert.match(scope(root, ACCEPT_SETTER).lines[0], /AC-TESTS\.md has a `## Files` entry .* placeholder or glob/);
+  });
+});
+
+test("scope RED scope-unexpressible (an allowed path, or the feature dir, pharn-ci cannot say) and scope-symlink (a link, dangling too)", () => {
+  withWorld(world, (root) => {
+    writePlan(root, planText(["src/./demo.js"]));
+    const r = scope(root, ACCEPT_SETTER);
+    expectScopeRed(r, "scope-unexpressible");
+    assert.match(r.lines[0], /"src\/\.\/demo\.js" cannot be written as a pharn-ci glob: it has a `\.` or `\.\.` segment$/);
+  });
+  withWorld(
+    () => {
+      const root = specOnly({ base: "feats/./x" });
+      writeFileSync(join(fd(root, "feats/./x"), "PLAN.md"), planText(["src/demo.js"], null));
+      withSetter(root);
+      return root;
+    },
+    (root) => {
+      const r = scopePart(NAME, "feats/./x", root, ACCEPT_SETTER);
+      expectScopeRed(r, "scope-unexpressible");
+      assert.match(r.lines[0], /the feature directory "feats\/\.\/x\/demo" cannot be written/);
+    }
+  );
+  withWorld(world, (root) => {
+    mkdirSync(join(root, "real"));
+    symlinkSync(join(root, "real"), join(root, "src"));
+    symlinkSync(join(root, "nowhere"), join(root, "gone"));
+    writePlan(root, planText(["src/demo.js", "gone/x.js"]));
+    const r = scope(root, ACCEPT_SETTER);
+    expectScopeRed(r, "scope-symlink");
+    assert.ok(
+      r.lines.some((l) => /"src\/demo\.js" passes through the symlink "src"/.test(l)),
+      JSON.stringify(r.lines)
+    );
+    assert.ok(
+      r.lines.some((l) => /"gone\/x\.js" passes through the symlink "gone"/.test(l)),
+      "a dangling link is a link (L54)"
+    );
+  });
+});
+
+test("scope UNUSABLE (code 2): no PLAN, an unreadable AC-TESTS.md, no setter, a setter that cannot run, a component that cannot be inspected", () => {
+  withWorld(world, (root) => {
+    const cases = [
+      [() => unlinkSync(planPath(root)), /PLAN\.md is not readable: ENOENT/],
+      [() => (unlinkSync(join(fd(root), "AC-TESTS.md")), mkdirSync(join(fd(root), "AC-TESTS.md"))), /AC-TESTS\.md is not readable: EISDIR/],
+    ];
+    for (const [mutate, want] of cases) {
+      mutate();
+      const r = scope(root);
+      assert.equal(r.code, 2, JSON.stringify(r));
+      assert.match(r.lines[0], want);
+      writePlan(root, planText());
+    }
+  });
+  withWorld(world, (root) => {
+    const err = scope(root, () => ({ status: null, stderr: "", error: "ENOENT" }));
+    assert.equal(err.code, 2);
+    assert.match(err.lines[0], /^UNUSABLE — the writes-scope setter could not be run on .*PLAN\.md \(ENOENT\)$/);
+    mkdirSync(join(root, "src")); // an existing parent, so the walk reaches the over-long component
+    writePlan(root, planText([`src/${"n".repeat(300)}/x.js`]));
+    const deep = scope(root, ACCEPT_SETTER);
+    assert.equal(deep.code, 2, JSON.stringify(deep));
+    assert.match(deep.lines[0], /^UNUSABLE — a component of .* cannot be inspected \(src\/n+: ENAMETOOLONG\)$/);
+    unlinkSync(join(root, SETTER));
+    assert.match(scope(root).lines[0], /^UNUSABLE — no-setter: /);
+  });
+});
+
+test("runSetter reads the spawn: exit code and stderr; a spawn error or a kill is `error`", () => {
+  assert.deepEqual(
+    runSetter("/r", "p", () => ({ status: 1, stderr: "x", signal: null })),
+    { status: 1, stderr: "x", error: null }
+  );
+  assert.deepEqual(
+    runSetter("/r", "p", () => ({ status: 0, signal: null })),
+    { status: 0, stderr: "", error: null }
+  );
+  assert.equal(runSetter("/r", "p", () => ({ error: { code: "ENOENT" } })).error, "ENOENT");
+  assert.equal(runSetter("/r", "p", () => ({ error: { message: "boom" } })).error, "boom");
+  assert.equal(runSetter("/r", "p", () => ({ status: null, signal: "SIGTERM" })).error, "SIGTERM");
+  assert.equal(runSetter("/r", "p", () => ({ status: null, signal: null })).error, "killed");
+});
+
+test("exclusionsOf: absent → []; the heading in any case; line numbers are the PLAN's; each refusal names the item or line", () => {
+  assert.deepEqual(exclusionsOf("## Files\n\n- `a`\n"), { ok: true, value: [] });
+  assert.deepEqual(exclusionsOf("## Files\n\n- `a`\n\n### explicitly NOT touched (and why)\n\n- `./b/` — x\n- `!c` — y\n- `b/**`\n"), {
+    ok: true,
+    value: ["?c", "b/**"],
+  });
+  const two = exclusionsOf("### Explicitly not touched\n\n- `a`\n\n### Explicitly not touched\n\n- `b`\n");
+  assert.equal(two.ok, false);
+  assert.match(two.reasons[0], /more than one `### Explicitly not touched` heading \(lines 1 and 5\)/);
+  const split = exclusionsOf("# T\n\n## Files\n\n- `x`\n\n### Explicitly not touched\n\n- `a`\nprose here\n- `b`\n");
+  assert.equal(split.ok, false);
+  assert.match(split.reasons[0], /line 10 under `### Explicitly not touched` interrupts the path list .* \(line 11\)/);
+  assert.deepEqual(split.reasons.slice(1), ['line 10 reads "prose here"', 'line 11 reads "- `b`"']);
+  const bad = exclusionsOf("### Explicitly not touched\n\n- `<path>`\n- `a\\b`\n- `x/**y`\n");
+  assert.equal(bad.ok, false);
+  assert.deepEqual(bad.reasons, [
+    'the excluded item "<path>" is a placeholder — name the path, or a glob (`*`, `**`, `?`)',
+    'the excluded item "a\\\\b" cannot be written as a pharn-ci glob: it holds a backslash, which pharn-ci\'s glob syntax cannot say',
+    'the excluded item "x/**y" cannot be written as a pharn-ci glob: it uses `**` inside a segment (pharn-ci allows it only as a whole segment)',
+  ]);
+  // a fence indented four or more columns before the heading: the two readings disagree, so it refuses
+  const fenced = exclusionsOf("- item\n\n    ```\n### Explicitly not touched\n    ```\n\n- `a`\n");
+  assert.equal(fenced.ok, false);
+  assert.match(fenced.reasons[0], /reads differently depending on whether a code fence sits inside a list item/);
+  // a heading inside a fence or a comment is not the subsection
+  assert.deepEqual(exclusionsOf("```\n### Explicitly not touched\n- `a`\n```\n<!--\n### Explicitly not touched\n-->\n"), {
+    ok: true,
+    value: [],
+  });
+});
+
+// The glob production list (L67): each rule of pharn-ci's subset (e1c0cf4d, `parseExcludePattern`) as a rejected case,
+// and accepted forms beside them. globError and GLOB_RE (the schema's pattern) must agree on every one.
+const GLOB_REJECTED = [
+  ["", /empty/],
+  ["/abs/x", /starts with `\/`/],
+  ["!neg", /starts with `!`/],
+  ["dir/", /ends with `\/`/],
+  ["a//b", /`\/\/`/],
+  ["a/../b", /`\.` or `\.\.` segment/],
+  ["..", /`\.` or `\.\.` segment/],
+  ["./a", /`\.` or `\.\.` segment/],
+  ["a\\b", /backslash/],
+  ["a/{b,c}", /bracket or a brace/],
+  ["a/[ab]", /bracket or a brace/],
+  ["a/**b", /`\*\*` inside a segment/],
+  ["***", /`\*\*` inside a segment/],
+  ["a\u0007b", /control character/],
+  ["a\u007fb", /control character/],
+];
+const GLOB_ACCEPTED = ["src/**", "**", "*", "**/x.js", "a/*/b?.ts", ".github/x", "a/.b", "a/..b", "é/ü.js", "x".repeat(MAX_GLOB)];
+
+test("globError ↔ GLOB_RE over pharn-ci's production list; toGlob turns the unsayable characters into `?`", () => {
+  for (const [g, why] of GLOB_REJECTED) {
+    assert.match(String(globError(g)), why, JSON.stringify(g));
+    assert.equal(GLOB_RE.test(g), false, `GLOB_RE accepted ${JSON.stringify(g)}`);
+  }
+  for (const g of GLOB_ACCEPTED) {
+    assert.equal(globError(g), null, g);
+    assert.equal(GLOB_RE.test(g), true, g);
+  }
+  assert.match(globError("x".repeat(MAX_GLOB + 1)), /longer than 1024/);
+  assert.match(globError(7), /empty/);
+  assert.equal(toGlob("./app/[slug]/{a}.tsx"), "app/?slug?/?a?.tsx");
+  assert.equal(toGlob("././a//b///c/"), "a/b/c/**");
+  assert.equal(toGlob("!x"), "?x");
+  assert.equal(toGlob("plain/path.js"), "plain/path.js");
+});
+
+test("scopeDiff names each side per list, bounded to 20 paths with a count", () => {
+  const have = { allowed: ["a"], forbidden: ["f"] };
+  assert.deepEqual(scopeDiff(have, have), []);
+  const many = Array.from({ length: 25 }, (_, i) => `p${String(i).padStart(2, "0")}`);
+  const [line] = scopeDiff(have, { allowed: ["a", ...many], forbidden: ["f"] });
+  assert.match(line, /^scope-changed: scope\.allowed — the PLAN now yields "p00", .*"p19" and 5 more, which the contract lacks$/);
+  assert.deepEqual(scopeDiff(have, { allowed: ["a"], forbidden: [] }), [
+    'scope-changed: scope.forbidden — the contract lists "f", which the PLAN no longer yields',
+  ]);
+});
+
 // ── the closed shape, canonical bytes, shown() ───────────────────────────────────────────────────────────────────
 
 const GOOD = () => ({
@@ -553,8 +947,11 @@ test("shapeError: the well-formed contract (with the optional scope) passes; eve
     [(c) => (c.pinned[0].sha256 = "B".repeat(64)), /a pinned entry is not exactly/],
     [(c) => c.pinned.reverse(), /pinned is not unique and sorted/],
     [(c) => (c.scope = { allowed: [] }), /scope is not exactly/],
-    [(c) => (c.scope.forbidden = ["a", "a"]), /scope\.forbidden is not an array of unique clean globs/],
-    [(c) => (c.scope.allowed = [""]), /scope\.allowed is not an array/],
+    [(c) => (c.scope.forbidden = ["a", "a"]), /scope\.forbidden is not a sorted array of unique pharn-ci globs/],
+    [(c) => (c.scope.allowed = [""]), /scope\.allowed is not a sorted array/],
+    [(c) => (c.scope.allowed = ["src/**", "a/**"]), /scope\.allowed is not a sorted array/],
+    [(c) => (c.scope.allowed = ["app/[slug]/x"]), /scope\.allowed is not a sorted array of unique pharn-ci globs/],
+    [(c) => (c.scope.forbidden = "docs/**"), /scope\.forbidden is not a sorted array/],
   ];
   for (const [mutate, want] of mutants) {
     const c = GOOD();
@@ -666,4 +1063,24 @@ test("/pharn-spec runs --start after re-scoping to the contract; /pharn-test run
     tst.indexOf("node pharn/floor/ac-tests-lock.mjs --check <name> --require-red-run") < tst.indexOf(completeLine),
     "after the red-run check"
   );
+  // 7.37.0: Step B (bootstrap) completes the contract too — the same three lines, after its bootstrap lock check
+  const stepB = tst.slice(tst.indexOf("## Step B"), tst.indexOf("## What you may claim"));
+  const bootCheck = stepB.indexOf("node pharn/floor/ac-tests-lock.mjs --check <name> --require-red-run --allow-bootstrap");
+  assert.ok(bootCheck !== -1, "Step B checks its bootstrap lock");
+  assert.ok(bootCheck < stepB.indexOf(tSetter), "Step B re-scopes to the contract after the lock check");
+  assert.ok(
+    stepB.indexOf(tSetter) < stepB.indexOf(completeLine) && stepB.indexOf(completeLine) < stepB.indexOf(checkLine),
+    "Step B: --complete, then --check"
+  );
+  assert.ok(!stepB.includes("No contract step"), "the pre-7.37.0 sentence is gone");
+});
+
+test("/pharn-plan Step 4b runs --scope after the setter's --check, and states the exclusion-list rule", () => {
+  const plan = readFileSync(join(REPO, ".claude", "commands", "pharn-plan.md"), "utf8");
+  const step = plan.slice(plan.indexOf("## Step 4b"), plan.indexOf("## Step 4c"));
+  const setterCheck = "node .claude/hooks/set-writes-scope.cjs --check --from-plan pharn/features/<name>/PLAN.md";
+  const scopeLine = "node pharn/floor/spec-contract.mjs --scope <name>";
+  assert.ok(step.includes(setterCheck) && step.indexOf(setterCheck) < step.indexOf(scopeLine), "--scope follows the setter's --check");
+  assert.match(plan, /The `### Explicitly not touched` list is read with the same grammar/);
+  assert.match(plan, /^ {4}"pharn\/floor\/spec-contract\.mjs",$/m, "reads: names the module");
 });

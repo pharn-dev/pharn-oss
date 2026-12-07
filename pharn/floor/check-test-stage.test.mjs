@@ -10,7 +10,7 @@ import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, u
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { READY_TOKENS, TEST_STAGE_REASONS, evaluateTestStage } from "./check-test-stage.mjs";
+import { READY_TOKENS, TEST_STAGE_REASONS, evaluateTestStage, fromScopeCheck } from "./check-test-stage.mjs";
 import { filesDigest } from "./ac-tests-lock.mjs";
 import { buildStageList } from "./loop-closeout.mjs";
 import { commandFamilyText } from "../../.dev/floor/command-family.mjs";
@@ -341,6 +341,120 @@ test("a 6.17.0 (ac-tests-lock/1) lock counts as test-first, and fails the red-ru
   });
 });
 
+// ── the contract's scope (7.37.0, CORE-539): a PLAN edited after /pharn-test stops the build ───────────────────────────
+
+const SETTER_SRC = join(HERE, "..", "..", ".claude", "hooks", "set-writes-scope.cjs");
+const CONTRACT_CLI = join(HERE, "spec-contract.mjs");
+const contractPath = (root) => join(fd(root), "spec-contract.json");
+const exclusions = (items) => ["### Explicitly not touched", "", ...items.map((i) => `- \`${i}\` — kept`), ""].join("\n");
+const replan = (root, files, excluded = ["docs/**"]) => {
+  const spec = readFileSync(join(fd(root), "SPEC.md"), "utf8");
+  writeFileSync(join(fd(root), "PLAN.md"), `${planText(pinOf(spec), files)}\n${exclusions(excluded)}`);
+};
+
+/** A world whose contract carries a scope: the setter copied under the root, the plan's files and exclusions given, then
+ *  `spec-contract.mjs --complete` run exactly as /pharn-test Step 6b (or Step B) runs it. */
+function scoped(make, { files = ["src/demo.js", "src/b.js"], excluded = ["docs/**"] } = {}) {
+  return () => {
+    const root = make();
+    mkdirSync(join(root, ".claude", "hooks"), { recursive: true });
+    cpSync(SETTER_SRC, join(root, ".claude", "hooks", "set-writes-scope.cjs"));
+    replan(root, files, excluded);
+    const r = spawnSync(process.execPath, [CONTRACT_CLI, "--complete", NAME], { cwd: root, encoding: "utf8" });
+    assert.equal(r.status, 0, `fixture: --complete: ${r.stdout}`);
+    assert.ok(JSON.parse(readFileSync(contractPath(root), "utf8")).scope, "fixture: the contract carries a scope");
+    return root;
+  };
+}
+
+test("READY test-first with a scoped contract — the scope check runs and its GREEN line joins the diagnosis", () => {
+  withWorld(scoped(testFirst), (root) => {
+    const r = gate(root);
+    assert.equal(r.token, "READY test-first", JSON.stringify(r));
+    assert.ok(
+      r.child.some((l) => /^GREEN — .*spec-contract\.json: the scope \(\d+ allowed, 1 forbidden\) matches/.test(l)),
+      r.child.join("\n")
+    );
+  });
+});
+
+test("contract-scope-changed — `## Files` edited after /pharn-test (one path added, one removed): the build stops, naming both (CORE-539 AC 2)", () => {
+  withWorld(scoped(testFirst), (root) => {
+    replan(root, ["src/demo.js", "src/c.js"]);
+    const r = gate(root);
+    expectRed(r, "contract-scope-changed");
+    assert.match(r.detail, /differ from, or no longer derive/);
+    assert.match(
+      r.child.join("\n"),
+      /RED — scope-changed: scope\.allowed — the PLAN now yields "src\/c\.js", which the contract lacks; the contract lists "src\/b\.js", which the PLAN no longer yields/
+    );
+    const cli = spawnSync(process.execPath, [CLI, NAME], { cwd: root, encoding: "utf8" });
+    assert.equal(cli.status, 1, cli.stdout);
+    assert.match(cli.stdout, /^RED contract-scope-changed — /);
+  });
+});
+
+test("contract-scope-changed — the exclusion list edited, or made unreadable, after /pharn-test", () => {
+  withWorld(scoped(testFirst), (root) => {
+    replan(root, ["src/demo.js", "src/b.js"], ["docs/**", "vendor/**"]);
+    const r = gate(root);
+    expectRed(r, "contract-scope-changed");
+    assert.match(r.child.join("\n"), /scope\.forbidden — the PLAN now yields "vendor\/\*\*"/);
+  });
+  withWorld(scoped(testFirst), (root) => {
+    // prose between two excluded items: the derivation itself refuses — still the scope's RED, never a READY
+    const spec = readFileSync(join(fd(root), "SPEC.md"), "utf8");
+    writeFileSync(
+      join(fd(root), "PLAN.md"),
+      `${planText(pinOf(spec), ["src/demo.js", "src/b.js"])}\n### Explicitly not touched\n\n- \`docs/**\` — kept\nAlso:\n- \`vendor/**\` — kept\n`
+    );
+    const r = gate(root);
+    expectRed(r, "contract-scope-changed");
+    assert.match(r.child.join("\n"), /RED — exclusions-unusable: .*line \d+ reads "Also:"/);
+  });
+});
+
+test("READY bootstrap with a scoped contract; a PLAN edit then stops it too", () => {
+  withWorld(scoped(bootstrap, { files: ["test/setup.js"] }), (root) => {
+    const c = JSON.parse(readFileSync(contractPath(root), "utf8"));
+    assert.equal(Object.hasOwn(c, "tests"), false, "a bootstrap contract carries no tests");
+    assert.equal(gate(root).token, "READY bootstrap");
+    replan(root, ["test/setup.js", "test/other.js"]);
+    expectRed(gate(root), "contract-scope-changed");
+  });
+});
+
+test("CORE-539 AC 3 — a lock and no contract, or a 7.36.0 contract without a scope, still read READY", () => {
+  withWorld(testFirst, (root) => {
+    assert.equal(gate(root).token, "READY test-first", "no contract at all");
+  });
+  withWorld(scoped(testFirst), (root) => {
+    const c = JSON.parse(readFileSync(contractPath(root), "utf8"));
+    delete c.scope;
+    writeFileSync(contractPath(root), `${JSON.stringify(c, null, 2)}\n`);
+    replan(root, ["src/demo.js", "src/c.js"]);
+    const r = gate(root);
+    assert.equal(r.token, "READY test-first", JSON.stringify(r));
+    assert.ok(
+      r.child.some((l) => /NOT-APPLICABLE — no-scope/.test(l)),
+      r.child.join("\n")
+    );
+  });
+});
+
+test("contract-unusable — a contract that is not JSON, or a scope the root cannot re-derive (no setter)", () => {
+  withWorld(scoped(testFirst), (root) => {
+    writeFileSync(contractPath(root), "{");
+    expectRed(gate(root), "contract-unusable");
+  });
+  withWorld(scoped(testFirst), (root) => {
+    rmSync(join(root, ".claude"), { recursive: true });
+    const r = gate(root);
+    expectRed(r, "contract-unusable");
+    assert.match(r.child.join("\n"), /no-setter/);
+  });
+});
+
 // ── legacy, and an unusable SPEC ─────────────────────────────────────────────────────────────────────────
 
 function legacy() {
@@ -658,6 +772,51 @@ test("a CRASHED child (exit 1 with no RED line) is UNUSABLE, exit 2 — never re
       }
     }
   });
+});
+
+test("7.37.0 — the scope child crashing (exit 1, no RED line) or exiting off its contract is UNUSABLE, exit 2 — never READY", () => {
+  withWorld(testFirst, (root) => {
+    const anchor = 'export const SCHEMA = "spec-contract/1";';
+    const cases = [
+      [
+        "throws at load",
+        (f) => inject(join(f, "spec-contract.mjs"), anchor, `throw new Error("simulated");\n${anchor}`),
+        /^UNUSABLE — spec-contract\.mjs exited 1 without its closing RED line/,
+      ],
+      [
+        "exits 5",
+        (f) => inject(join(f, "spec-contract.mjs"), anchor, `process.exit(5);\n${anchor}`),
+        /^UNUSABLE — spec-contract\.mjs --check-scope exited 5/,
+      ],
+    ];
+    for (const [label, breakIt, want] of cases) {
+      const copy = floorCopy();
+      try {
+        breakIt(join(copy, "pharn", "floor"));
+        const r = spawnSync(process.execPath, [join(copy, "pharn", "floor", "check-test-stage.mjs"), NAME], {
+          cwd: root,
+          encoding: "utf8",
+        });
+        assert.equal(r.status, 2, `${label}: ${r.stdout}`);
+        assert.match(r.stdout.split("\n")[0], want, label);
+      } finally {
+        rmSync(copy, { recursive: true, force: true });
+      }
+    }
+  });
+});
+
+test("fromScopeCheck maps every --check-scope exit, in-process: 0/3 keep the READY, 1 with or without its RED line, 2, other", () => {
+  const ready = { code: 0, token: "READY test-first", reason: null, detail: "d", child: ["lock ok"] };
+  const sc = (status, redLine = false) => ({ status, redLine, crashReport: false, lines: [`child ${status}`] });
+  for (const s of [0, 3]) assert.deepEqual(fromScopeCheck(ready, sc(s)), { ...ready, child: ["lock ok", `child ${s}`] });
+  assert.deepEqual(fromScopeCheck({ ...ready, child: null }, sc(0)).child, ["child 0"]);
+  assert.equal(fromScopeCheck(ready, sc(1, true)).token, "RED contract-scope-changed");
+  assert.match(fromScopeCheck(ready, sc(1)).detail, /^spec-contract\.mjs exited 1 without its closing RED line/);
+  assert.equal(fromScopeCheck(ready, sc(2)).token, "RED contract-unusable");
+  const off = fromScopeCheck(ready, sc(null));
+  assert.equal(off.code, 2);
+  assert.match(off.detail, /^spec-contract\.mjs --check-scope exited null$/);
 });
 
 test("✧ L29 CLOSURE — every `return 1` in both shelled children prints its `RED — ` line first (what the crash rule rests on)", () => {

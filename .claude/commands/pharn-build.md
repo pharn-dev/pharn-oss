@@ -74,7 +74,9 @@ Load the trusted prefix and obey it for the whole run:
    - **exit 1** → **HALT. Do not build.** Report the `RED <reason>` line and its remedy: `no-mapping` /
      `mapping-red` → re-plan via `/pharn-plan`, then `/pharn-test`; `no-lock` / `lock-red` / `lock-unusable` /
      `lock-mode-mismatch` → run `/pharn-test`; `spec-unusable` / `legacy-with-mapping` → fix the SPEC via
-     `/pharn-spec`. A feature planned before 6.17.0 or tested under it (a 6.17.0 lock records no red run) is refused
+     `/pharn-spec`; `contract-scope-changed` / `contract-unusable` (7.37.0: the PLAN's lists no longer match the scope
+     `spec-contract.json` pinned — the indented lines name the paths) → revert the PLAN edit, or, for a deliberate
+     re-plan, re-run `/pharn-test`. A feature planned before 6.17.0 or tested under it (a 6.17.0 lock records no red run) is refused
      until it goes through `/pharn-plan` and `/pharn-test`; one already partly built without them must first revert
      that implementation, because a red run over existing behaviour reads `ac-test-passes-before-build`. Never write
      or edit an AC test to get past this — they are outside your scope by design (`pharn/pharn-contracts/ac-tests.md`).

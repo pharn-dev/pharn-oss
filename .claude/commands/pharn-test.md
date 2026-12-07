@@ -327,8 +327,10 @@ node pharn/floor/spec-contract.mjs --complete <name>
 node pharn/floor/spec-contract.mjs --check <name>
 ```
 
-`--complete` adds the lock's red-run tests and pinned files to the approved part `/pharn-spec` wrote, and refuses when
-that part no longer matches the pinned SPEC (`pharn/pharn-contracts/spec-contract.md`). Exit `1` from either →
+`--complete` adds the lock's red-run tests and pinned files, and the scope (7.37.0: the PLAN's and AC-TESTS.md's
+`## Files` and the feature directory allowed, the PLAN's `### Explicitly not touched` list forbidden), to the approved
+part `/pharn-spec` wrote, and refuses when that part no longer matches the pinned SPEC
+(`pharn/pharn-contracts/spec-contract.md`). Exit `1` from either →
 **`contract-red`**: quote the `RED —` lines, run the Final step, stop. Exit `2` → **`contract-unusable`**: the same.
 `--check` must print GREEN.
 
@@ -364,8 +366,23 @@ node pharn/floor/ac-tests-lock.mjs --check <name> --require-red-run --allow-boot
 A non-zero `--write-bootstrap` → **`bootstrap-refused`** (the SPEC is not Approved and un-drifted — the script
 re-runs `check-spec-approved.mjs` itself —, is not test-infra, or an AC-TESTS.md exists; or, 6.21.1, that approval
 check crashed: `UNUSABLE child-crashed — …`, no verdict on the SPEC). `--allow-bootstrap` is the
-one place this command accepts a lock with no red run. No contract step: a bootstrap lock pins no test, so the spec
-contract keeps the approved part `/pharn-spec` wrote. Run the Final step. **End your turn.**
+one place this command accepts a lock with no red run. Then complete the spec contract as Step 6b does — a bootstrap
+lock pins no test, so it gets the scope only (7.37.0):
+
+```bash
+node .claude/hooks/set-writes-scope.cjs --from-frontmatter .claude/commands/pharn-test.md --target pharn/features/<name>/spec-contract.json
+```
+
+```bash
+node pharn/floor/spec-contract.mjs --complete <name>
+```
+
+```bash
+node pharn/floor/spec-contract.mjs --check <name>
+```
+
+Exit `1` from either → **`contract-red`**, exit `2` → **`contract-unusable`**: quote the lines and stop. Run the
+Final step. **End your turn.**
 
 ## What you may claim (P0)
 
@@ -403,7 +420,8 @@ not (P0)" (`pharn/pharn-contracts/ac-tests.md`) owns the bounds cited here.
 - **Floor (7.36.0):** the spec contract's completed part equals the lock's red-run tests and pinned files, and its
   approved part still equals the pinned SPEC — `spec-contract.mjs --complete` and `--check` (equality over the lock's
   content-hash check and the SPEC pin). Agreement, not provenance: the three files are all in the writable tree
-  (`pharn/pharn-contracts/spec-contract.md`).
+  (`pharn/pharn-contracts/spec-contract.md`). Since 7.37.0 its scope equals what the PLAN and AC-TESTS.md yield, by
+  the same equality; that the build stays inside it is pharn-ci's check over the diff, not this stage's.
 - **Weaker, stated:** a `spec_kind: test-infra` SPEC gets a bootstrap lock — no tests, no run, nothing shown
   failing before the build.
 - **Bound:** this stage runs BEFORE the build's reconcile anchor, so a Bash write by this stage outside its scope

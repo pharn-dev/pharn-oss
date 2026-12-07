@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "spec-contract/1",
-  "description": "pharn/features/<name>/spec-contract.json: the approved SPEC's id, pin and criteria, and the tests and test files the AC-TESTS lock pinned before the build. Written by pharn/floor/spec-contract.mjs; contract: pharn/pharn-contracts/spec-contract.md. Agreement between files, never provenance.",
+  "description": "pharn/features/<name>/spec-contract.json: the approved SPEC's id, pin and criteria, and the tests and test files the AC-TESTS lock pinned before the build, and the paths the PLAN allowed and excluded (scope, pharn-ci glob syntax; since 7.37.0). Written by pharn/floor/spec-contract.mjs; contract: pharn/pharn-contracts/spec-contract.md. Agreement between files, never provenance.",
   "type": "object",
   "additionalProperties": false,
   "required": ["approval", "criteria", "schema", "spec"],
@@ -12,6 +12,12 @@
   "definitions": {
     "acId": { "type": "string", "pattern": "^AC-[1-9][0-9]*$" },
     "clean": { "type": "string", "minLength": 1, "maxLength": 4096, "pattern": "^[^\\u0000-\\u001F\\u007F]+$" },
+    "glob": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "pattern": "^(?![/!])(?!.*\\/\\/)(?!.*\\/$)(?!(?:.*\\/)?\\.\\.?(?:\\/|$))(?!.*[^/]\\*\\*)(?!.*\\*\\*[^/])[^\\u0000-\\u001f\\u007f\\\\[\\]{}]+$"
+    },
     "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
   },
   "properties": {
@@ -56,8 +62,8 @@
       "additionalProperties": false,
       "required": ["allowed", "forbidden"],
       "properties": {
-        "allowed": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/definitions/clean" } },
-        "forbidden": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/definitions/clean" } }
+        "allowed": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/definitions/glob" } },
+        "forbidden": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/definitions/glob" } }
       }
     },
     "spec": {

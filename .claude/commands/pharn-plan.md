@@ -28,6 +28,7 @@ reads:
     "pharn/floor/gen-lessons-index.mjs",
     "pharn/floor/check-ac-tests.mjs",
     "pharn/floor/grill-round.mjs",
+    "pharn/floor/spec-contract.mjs",
     "pharn/pharn-contracts/ac-tests.md",
     "pharn/pharn-contracts/grill-triage.md",
   ]
@@ -252,6 +253,10 @@ applied_lessons: none | [L1, L2] # MANDATORY — floor-checked (Step 4b); `none`
 > two spaces) refuses, and so do a directory, link, glob, placeholder and a guard/trusted path (judged by its on-disk
 > name too). A synonym such as `(remove)`, or `(delete)` anywhere but directly after the path, is an ordinary item:
 > the file stays and nothing reports it.
+> **The `### Explicitly not touched` list is read with the same grammar** (7.37.0): `/pharn-test` copies it into
+> `spec-contract.json` as the paths the plan excluded, so it holds back-tick path items only, in one contiguous list —
+> a glob (`*`, `**`, `?`) is fine there, a placeholder is not — with any prose before the first item or in an item's
+> description. One such heading per PLAN.
 
 ## Step 4b — Check the lessons declaration (FLOOR)
 
@@ -277,9 +282,19 @@ Then read `## Files` exactly as `/pharn-build`'s Step 0 will, with every refusal
 node .claude/hooks/set-writes-scope.cjs --check --from-plan pharn/features/<name>/PLAN.md
 ```
 
-- **exit 0** → go to Step 4c. **Non-zero** → fix the PLAN's `## Files` (the message names the line or the entry)
+- **exit 0** → go on. **Non-zero** → fix the PLAN's `## Files` (the message names the line or the entry)
   and re-run. Never add an `--allow-*` flag to it: a refused path is the person's to edit or to scope. An item holding
   `*`, `?`, `<` or `>` is refused by name (7.22.0): name each file instead, one item per file.
+
+Then derive the scope `/pharn-test` will write into `spec-contract.json` — it writes nothing:
+
+```bash
+node pharn/floor/spec-contract.mjs --scope <name>
+```
+
+- **exit 0 or 3** (3: a legacy SPEC, which gets no contract) → go to Step 4c. **exit 1** → fix what each `RED —` line
+  names (`## Files`, or the `### Explicitly not touched` list: its line numbers are the PLAN's) and re-run. **exit 2**
+  → the PLAN or the setter is unreadable: stop and report the line.
 
 ## Step 4c — Map every Acceptance Criterion to a test, in `AC-TESTS.md` (templated SPEC only)
 

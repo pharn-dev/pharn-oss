@@ -568,10 +568,17 @@ every build and at the commit gate) all read it. It SHELLS the checkers above an
 | bootstrap (4)                      | a `bootstrap` lock, `--check --require-red-run --allow-bootstrap`                                                                                                                                  | `READY bootstrap`            |
 | legacy (3)                         | no AC-TESTS.md and no lock                                                                                                                                                                         | `NOT-APPLICABLE legacy-spec` |
 
+After either READY reading (7.37.0) the gate shells `spec-contract.mjs --check-scope <name>`: the scope `/pharn-test`
+pinned in `spec-contract.json` must still equal what the PLAN's `## Files`, its `### Explicitly not touched` list and
+AC-TESTS.md yield (`spec-contract.md`, "The scope"). No contract, or one without a scope (a feature from before
+7.37.0), leaves the READY standing.
+
 Otherwise the first line is `RED <reason>` (exit 1), `<reason>` ∈ {`spec-unusable`, `no-mapping`, `mapping-red`,
-`no-lock`, `lock-red`, `lock-unusable`, `lock-mode-mismatch`, `legacy-with-mapping`, `mode-not-allowed`}; exit 2 is
+`no-lock`, `lock-red`, `lock-unusable`, `lock-mode-mismatch`, `legacy-with-mapping`, `mode-not-allowed`,
+`contract-scope-changed` (the lists differ from, or no longer derive, the pinned scope), `contract-unusable` (a
+malformed contract, or a scope that cannot be re-derived)}; exit 2 is
 unusable input — including, since 6.20.6, a child checker that CRASHED: it exited 1 (node's code for an uncaught
-throw or a module that failed to load) without its closing `RED —` line, which both children print before every
+throw or a module that failed to load) without its closing `RED —` line, which every child prints before every
 exit-1 return. Before 6.20.6 a crash read as that child's RED, which `/pharn-loop` stops on as S13. **Since 6.21.1 the
 same holds one level further down:** each child reads the checker IT shells (`check-plan-spec-agree.mjs` for the
 mapping's pin, `check-spec-approved.mjs` for a bootstrap lock) as a verdict, and reports its crash as exit 2 with

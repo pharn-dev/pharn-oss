@@ -140,7 +140,7 @@ const STAGE_LOAD_CEILINGS = Object.freeze({
   "pharn-grill": 285184, // 258,995 — 13 grillers (188,978)
   "pharn-loop": 226304, // 205,687 — re-measured at 7.35.0 (loop-fix-wiring: the fix part, the Fix mode pointer, S19/S20)
   "pharn-memory-promote": 62976, // 56,925
-  "pharn-plan": 61440, // 55,565
+  "pharn-plan": 68608, // 61,999 — re-measured at 7.37.0 (contract-scope-pin: Step 4b's --scope, the exclusion-list rule)
   "pharn-regress": 34304, // 30,738
   "pharn-review": 375808, // 341,324 — 22 lenses
   "pharn-ship": 181248, // 164,502 — re-measured at 7.19.0 (lean-stage-agent: the pharn-stage definition, item 2's fallback)
