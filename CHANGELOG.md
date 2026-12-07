@@ -49,6 +49,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
     definition for scope entries, bound to the floor's rule by a dev test.
   - The glob rule models pharn-ci `e1c0cf4d`. The drift check against pharn-ci, and "a clean loop run passes pharn-ci
     SC03 on a fixture", are deferred to pharn-ci CORE-476: the reader is not in this repo.
+- 2026-12-07: **A decision record for what a checker outside the run may read as "this SPEC was approved" (CORE-540,
+  epic CORE-493).** `.dev/features/spec-approval-decision/DECISION.md` records the decision, made by the epic's
+  orchestrator under the owner's delegation, and checks each claim against the code at 7.35.0. Approval is read from
+  review: the SPEC and the approved part of its `spec-contract.json` are merged in their own pull request, pinned before
+  the merge, and the build's pull request may only add the tests, pinned files and scope, which are the run's own
+  record. Where spec and code are one pull request, a label from a reviewer who is not the author stands in; a developer
+  who works alone gets the spec checks at warn level. The contract never says a person approved. What the record does
+  not prove is stated beside it. `PROTECTED-FOLLOWUPS.md` holds draft `pharn/LIMITS.md` §1d text for the maintainer,
+  applied with CORE-538. Nothing in the product changes.
 
 ### Changed
 
