@@ -33,6 +33,7 @@ import {
   scopePart,
   shapeError,
   shown,
+  specApproval,
   startContract,
   toGlob,
 } from "./spec-contract.mjs";
@@ -302,6 +303,19 @@ test("approvedPart: a crashed approval check is no verdict — UNUSABLE child-cr
     assert.equal(r.ok, false);
     assert.equal(r.code, 2);
     assert.match(r.lines[0], /^UNUSABLE child-crashed — check-spec-approved\.mjs was killed$/);
+  });
+});
+
+test("specApproval: a check that exits 2 is a crash, never a RED; the real check's RED and GREEN read as such", () => {
+  withWorld(specOnly, (root) => {
+    const crashing = join(root, "exits-2.mjs");
+    writeFileSync(crashing, "process.exit(2);\n");
+    const crashed = specApproval(`${BASE}/${NAME}/SPEC.md`, root, crashing);
+    assert.equal(crashed.red, null);
+    assert.match(crashed.crash, /^check-spec-approved\.mjs exited 2, which its contract \(0 GREEN, 1 RED\) does not have/);
+    const missing = specApproval(`${BASE}/${NAME}/MISSING.md`, root);
+    assert.equal(missing.crash, null);
+    assert.match(missing.red, /MISSING\.md is not an Approved, un-drifted SPEC \(check-spec-approved\.mjs exit 1\)$/);
   });
 });
 

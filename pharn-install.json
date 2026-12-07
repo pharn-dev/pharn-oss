@@ -238,7 +238,7 @@
     {"path":"pharn/floor/sink-span-core.mjs","dest":"pharn/floor/sink-span-core.mjs","surface":"floor","policy":"managed","sha256":"26699f93b194bcab333024a836eac280eb10fc39bd298049d57dfa7cf7bf8e88"},
     {"path":"pharn/floor/spec-amend-core.mjs","dest":"pharn/floor/spec-amend-core.mjs","surface":"floor","policy":"managed","sha256":"d3295b1509bf02f0f647bf3cc01e800b5cebeab2412032765f6bf2207df0f0b4"},
     {"path":"pharn/floor/spec-amend.mjs","dest":"pharn/floor/spec-amend.mjs","surface":"floor","policy":"managed","sha256":"38fc75a6cb6bcbd3bdf5db4f6c74b55128a76e7cc6313acd971bca86da020f00"},
-    {"path":"pharn/floor/spec-contract.mjs","dest":"pharn/floor/spec-contract.mjs","surface":"floor","policy":"managed","sha256":"3b752217044aefa34d784d59eaca4a61cb21ed96fa353ae723a213866dd15a3a"},
+    {"path":"pharn/floor/spec-contract.mjs","dest":"pharn/floor/spec-contract.mjs","surface":"floor","policy":"managed","sha256":"179144e05e02d561b72663afc5f9c8f9c41d65767ca46f26bc8a5aa323853463"},
     {"path":"pharn/floor/spec-contract.v1.schema.json","dest":"pharn/floor/spec-contract.v1.schema.json","surface":"floor","policy":"managed","sha256":"f6c80a8e494c3375dff36adfc710516134f1ebf7b6e16735e5dcf49d1a778ed8"},
     {"path":"pharn/floor/spec-template-core.mjs","dest":"pharn/floor/spec-template-core.mjs","surface":"floor","policy":"managed","sha256":"7bc48ad6ffae542e54592c60f5f1cfa698e93f5c6697a304e3ed287154e919e1"},
     {"path":"pharn/floor/stage-agent-core.mjs","dest":"pharn/floor/stage-agent-core.mjs","surface":"floor","policy":"managed","sha256":"9b644e9c315a38ac42a4a00b6fd209e887a6701cd09eac5d2b4cad57200ac6ef"},

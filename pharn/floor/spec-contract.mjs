@@ -261,9 +261,10 @@ export function shapeError(c) {
 }
 
 /** Is the SPEC Approved and un-drifted? Shelled to check-spec-approved.mjs (the one implementation of that verdict),
- *  read through shelled-verdict-core.mjs: `{red, crash}`, both null when it is. */
-function specApproval(specPath, root) {
-  const r = spawnSync(process.execPath, [CHECK_SPEC_APPROVED, resolve(root, specPath)], { encoding: "utf8" });
+ *  read through shelled-verdict-core.mjs: `{red, crash}`, both null when it is. `script` exists for the tests, which
+ *  reach the crash branch through a script that exits 2. */
+export function specApproval(specPath, root, script = CHECK_SPEC_APPROVED) {
+  const r = spawnSync(process.execPath, [script, resolve(root, specPath)], { encoding: "utf8" });
   const verdict = shelledVerdict(r);
   if (verdict === "green") return { red: null, crash: null };
   if (verdict === "red") return { red: `${specPath} is not an Approved, un-drifted SPEC (check-spec-approved.mjs exit 1)`, crash: null };

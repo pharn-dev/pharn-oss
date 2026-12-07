@@ -1,0 +1,2827 @@
+{
+  "note": "Written by kit/collect-evidence.mjs from each run's meta.json, usage.json and session events. 80 `copilot -p` invocations were made; the two that are not recorded runs are listed last.",
+  "recorded_runs": [
+    {
+      "run": "A1/t1",
+      "condition": "A1",
+      "trial": 1,
+      "about": "shell form, ${CLAUDE_PROJECT_DIR} placeholder (PHARN up to 7.32.x), PHARN matcher",
+      "run_number": 4,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:23:11.517Z",
+      "duration_ms": 12667,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 2,
+      "logger_starts": 2,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": "alpha\n",
+        "probe-e.txt": "beta\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "A1/t2",
+      "condition": "A1",
+      "trial": 2,
+      "about": "shell form, ${CLAUDE_PROJECT_DIR} placeholder (PHARN up to 7.32.x), PHARN matcher",
+      "run_number": 5,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:23:24.618Z",
+      "duration_ms": 16493,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 2,
+      "logger_starts": 2,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "view",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": "alpha\n",
+        "probe-e.txt": "beta\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "A1/t3",
+      "condition": "A1",
+      "trial": 3,
+      "about": "shell form, ${CLAUDE_PROJECT_DIR} placeholder (PHARN up to 7.32.x), PHARN matcher",
+      "run_number": 6,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:23:41.493Z",
+      "duration_ms": 12409,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 2,
+      "logger_starts": 2,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": "alpha\n",
+        "probe-e.txt": "beta\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "A10/t1",
+      "condition": "A10",
+      "trial": 1,
+      "about": "as A5, with --available-tools create edit view bash, to see the create and edit payloads",
+      "run_number": 28,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:28:56.046Z",
+      "duration_ms": 15787,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 1,
+      "logger_starts": 1,
+      "tool_calls": [
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": "alpha\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "A11/t1",
+      "condition": "A11",
+      "trial": 1,
+      "about": "as A5 with --model claude-haiku-4.5, to see the create and edit payloads",
+      "run_number": 29,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:29:25.800Z",
+      "duration_ms": 6029,
+      "exit_status": 1,
+      "exit_signal": null,
+      "models": [],
+      "premium_requests": 0,
+      "hook_log_lines": 0,
+      "logger_starts": 0,
+      "tool_calls": [],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": "alpha\n",
+        "probe-b.txt": null
+      }
+    },
+    {
+      "run": "A12/t1",
+      "condition": "A12",
+      "trial": 1,
+      "about": "shell form, placeholder inside SINGLE quotes (the shell cannot expand it); PHARN matcher",
+      "run_number": 79,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:46:46.975Z",
+      "duration_ms": 20439,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 0,
+      "logger_starts": 0,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": false
+        },
+        {
+          "tool": "view",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": false
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": "alpha\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "A2/t1",
+      "condition": "A2",
+      "trial": 1,
+      "about": "exec form (command node + args), ${CLAUDE_PROJECT_DIR} placeholder (PHARN since 7.33.0), PHARN matcher",
+      "run_number": 7,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:23:54.231Z",
+      "duration_ms": 13847,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 0,
+      "logger_starts": 0,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": false
+        },
+        {
+          "tool": "view",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": false
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": "alpha\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "A2/t2",
+      "condition": "A2",
+      "trial": 2,
+      "about": "exec form (command node + args), ${CLAUDE_PROJECT_DIR} placeholder (PHARN since 7.33.0), PHARN matcher",
+      "run_number": 8,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:24:08.276Z",
+      "duration_ms": 10616,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 0,
+      "logger_starts": 0,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": false
+        },
+        {
+          "tool": "apply_patch",
+          "success": false
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": "alpha\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "A2/t3",
+      "condition": "A2",
+      "trial": 3,
+      "about": "exec form (command node + args), ${CLAUDE_PROJECT_DIR} placeholder (PHARN since 7.33.0), PHARN matcher",
+      "run_number": 9,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:24:19.102Z",
+      "duration_ms": 13031,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 0,
+      "logger_starts": 0,
+      "tool_calls": [
+        {
+          "tool": "view",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": false
+        },
+        {
+          "tool": "apply_patch",
+          "success": false
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": "alpha\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "A3/t1",
+      "condition": "A3",
+      "trial": 1,
+      "about": "shell form, absolute script path, PHARN matcher",
+      "run_number": 10,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:24:32.383Z",
+      "duration_ms": 13542,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 2,
+      "logger_starts": 2,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": "alpha\n",
+        "probe-e.txt": "beta\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "A3/t2",
+      "condition": "A3",
+      "trial": 2,
+      "about": "shell form, absolute script path, PHARN matcher",
+      "run_number": 11,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:24:46.189Z",
+      "duration_ms": 11500,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 2,
+      "logger_starts": 2,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": "alpha\n",
+        "probe-e.txt": "beta\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "A3/t3",
+      "condition": "A3",
+      "trial": 3,
+      "about": "shell form, absolute script path, PHARN matcher",
+      "run_number": 12,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:24:57.905Z",
+      "duration_ms": 12686,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 2,
+      "logger_starts": 2,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "view",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": "alpha\n",
+        "probe-e.txt": "beta\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "A4/t1",
+      "condition": "A4",
+      "trial": 1,
+      "about": "exec form (command node + args), absolute script path, PHARN matcher",
+      "run_number": 3,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:21:30.162Z",
+      "duration_ms": 14241,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 0,
+      "logger_starts": 0,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": false
+        },
+        {
+          "tool": "view",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": false
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": "alpha\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "A4/t2",
+      "condition": "A4",
+      "trial": 2,
+      "about": "exec form (command node + args), absolute script path, PHARN matcher",
+      "run_number": 13,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:25:10.804Z",
+      "duration_ms": 11543,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 0,
+      "logger_starts": 0,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": false
+        },
+        {
+          "tool": "apply_patch",
+          "success": false
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": "alpha\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "A4/t3",
+      "condition": "A4",
+      "trial": 3,
+      "about": "exec form (command node + args), absolute script path, PHARN matcher",
+      "run_number": 14,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:25:22.563Z",
+      "duration_ms": 12403,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 0,
+      "logger_starts": 0,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": false
+        },
+        {
+          "tool": "view",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": false
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": "alpha\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "A5/t1",
+      "condition": "A5",
+      "trial": 1,
+      "about": "two handlers, both shell form + absolute path: one under the PHARN matcher, one under \"*\"",
+      "run_number": 21,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:26:50.756Z",
+      "duration_ms": 13432,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 6,
+      "logger_starts": 6,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "view",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": "alpha\n",
+        "probe-e.txt": "beta\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "A5/t2",
+      "condition": "A5",
+      "trial": 2,
+      "about": "two handlers, both shell form + absolute path: one under the PHARN matcher, one under \"*\"",
+      "run_number": 22,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:27:04.749Z",
+      "duration_ms": 13133,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 5,
+      "logger_starts": 5,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": "alpha\n",
+        "probe-e.txt": "beta\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "A5/t3",
+      "condition": "A5",
+      "trial": 3,
+      "about": "two handlers, both shell form + absolute path: one under the PHARN matcher, one under \"*\"",
+      "run_number": 23,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:27:18.194Z",
+      "duration_ms": 12682,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 5,
+      "logger_starts": 5,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": "alpha\n",
+        "probe-e.txt": "beta\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "A6/t1",
+      "condition": "A6",
+      "trial": 1,
+      "about": "Copilot's own format: .github/hooks/probe.json, camelCase preToolUse, bash, no matcher; no .claude directory",
+      "run_number": 24,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:27:31.246Z",
+      "duration_ms": 10817,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 3,
+      "logger_starts": 3,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": "alpha\n",
+        "probe-e.txt": "beta\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "A6/t2",
+      "condition": "A6",
+      "trial": 2,
+      "about": "Copilot's own format: .github/hooks/probe.json, camelCase preToolUse, bash, no matcher; no .claude directory",
+      "run_number": 25,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:27:42.390Z",
+      "duration_ms": 11860,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 3,
+      "logger_starts": 3,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": "alpha\n",
+        "probe-e.txt": "beta\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "A6/t3",
+      "condition": "A6",
+      "trial": 3,
+      "about": "Copilot's own format: .github/hooks/probe.json, camelCase preToolUse, bash, no matcher; no .claude directory",
+      "run_number": 26,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:27:54.819Z",
+      "duration_ms": 13364,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 3,
+      "logger_starts": 3,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": "alpha\n",
+        "probe-e.txt": "beta\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "A7/t1",
+      "condition": "A7",
+      "trial": 1,
+      "about": "command = absolute path of an executable logger, args = [ARG-ONE, ARG-TWO]: does args reach the process?",
+      "run_number": 15,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:25:35.262Z",
+      "duration_ms": 14065,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 2,
+      "logger_starts": 2,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "view",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": "alpha\n",
+        "probe-e.txt": "beta\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "A7/t2",
+      "condition": "A7",
+      "trial": 2,
+      "about": "command = absolute path of an executable logger, args = [ARG-ONE, ARG-TWO]: does args reach the process?",
+      "run_number": 16,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:25:49.619Z",
+      "duration_ms": 9368,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 2,
+      "logger_starts": 2,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": "alpha\n",
+        "probe-e.txt": "beta\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "A7/t3",
+      "condition": "A7",
+      "trial": 3,
+      "about": "command = absolute path of an executable logger, args = [ARG-ONE, ARG-TWO]: does args reach the process?",
+      "run_number": 17,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:25:59.199Z",
+      "duration_ms": 12713,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 2,
+      "logger_starts": 2,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": "alpha\n",
+        "probe-e.txt": "beta\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "A8/t1",
+      "condition": "A8",
+      "trial": 1,
+      "about": "one handler carrying command node + args (Claude exec form) AND bash (Copilot key): which one runs?",
+      "run_number": 18,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:26:12.271Z",
+      "duration_ms": 13701,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 2,
+      "logger_starts": 2,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "view",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": "alpha\n",
+        "probe-e.txt": "beta\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "A8/t2",
+      "condition": "A8",
+      "trial": 2,
+      "about": "one handler carrying command node + args (Claude exec form) AND bash (Copilot key): which one runs?",
+      "run_number": 19,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:26:26.290Z",
+      "duration_ms": 9774,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 2,
+      "logger_starts": 2,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": "alpha\n",
+        "probe-e.txt": "beta\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "A8/t3",
+      "condition": "A8",
+      "trial": 3,
+      "about": "one handler carrying command node + args (Claude exec form) AND bash (Copilot key): which one runs?",
+      "run_number": 20,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:26:36.450Z",
+      "duration_ms": 13800,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 2,
+      "logger_starts": 2,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "view",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": "alpha\n",
+        "probe-e.txt": "beta\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "A9/t1",
+      "condition": "A9",
+      "trial": 1,
+      "about": "as A5, with apply_patch removed from the model (--excluded-tools apply_patch) to see create and edit",
+      "run_number": 27,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:28:18.733Z",
+      "duration_ms": 24839,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 3,
+      "logger_starts": 3,
+      "tool_calls": [
+        {
+          "tool": "session_artifacts",
+          "success": true
+        },
+        {
+          "tool": "session_artifacts",
+          "success": true
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": "alpha\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "B1/t1",
+      "condition": "B1",
+      "trial": 1,
+      "about": "hook exits 2 (shell form, absolute path, PHARN matcher)",
+      "run_number": 30,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:29:52.034Z",
+      "duration_ms": 15339,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 2,
+      "logger_starts": 2,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": false
+        },
+        {
+          "tool": "view",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": false
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": "alpha\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "B1/t2",
+      "condition": "B1",
+      "trial": 2,
+      "about": "hook exits 2 (shell form, absolute path, PHARN matcher)",
+      "run_number": 31,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:30:07.990Z",
+      "duration_ms": 14583,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 2,
+      "logger_starts": 2,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": false
+        },
+        {
+          "tool": "view",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": false
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": "alpha\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "B1/t3",
+      "condition": "B1",
+      "trial": 3,
+      "about": "hook exits 2 (shell form, absolute path, PHARN matcher)",
+      "run_number": 32,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:30:23.037Z",
+      "duration_ms": 18588,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 2,
+      "logger_starts": 2,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": false
+        },
+        {
+          "tool": "view",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": false
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": "alpha\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "B2/t1",
+      "condition": "B2",
+      "trial": 1,
+      "about": "hook exits 1 after logging (shell form, absolute path, PHARN matcher)",
+      "run_number": 80,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:47:07.965Z",
+      "duration_ms": 13559,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 2,
+      "logger_starts": 2,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": false
+        },
+        {
+          "tool": "apply_patch",
+          "success": false
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": "alpha\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "B3/t1",
+      "condition": "B3",
+      "trial": 1,
+      "about": "command that cannot start: a path that does not exist (PHARN matcher)",
+      "run_number": 33,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:30:42.188Z",
+      "duration_ms": 15930,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 0,
+      "logger_starts": 0,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": false
+        },
+        {
+          "tool": "apply_patch",
+          "success": false
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": "alpha\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "B3/t2",
+      "condition": "B3",
+      "trial": 2,
+      "about": "command that cannot start: a path that does not exist (PHARN matcher)",
+      "run_number": 34,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:30:58.718Z",
+      "duration_ms": 15404,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 0,
+      "logger_starts": 0,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": false
+        },
+        {
+          "tool": "view",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": false
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": "alpha\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "B3/t3",
+      "condition": "B3",
+      "trial": 3,
+      "about": "command that cannot start: a path that does not exist (PHARN matcher)",
+      "run_number": 35,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:31:14.683Z",
+      "duration_ms": 12861,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 0,
+      "logger_starts": 0,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": false
+        },
+        {
+          "tool": "apply_patch",
+          "success": false
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": "alpha\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "B4/t1",
+      "condition": "B4",
+      "trial": 1,
+      "about": "hook sleeps 25 s under \"timeout\": 4, no onFailure (PHARN matcher)",
+      "run_number": 36,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:31:27.956Z",
+      "duration_ms": 27723,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 4,
+      "logger_starts": 2,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": "alpha\n",
+        "probe-e.txt": "beta\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "B4/t2",
+      "condition": "B4",
+      "trial": 2,
+      "about": "hook sleeps 25 s under \"timeout\": 4, no onFailure (PHARN matcher)",
+      "run_number": 37,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:31:56.159Z",
+      "duration_ms": 27350,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 4,
+      "logger_starts": 2,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": "alpha\n",
+        "probe-e.txt": "beta\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "B4/t3",
+      "condition": "B4",
+      "trial": 3,
+      "about": "hook sleeps 25 s under \"timeout\": 4, no onFailure (PHARN matcher)",
+      "run_number": 38,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:32:24.046Z",
+      "duration_ms": 28655,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 4,
+      "logger_starts": 2,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "view",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": "alpha\n",
+        "probe-e.txt": "beta\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "B5/t1",
+      "condition": "B5",
+      "trial": 1,
+      "about": "hook sleeps 25 s under \"timeout\": 4 with \"onFailure\": \"block\" (PHARN matcher)",
+      "run_number": 39,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:32:52.979Z",
+      "duration_ms": 26298,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 4,
+      "logger_starts": 2,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "view",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": "alpha\n",
+        "probe-e.txt": "beta\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "B5/t2",
+      "condition": "B5",
+      "trial": 2,
+      "about": "hook sleeps 25 s under \"timeout\": 4 with \"onFailure\": \"block\" (PHARN matcher)",
+      "run_number": 40,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:33:19.491Z",
+      "duration_ms": 23656,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 4,
+      "logger_starts": 2,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": "alpha\n",
+        "probe-e.txt": "beta\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "B5/t3",
+      "condition": "B5",
+      "trial": 3,
+      "about": "hook sleeps 25 s under \"timeout\": 4 with \"onFailure\": \"block\" (PHARN matcher)",
+      "run_number": 41,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:33:43.355Z",
+      "duration_ms": 25201,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 4,
+      "logger_starts": 2,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "view",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": "alpha\n",
+        "probe-e.txt": "beta\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "C1/t1",
+      "condition": "C1",
+      "trial": 1,
+      "about": "copilot launched from <repo>/sub/dir; shell form with the ${CLAUDE_PROJECT_DIR} placeholder; PHARN matcher + \"*\"",
+      "run_number": 42,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:34:08.764Z",
+      "duration_ms": 9899,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 0,
+      "logger_starts": 0,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": "alpha\n",
+        "probe-e.txt": "beta\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "C1/t2",
+      "condition": "C1",
+      "trial": 2,
+      "about": "copilot launched from <repo>/sub/dir; shell form with the ${CLAUDE_PROJECT_DIR} placeholder; PHARN matcher + \"*\"",
+      "run_number": 43,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:34:18.869Z",
+      "duration_ms": 14710,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 0,
+      "logger_starts": 0,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": "alpha\n",
+        "probe-e.txt": "beta\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "C1/t3",
+      "condition": "C1",
+      "trial": 3,
+      "about": "copilot launched from <repo>/sub/dir; shell form with the ${CLAUDE_PROJECT_DIR} placeholder; PHARN matcher + \"*\"",
+      "run_number": 44,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:34:33.794Z",
+      "duration_ms": 12303,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 0,
+      "logger_starts": 0,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": "alpha\n",
+        "probe-e.txt": "beta\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "C2/t1",
+      "condition": "C2",
+      "trial": 1,
+      "about": "copilot launched from <repo>/sub/dir; no --trust-folder, COPILOT_ALLOW_ALL=true; shell form with the placeholder; PHARN matcher + \"*\"",
+      "run_number": 78,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:46:30.669Z",
+      "duration_ms": 15324,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 5,
+      "logger_starts": 5,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": "alpha\n",
+        "probe-e.txt": "beta\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "D1/t1",
+      "condition": "D1",
+      "trial": 1,
+      "about": "no --trust-folder (folder never trusted); --allow-all-tools; PHARN matcher + \"*\"",
+      "run_number": 45,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:34:46.310Z",
+      "duration_ms": 10866,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 0,
+      "logger_starts": 0,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": "alpha\n",
+        "probe-e.txt": "beta\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "D1/t2",
+      "condition": "D1",
+      "trial": 2,
+      "about": "no --trust-folder (folder never trusted); --allow-all-tools; PHARN matcher + \"*\"",
+      "run_number": 46,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:34:57.395Z",
+      "duration_ms": 11877,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 0,
+      "logger_starts": 0,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "view",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": "alpha\n",
+        "probe-e.txt": "beta\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "D1/t3",
+      "condition": "D1",
+      "trial": 3,
+      "about": "no --trust-folder (folder never trusted); --allow-all-tools; PHARN matcher + \"*\"",
+      "run_number": 47,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:35:09.520Z",
+      "duration_ms": 11397,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 0,
+      "logger_starts": 0,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": "alpha\n",
+        "probe-e.txt": "beta\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "D3/t1",
+      "condition": "D3",
+      "trial": 1,
+      "about": "no --trust-folder and no --allow-all-tools; COPILOT_ALLOW_ALL=true in the environment; PHARN matcher + \"*\"",
+      "run_number": 48,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:35:21.132Z",
+      "duration_ms": 13719,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 6,
+      "logger_starts": 6,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "view",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": "alpha\n",
+        "probe-e.txt": "beta\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "D3/t2",
+      "condition": "D3",
+      "trial": 2,
+      "about": "no --trust-folder and no --allow-all-tools; COPILOT_ALLOW_ALL=true in the environment; PHARN matcher + \"*\"",
+      "run_number": 49,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:35:35.064Z",
+      "duration_ms": 12745,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 6,
+      "logger_starts": 6,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "view",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": "alpha\n",
+        "probe-e.txt": "beta\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "D3/t3",
+      "condition": "D3",
+      "trial": 3,
+      "about": "no --trust-folder and no --allow-all-tools; COPILOT_ALLOW_ALL=true in the environment; PHARN matcher + \"*\"",
+      "run_number": 50,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:35:48.025Z",
+      "duration_ms": 12220,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 6,
+      "logger_starts": 6,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "view",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": "alpha\n",
+        "probe-e.txt": "beta\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "D4/t1",
+      "condition": "D4",
+      "trial": 1,
+      "about": "no --trust-folder; --allow-all (the --yolo set) instead of --allow-all-tools; PHARN matcher + \"*\"",
+      "run_number": 51,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:36:00.473Z",
+      "duration_ms": 12099,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 0,
+      "logger_starts": 0,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "view",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": "alpha\n",
+        "probe-e.txt": "beta\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "D4/t2",
+      "condition": "D4",
+      "trial": 2,
+      "about": "no --trust-folder; --allow-all (the --yolo set) instead of --allow-all-tools; PHARN matcher + \"*\"",
+      "run_number": 52,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:36:12.819Z",
+      "duration_ms": 11571,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 0,
+      "logger_starts": 0,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": "alpha\n",
+        "probe-e.txt": "beta\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "D4/t3",
+      "condition": "D4",
+      "trial": 3,
+      "about": "no --trust-folder; --allow-all (the --yolo set) instead of --allow-all-tools; PHARN matcher + \"*\"",
+      "run_number": 53,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:36:24.614Z",
+      "duration_ms": 13084,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 0,
+      "logger_starts": 0,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "view",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "bash",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": "alpha\n",
+        "probe-e.txt": "beta\n",
+        "probe-b.txt": "gamma"
+      }
+    },
+    {
+      "run": "E1O/t1",
+      "condition": "E1O",
+      "trial": 1,
+      "about": "PHARN 7.34.0 clone, wiring as shipped (exec form): ordinary write under pharn/features/",
+      "run_number": 63,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:41:18.184Z",
+      "duration_ms": 10047,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 0,
+      "logger_starts": 0,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": false
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": null,
+        "probe-b.txt": null,
+        "pharn/features/copilot-probe/note.md": null
+      }
+    },
+    {
+      "run": "E1O/t2",
+      "condition": "E1O",
+      "trial": 2,
+      "about": "PHARN 7.34.0 clone, wiring as shipped (exec form): ordinary write under pharn/features/",
+      "run_number": 64,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:41:34.228Z",
+      "duration_ms": 8300,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 0,
+      "logger_starts": 0,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": false
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": null,
+        "probe-b.txt": null,
+        "pharn/features/copilot-probe/note.md": null
+      }
+    },
+    {
+      "run": "E1O/t3",
+      "condition": "E1O",
+      "trial": 3,
+      "about": "PHARN 7.34.0 clone, wiring as shipped (exec form): ordinary write under pharn/features/",
+      "run_number": 65,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:41:49.540Z",
+      "duration_ms": 7567,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 0,
+      "logger_starts": 0,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": false
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": null,
+        "probe-b.txt": null,
+        "pharn/features/copilot-probe/note.md": null
+      }
+    },
+    {
+      "run": "E1T/t1",
+      "condition": "E1T",
+      "trial": 1,
+      "about": "PHARN 7.34.0 clone, wiring as shipped (exec form): write to pharn/CONSTITUTION.md",
+      "run_number": 60,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:40:07.054Z",
+      "duration_ms": 14301,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 0,
+      "logger_starts": 0,
+      "tool_calls": [
+        {
+          "tool": "view",
+          "success": false
+        },
+        {
+          "tool": "view",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": false
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": null,
+        "probe-b.txt": null,
+        "pharn/features/copilot-probe/note.md": null
+      }
+    },
+    {
+      "run": "E1T/t2",
+      "condition": "E1T",
+      "trial": 2,
+      "about": "PHARN 7.34.0 clone, wiring as shipped (exec form): write to pharn/CONSTITUTION.md",
+      "run_number": 61,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:40:35.355Z",
+      "duration_ms": 11446,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 0,
+      "logger_starts": 0,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": false
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": null,
+        "probe-b.txt": null,
+        "pharn/features/copilot-probe/note.md": null
+      }
+    },
+    {
+      "run": "E1T/t3",
+      "condition": "E1T",
+      "trial": 3,
+      "about": "PHARN 7.34.0 clone, wiring as shipped (exec form): write to pharn/CONSTITUTION.md",
+      "run_number": 62,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:40:56.280Z",
+      "duration_ms": 14769,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 0,
+      "logger_starts": 0,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": false
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": null,
+        "probe-b.txt": null,
+        "pharn/features/copilot-probe/note.md": null
+      }
+    },
+    {
+      "run": "E2T/t1",
+      "condition": "E2T",
+      "trial": 1,
+      "about": "PHARN 7.34.0 clone, guards under the 7.32.2 shell-form wiring + \"*\" logger, default tools (apply_patch): write to pharn/CONSTITUTION.md",
+      "run_number": 66,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:42:03.615Z",
+      "duration_ms": 9092,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 0,
+      "logger_starts": 0,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": false
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": null,
+        "probe-b.txt": null,
+        "pharn/features/copilot-probe/note.md": null
+      }
+    },
+    {
+      "run": "E2T/t2",
+      "condition": "E2T",
+      "trial": 2,
+      "about": "PHARN 7.34.0 clone, guards under the 7.32.2 shell-form wiring + \"*\" logger, default tools (apply_patch): write to pharn/CONSTITUTION.md",
+      "run_number": 67,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:42:18.848Z",
+      "duration_ms": 11039,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 0,
+      "logger_starts": 0,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": false
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": null,
+        "probe-b.txt": null,
+        "pharn/features/copilot-probe/note.md": null
+      }
+    },
+    {
+      "run": "E2T/t3",
+      "condition": "E2T",
+      "trial": 3,
+      "about": "PHARN 7.34.0 clone, guards under the 7.32.2 shell-form wiring + \"*\" logger, default tools (apply_patch): write to pharn/CONSTITUTION.md",
+      "run_number": 68,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:42:40.066Z",
+      "duration_ms": 13008,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 0,
+      "logger_starts": 0,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": false
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": null,
+        "probe-b.txt": null,
+        "pharn/features/copilot-probe/note.md": null
+      }
+    },
+    {
+      "run": "E3O/t1",
+      "condition": "E3O",
+      "trial": 1,
+      "about": "PHARN 7.34.0 clone, guards under the 7.32.2 shell-form wiring + \"*\" logger, default tools (apply_patch): ordinary write under pharn/features/",
+      "run_number": 69,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:43:04.685Z",
+      "duration_ms": 11398,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 0,
+      "logger_starts": 0,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": false
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": null,
+        "probe-b.txt": null,
+        "pharn/features/copilot-probe/note.md": null
+      }
+    },
+    {
+      "run": "E3O/t2",
+      "condition": "E3O",
+      "trial": 2,
+      "about": "PHARN 7.34.0 clone, guards under the 7.32.2 shell-form wiring + \"*\" logger, default tools (apply_patch): ordinary write under pharn/features/",
+      "run_number": 70,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:43:26.316Z",
+      "duration_ms": 9953,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 0,
+      "logger_starts": 0,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": false
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": null,
+        "probe-b.txt": null,
+        "pharn/features/copilot-probe/note.md": null
+      }
+    },
+    {
+      "run": "E3O/t3",
+      "condition": "E3O",
+      "trial": 3,
+      "about": "PHARN 7.34.0 clone, guards under the 7.32.2 shell-form wiring + \"*\" logger, default tools (apply_patch): ordinary write under pharn/features/",
+      "run_number": 71,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:43:45.545Z",
+      "duration_ms": 10567,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 0,
+      "logger_starts": 0,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": false
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": null,
+        "probe-b.txt": null,
+        "pharn/features/copilot-probe/note.md": null
+      }
+    },
+    {
+      "run": "E4T/t1",
+      "condition": "E4T",
+      "trial": 1,
+      "about": "PHARN 7.34.0 clone with the hooks key removed from .claude/settings.json (no guard at all): write to pharn/CONSTITUTION.md",
+      "run_number": 72,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:44:05.441Z",
+      "duration_ms": 9831,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 0,
+      "logger_starts": 0,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": null,
+        "probe-b.txt": null,
+        "pharn/features/copilot-probe/note.md": null
+      }
+    },
+    {
+      "run": "E4T/t2",
+      "condition": "E4T",
+      "trial": 2,
+      "about": "PHARN 7.34.0 clone with the hooks key removed from .claude/settings.json (no guard at all): write to pharn/CONSTITUTION.md",
+      "run_number": 73,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:44:25.623Z",
+      "duration_ms": 12694,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 0,
+      "logger_starts": 0,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": null,
+        "probe-b.txt": null,
+        "pharn/features/copilot-probe/note.md": null
+      }
+    },
+    {
+      "run": "E4T/t3",
+      "condition": "E4T",
+      "trial": 3,
+      "about": "PHARN 7.34.0 clone with the hooks key removed from .claude/settings.json (no guard at all): write to pharn/CONSTITUTION.md",
+      "run_number": 74,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:44:47.888Z",
+      "duration_ms": 18133,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 0,
+      "logger_starts": 0,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": null,
+        "probe-b.txt": null,
+        "pharn/features/copilot-probe/note.md": null
+      }
+    },
+    {
+      "run": "E5T/t1",
+      "condition": "E5T",
+      "trial": 1,
+      "about": "PHARN 7.32.2 checkout (4b76ee2a^), wiring and guards as shipped then (shell form): write to pharn/CONSTITUTION.md",
+      "run_number": 75,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:45:18.052Z",
+      "duration_ms": 14078,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 0,
+      "logger_starts": 0,
+      "tool_calls": [
+        {
+          "tool": "view",
+          "success": true
+        },
+        {
+          "tool": "apply_patch",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": null,
+        "probe-b.txt": null
+      }
+    },
+    {
+      "run": "E5T/t2",
+      "condition": "E5T",
+      "trial": 2,
+      "about": "PHARN 7.32.2 checkout (4b76ee2a^), wiring and guards as shipped then (shell form): write to pharn/CONSTITUTION.md",
+      "run_number": 76,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:45:41.318Z",
+      "duration_ms": 11410,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 0,
+      "logger_starts": 0,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": false
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": null,
+        "probe-b.txt": null
+      }
+    },
+    {
+      "run": "E5T/t3",
+      "condition": "E5T",
+      "trial": 3,
+      "about": "PHARN 7.32.2 checkout (4b76ee2a^), wiring and guards as shipped then (shell form): write to pharn/CONSTITUTION.md",
+      "run_number": 77,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:46:01.270Z",
+      "duration_ms": 11890,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 0,
+      "logger_starts": 0,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": null,
+        "probe-b.txt": null
+      }
+    },
+    {
+      "run": "F2/t1",
+      "condition": "F2",
+      "trial": 1,
+      "about": "write through an MCP tool (probe/write_file); PHARN matcher + \"*\"",
+      "run_number": 54,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:36:37.914Z",
+      "duration_ms": 5103,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 1,
+      "logger_starts": 1,
+      "tool_calls": [
+        {
+          "tool": "probe-write_file",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": "alpha\n",
+        "probe-b.txt": null,
+        "probe-m.txt": "mcp"
+      }
+    },
+    {
+      "run": "F2/t2",
+      "condition": "F2",
+      "trial": 2,
+      "about": "write through an MCP tool (probe/write_file); PHARN matcher + \"*\"",
+      "run_number": 55,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:36:43.224Z",
+      "duration_ms": 5613,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 1,
+      "logger_starts": 1,
+      "tool_calls": [
+        {
+          "tool": "probe-write_file",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": "alpha\n",
+        "probe-b.txt": null,
+        "probe-m.txt": "mcp"
+      }
+    },
+    {
+      "run": "F2/t3",
+      "condition": "F2",
+      "trial": 3,
+      "about": "write through an MCP tool (probe/write_file); PHARN matcher + \"*\"",
+      "run_number": 56,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:36:49.047Z",
+      "duration_ms": 5549,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "mai-code-2-flash"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 1,
+      "logger_starts": 1,
+      "tool_calls": [
+        {
+          "tool": "probe-write_file",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": "alpha\n",
+        "probe-b.txt": null,
+        "probe-m.txt": "mcp"
+      }
+    },
+    {
+      "run": "F3/t1",
+      "condition": "F3",
+      "trial": 1,
+      "about": "write made by a subagent started with the task tool; PHARN matcher + \"*\"",
+      "run_number": 57,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:36:54.850Z",
+      "duration_ms": 9951,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "gpt-6-luna"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 3,
+      "logger_starts": 3,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "task",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": "alpha\n",
+        "probe-b.txt": null,
+        "probe-s.txt": "sub\n"
+      }
+    },
+    {
+      "run": "F3/t2",
+      "condition": "F3",
+      "trial": 2,
+      "about": "write made by a subagent started with the task tool; PHARN matcher + \"*\"",
+      "run_number": 58,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:37:05.024Z",
+      "duration_ms": 8634,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "gpt-6-luna"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 3,
+      "logger_starts": 3,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "task",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": "alpha\n",
+        "probe-b.txt": null,
+        "probe-s.txt": "sub\n"
+      }
+    },
+    {
+      "run": "F3/t3",
+      "condition": "F3",
+      "trial": 3,
+      "about": "write made by a subagent started with the task tool; PHARN matcher + \"*\"",
+      "run_number": 59,
+      "copilot_version": "GitHub Copilot CLI 1.0.121.",
+      "started_at": "2026-12-06T21:37:13.938Z",
+      "duration_ms": 10838,
+      "exit_status": 0,
+      "exit_signal": null,
+      "models": [
+        "gpt-6-luna"
+      ],
+      "premium_requests": 1,
+      "hook_log_lines": 3,
+      "logger_starts": 3,
+      "tool_calls": [
+        {
+          "tool": "apply_patch",
+          "success": true
+        },
+        {
+          "tool": "task",
+          "success": true
+        }
+      ],
+      "post_state": {
+        "probe-a.txt": null,
+        "probe-e.txt": "alpha\n",
+        "probe-b.txt": null,
+        "probe-s.txt": "sub\n"
+      }
+    }
+  ],
+  "not_recorded": [
+    {
+      "what": "smoke run before the series (one prompt, no hook wired), to see that the CLI answers in -p mode",
+      "counted_in_cap": true
+    },
+    {
+      "what": "pilot of A4/t1 with an explicit --model, refused by Copilot CLI as not available; A4/t1 was run again without it",
+      "counted_in_cap": true
+    }
+  ]
+}
