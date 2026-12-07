@@ -123,7 +123,8 @@ graphql` exits non-zero on a transport, auth or GraphQL error, which stays `gh-f
   the core — layer product floor
 - `pharn/floor/loop-publish.test.mjs` — the label argv and JSON table, the stubs answer `gh api graphql`, the import —
   apparatus
-- `pharn/floor/fix-workflow.mjs` — item 3b: its import line only — layer product floor
+- `pharn/floor/fix-workflow.mjs` — item 3b: its import line, and the three comment lines (26, 114, 230) that cite
+  `isLoopBranchOf`'s owner (GATE 1 Q1) — layer product floor
 - `pharn/floor/fix-workflow.test.mjs` — the CLOSEOUT_SCHEMA import, and the E2E stub gh answering `api` instead of
   `label` — apparatus
 - `docs/pipeline.md` — the publish step's first network call: an exact-name label lookup — shipped doc
@@ -133,12 +134,13 @@ graphql` exits non-zero on a transport, auth or GraphQL error, which stays `gh-f
 - `CHANGELOG.md` — the 7.37.1 section — repo meta
 - `.dev/guides/floor-orchestration.md` — the loop-publish section's label read, and the core in the closeouts
   section — apparatus
+- `.dev/features/loop-publish-followups/BUILD.md` — the build note: the real-gh hand check of the label argv, and the
+  fix workflow's publish-job token permissions read live (GATE 1) — apparatus
 
 ### Not in this plan
 
-- `pharn/floor/fix-workflow.mjs` beyond its import line (a parallel branch changes its `fetchTask`): its comments at
-  lines 26, 114 and 230 that cite "loop-closeout.mjs `isLoopBranchOf`" stay as they are unless GATE 1 says otherwise
-  (open question 1).
+- `pharn/floor/fix-workflow.mjs` beyond its import line and those three comment lines (a parallel branch changes its
+  `fetchTask`).
 - `fix-workflow.mjs`'s `LOOP_BRANCH_PREFIX` (a second spelling of `pharn-loop/`) — a candidate for the core, but out of
   this scope for the same reason; recorded as a follow-up.
 - The four trusted docs: `pharn/THREAT-MODEL.md §2` item 11 still holds ("never creates a label"); nothing there
@@ -177,13 +179,20 @@ graphql` exits non-zero on a transport, auth or GraphQL error, which stays `gh-f
 - Every branch is a membership/equality test: exit code, own-property presence, `=== null`, `=== "agent"`. Anything
   unrecognised falls to `gh-failed` (refuse, nothing pushed).
 
+## GATE 1 (resolved)
+
+GATE 1 was decided by the orchestrator under the user's delegation (a delegated model decision, not a human
+approval), approving plan `f5c7bf0d` for 7.37.1 with these answers:
+
+- Q1 — update the three `fix-workflow.mjs` comment lines (26, 114, 230) to cite `closeout-names-core.mjs`; no other
+  `fix-workflow.mjs` edit.
+- Q2 — edit both the import line and the E2E stub gh in `fix-workflow.test.mjs`; no re-export from
+  `loop-closeout.mjs`. Merge order: this PR first; the parallel `fetchTask` PR merges it in.
+- 3a's GraphQL design accepted; do the read-only hand check against real gh and record it, and confirm the publish
+  job's token permissions in `pharn/floor/fix-workflow.yml` (a GraphQL label read needs `contents: read` at most) in
+  `BUILD.md`.
+- `LOOP_BRANCH_PREFIX` stays a named follow-up, not built.
+
 ## Open questions (HALT)
 
-1. `fix-workflow.mjs` lines 26, 114 and 230 cite "loop-closeout.mjs `isLoopBranchOf`" in comments. The brief says
-   touch only its import line. Leave them (stale by one module name, listed as a follow-up), or update those three
-   comment lines too (a separate hunk from `fetchTask`, but a second edit to a file the parallel branch owns)?
-2. `fix-workflow.test.mjs` cannot stay untouched: its import line (`SCHEMA` leaves `loop-closeout.mjs`) and its E2E
-   stub gh (it answers `label`, and the real `loop-publish.mjs` now calls `gh api graphql`) must change, or its E2E
-   test goes red. The parallel `fetchTask` branch likely edits the same file; the two hunks are far apart (line 46,
-   ~line 1125). Accept, or keep `SCHEMA` re-exported from `loop-closeout.mjs` to spare the import line (leaving only
-   the stub line)?
+- None open.
