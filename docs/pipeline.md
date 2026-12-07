@@ -427,7 +427,9 @@ the container, run `/pharn-loop <description>` as usual, in an interactive `clau
 headless with `claude -p --permission-mode auto`. Both forms are measured, outside a container: the interactive one
 completed a `--quick` loop with its stage agents in the background (PHARN 7.1.1, Claude Code 2.1.310), and the headless
 one ran its stage agents in the foreground but stopped at the entry check (6.73.2, which sent `run_in_background:
-false`; 7.1.1 sends no such parameter, and headless under it is not measured). The green branch it commits lives
+false`; 7.1.1 sends no such parameter, and no full headless loop has run since). In a GitHub Actions job (PHARN 7.35.0,
+Claude Code 2.1.333) a no-model preflight measured how a headless run starts there, not a run itself: see
+[Running a fix from CI](#running-a-fix-from-ci). The green branch it commits lives
 in the mounted repository. The loop pushes nothing; the optional publish step below does, when you run it.
 
 ### Publishing a green branch
@@ -482,8 +484,16 @@ the push. The pull request is a draft so that a person reviews it before it is m
 Since 7.34.0 PHARN ships a GitHub Actions workflow template, `pharn/floor/fix-workflow.yml`. When you dispatch it for
 one pharn.dev incident, it runs `/pharn-loop --fix` and opens a draft pull request if the run is green. The live
 dispatch is **unmeasured**: no run of it has happened yet. It needs the pharn.dev route that serves a fix task
-(pharn-app CORE-508, not live yet) and `/pharn-loop --fix <task-file>` (CORE-655). CORE-536 makes the first headless
-run.
+(pharn-app CORE-508, not live yet); `/pharn-loop --fix <task-file>`, which it runs, shipped in 7.35.0 (CORE-655).
+
+What is measured (2026-12-06, PHARN 7.35.0, Claude Code 2.1.333, `ubuntu-latest`): a copy of the template in a fixture
+repository, its fetch job reading a committed task in place of pharn.dev, dispatched before any model credential was
+set. In the fix job, before the model step, the steps got no `GITHUB_TOKEN`, no `GH_TOKEN` and no git
+`http.*.extraheader`; PHARN's isolation check read `ISOLATED` with `env:GITHUB_ACTIONS` as its only evidence; and
+`claude -p --permission-mode auto` started headless with `/pharn-loop` loaded, then stopped because it had no
+credential. A full headless fix run, its stop decision, its cost and its duration are **not measured** yet: that run
+needs the GitHub setting below, and it is tracked as #531
+([the record](../.dev/features/headless-fix-e2e/RECORD.md)).
 
 pharn-cli installs the template below `pharn/` with the rest of the floor and never writes into `.github/`, because an
 installer that adds a workflow could run code in your CI. Copy it yourself, from the project root:
