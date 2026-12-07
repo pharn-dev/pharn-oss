@@ -47,6 +47,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
   Dev apparatus only, so no `SKILLS_VERSION` bump.
 
+- 2026-12-06: **A record of the first fix-workflow job in GitHub Actions, measured up to the model step (CORE-536).**
+  A copy of the fix workflow ran in a private fixture repository on PHARN 7.35.0 and Claude Code 2.1.333, with no model
+  credential set. In the fix job the steps got no `GITHUB_TOKEN`, no `GH_TOKEN` and no git extraheader, PHARN's
+  isolation check read `ISOLATED` (`env:GITHUB_ACTIONS`), and Claude Code started headless with `/pharn-loop` loaded.
+  The paid fix run was not dispatched, because the organization does not let Actions open pull requests, so its
+  outcome, cost and duration stay unmeasured (#531). `README.md` and `docs/pipeline.md` now say exactly this. Record:
+  `.dev/features/headless-fix-e2e/RECORD.md`.
+
 ## [7.35.0] - 2026-12-06
 
 ### Added
