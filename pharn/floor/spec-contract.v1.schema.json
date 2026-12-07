@@ -1,0 +1,88 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "spec-contract/1",
+  "description": "pharn/features/<name>/spec-contract.json: the approved SPEC's id, pin and criteria, and the tests and test files the AC-TESTS lock pinned before the build. Written by pharn/floor/spec-contract.mjs; contract: pharn/pharn-contracts/spec-contract.md. Agreement between files, never provenance.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["approval", "criteria", "schema", "spec"],
+  "dependencies": {
+    "pinned": ["tests"],
+    "tests": ["pinned"]
+  },
+  "definitions": {
+    "acId": { "type": "string", "pattern": "^AC-[1-9][0-9]*$" },
+    "clean": { "type": "string", "minLength": 1, "maxLength": 4096, "pattern": "^[^\\u0000-\\u001F\\u007F]+$" },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+  },
+  "properties": {
+    "approval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["by"],
+      "properties": {
+        "by": { "enum": ["model", "unstated"] }
+      }
+    },
+    "criteria": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id"],
+        "properties": {
+          "id": { "$ref": "#/definitions/acId" }
+        }
+      }
+    },
+    "pinned": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "sha256"],
+        "properties": {
+          "path": { "$ref": "#/definitions/clean" },
+          "sha256": { "$ref": "#/definitions/sha256" }
+        }
+      }
+    },
+    "schema": { "const": "spec-contract/1" },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["allowed", "forbidden"],
+      "properties": {
+        "allowed": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/definitions/clean" } },
+        "forbidden": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/definitions/clean" } }
+      }
+    },
+    "spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["content_hash", "id", "path"],
+      "properties": {
+        "content_hash": { "$ref": "#/definitions/sha256" },
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,63}$" },
+        "path": { "$ref": "#/definitions/clean" }
+      }
+    },
+    "tests": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["criterion", "test"],
+        "properties": {
+          "criterion": { "$ref": "#/definitions/acId" },
+          "test": { "$ref": "#/definitions/clean" }
+        }
+      }
+    }
+  }
+}

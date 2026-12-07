@@ -34,6 +34,56 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   who works alone gets the spec checks at warn level. The contract never says a person approved. What the record does
   not prove is stated beside it. `PROTECTED-FOLLOWUPS.md` holds draft `pharn/LIMITS.md` §1d text for the maintainer,
   applied with CORE-538. Nothing in the product changes.
+
+## [7.36.0] - 2026-12-07
+
+### Added
+
+- 2026-12-07: **PHARN writes `pharn/features/<name>/spec-contract.json`, a small tool-neutral file a CI check can
+  compare a pull request against, next to the AC-TESTS lock (CORE-538).** It holds the approved SPEC's id, pin,
+  criteria ids and `approval.by` (`model` or `unstated`, never a person), then the tests and test files the lock pinned
+  before the build, in canonical bytes (sorted keys, two-space indent, one trailing LF).
+  - A new floor CLI, `pharn/floor/spec-contract.mjs`, writes and checks it. `/pharn-spec` Step 5 item 4 runs
+    `--start` after the pin. `/pharn-test` Step 6b runs `--complete` after the red run is recorded, which refuses
+    (`approved-part-changed`, nothing written) when the approved part on disk no longer matches the pinned SPEC, then
+    `--check`. A quick run writes it through the same two steps. A bootstrap lock keeps the approved part only, and
+    a SPEC pinned before 7.36.0 gets the whole file at `/pharn-test`.
+  - The first draft of the schema is `pharn/floor/spec-contract.v1.schema.json` (JSON Schema draft-07), and the
+    contract is `pharn/pharn-contracts/spec-contract.md`. A dev test validates written contracts with ajv (now a
+    declared devDependency, already in the lockfile) and binds the schema's keys, enum and patterns to the floor
+    validator.
+  - The loop commits the file with the feature's other artifacts. Regress exempts it, reconcile does not, the worktree
+    fingerprint includes it, and `/pharn-plan`'s mapping check REDs a PLAN naming it (`ac-artifact-in-plan`).
+  - **Bounds:** the contract is agreement between files the run can write, never provenance (`pharn/LIMITS.md §9`);
+    no PHARN gate reads it in this release; the lock does not change. The pharn-ci reader, its fixture and the
+    schema drift check are deferred to CORE-473.
+- 2026-12-06: **The record of the Copilot CLI hook probe is committed: what PHARN's two write guards do under GitHub
+  Copilot CLI 1.0.121, with the kit that made the runs and a scrubbed copy of the evidence (CORE-630).**
+  `.dev/features/copilot-hook-probe/RECORD.md` holds the nine comments posted on the issue, as posted. Measured in `-p`
+  mode on one machine, 78 recorded runs in 30 conditions, PHARN 7.34.0 (and 7.32.2 for one condition): Copilot CLI
+  reads `PreToolUse` hooks from `.claude/settings.json` only in a folder the user trusts. In the exec form PHARN ships
+  since 7.33.0 the guard scripts never start and every `apply_patch` edit is denied, whatever its path. Started by the
+  7.32.2 shell-form wiring, the 7.34.0 guards receive no path and deny every such edit; as shipped at 7.32.2 they allow
+  one to a trusted doc. Shell and MCP writes reach no hook, and a hook that times out is passed over. So on Copilot CLI
+  no PHARN guard reduces to a floor primitive in this measurement. The record recommends telling Copilot users this and
+  shipping no Copilot wiring on it; it does not decide Copilot support.
+  - `kit/` holds the scripts that made the runs, plus `paths.mjs`. Sixteen of the seventeen are not the bytes that ran:
+    seven were changed before the commit and nine differ in formatting only (`kit/README.md` lists each file's as-run
+    SHA-256). The runs root now comes from `PROBE_ROOT` and is refused when unset or inside a git repository, because
+    every condition writes a `.claude/settings.json` there. The committed kit was not run against Copilot CLI after
+    that change.
+  - `evidence/` holds every hook-log line (120) and the 124 debug-log and session-event lines the record cites, with
+    paths replaced by placeholders. The raw logs are not in the repository, so that a committed line is the line
+    Copilot wrote rests on `kit/collect-evidence.mjs` and is not checked.
+  - `kit/evidence.test.mjs` runs in `npm test`: every citation in the record has its row, and three totals the record
+    states equal the counts over the evidence. No file of the feature matches four shapes: a path below `/Users/` or
+    `/home/`, a macOS temp root, a GitHub token prefix, an e-mail address outside the reserved `.invalid` (the kit
+    commits as one such address). It does not look for a plain `/tmp/` path or another vendor's token. It also runs
+    the collector on a small runs folder it builds, which holds how the collector scrubs and what it refuses there,
+    not what it did on the real runs.
+
+  Dev apparatus only, so no `SKILLS_VERSION` bump.
+
 - 2026-12-06: **A measurement record of PHARN's two write guards under Gemini CLI 0.72.0 (CORE-642): they do not run
   there, and the recommendation is to tell Gemini users so rather than ship Gemini wiring.** Measured headless on macOS
   27.0.1 against pharn-oss `de4d365d` (7.34.0), 48 cases and 140 trials, with the model replaced by a local mock of the

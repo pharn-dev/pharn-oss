@@ -21,8 +21,9 @@ reads:
     "pharn/floor/check-ac-style.mjs",
     "pharn/floor/check-ac-types.mjs",
     "pharn/floor/run-gates.mjs",
+    "pharn/floor/spec-contract.mjs",
   ]
-writes: ["<AC test files: AC-TESTS.md ## Files, via --from-plan>", "pharn/features/<name>/AC-TESTS.lock.json"]
+writes: ["<AC test files, via --from-plan>", "pharn/features/<name>/AC-TESTS.lock.json", "pharn/features/<name>/spec-contract.json"]
 constitution_refs: ["P0", "P1", "P2", "P3", "P5", "P6", "P7"]
 version: "0.5.0"
 ---
@@ -310,6 +311,27 @@ the matched test ids per AC, each results file's digest, and a digest binding it
 --require-red-run` must print GREEN. The evidence lives in the committed lock, not in `pharn/.run/` — the next run
 wipes `pharn/.run/pharn-test/gates`.
 
+## Step 6b — Complete the spec contract (FLOOR — derived by the script from the SPEC pin and the lock)
+
+Re-scope to the contract, then complete and check it:
+
+```bash
+node .claude/hooks/set-writes-scope.cjs --from-frontmatter .claude/commands/pharn-test.md --target pharn/features/<name>/spec-contract.json
+```
+
+```bash
+node pharn/floor/spec-contract.mjs --complete <name>
+```
+
+```bash
+node pharn/floor/spec-contract.mjs --check <name>
+```
+
+`--complete` adds the lock's red-run tests and pinned files to the approved part `/pharn-spec` wrote, and refuses when
+that part no longer matches the pinned SPEC (`pharn/pharn-contracts/spec-contract.md`). Exit `1` from either →
+**`contract-red`**: quote the `RED —` lines, run the Final step, stop. Exit `2` → **`contract-unusable`**: the same.
+`--check` must print GREEN.
+
 **Before ending your turn, run the release step — `## Final step — release the writes-scope`, below.** It is a
 **procedure** step, not reference material; it sits beneath the claims block for document layout only, and a
 reader who stops at the turn-end never reaches it.
@@ -342,7 +364,8 @@ node pharn/floor/ac-tests-lock.mjs --check <name> --require-red-run --allow-boot
 A non-zero `--write-bootstrap` → **`bootstrap-refused`** (the SPEC is not Approved and un-drifted — the script
 re-runs `check-spec-approved.mjs` itself —, is not test-infra, or an AC-TESTS.md exists; or, 6.21.1, that approval
 check crashed: `UNUSABLE child-crashed — …`, no verdict on the SPEC). `--allow-bootstrap` is the
-one place this command accepts a lock with no red run. Run the Final step. **End your turn.**
+one place this command accepts a lock with no red run. No contract step: a bootstrap lock pins no test, so the spec
+contract keeps the approved part `/pharn-spec` wrote. Run the Final step. **End your turn.**
 
 ## What you may claim (P0)
 
@@ -377,6 +400,10 @@ not (P0)" (`pharn/pharn-contracts/ac-tests.md`) owns the bounds cited here.
   both ways: a legitimate test passing a value only the built target accepts IS refused, and a test-own error with a
   listed code (`TS2339`) passes to the post-build gates; output not in tsc's format, or an unmeasured gate, is a
   `NOTE` (bounds: `pharn/floor/ac-types-core.mjs`, header).
+- **Floor (7.36.0):** the spec contract's completed part equals the lock's red-run tests and pinned files, and its
+  approved part still equals the pinned SPEC — `spec-contract.mjs --complete` and `--check` (equality over the lock's
+  content-hash check and the SPEC pin). Agreement, not provenance: the three files are all in the writable tree
+  (`pharn/pharn-contracts/spec-contract.md`).
 - **Weaker, stated:** a `spec_kind: test-infra` SPEC gets a bootstrap lock — no tests, no run, nothing shown
   failing before the build.
 - **Bound:** this stage runs BEFORE the build's reconcile anchor, so a Bash write by this stage outside its scope
