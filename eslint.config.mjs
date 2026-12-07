@@ -11,6 +11,10 @@ export default [
       // The defect probe set (CORE-90): hashed bytes, and its fixture project is ES modules in `.js` files, which this
       // config reads as CommonJS. The `.prettierignore` twin says why the bytes are pinned.
       ".dev/probes/**",
+      // The gemini-hook-probe kit (CORE-642): the measured bytes, changed only in the root lookup, with each file's
+      // measured sha256 in that feature's RECORD.md. As measured it fails `no-useless-assignment` and `no-control-regex`
+      // once each; a fix would make it differ from what ran. The `.prettierignore` twin says the same.
+      ".dev/features/gemini-hook-probe/kit/**",
       // Other Claude Code sessions' worktrees. They are git-excluded (.git/info/exclude), not tracked, so this removes
       // no repo file from lint coverage. Flat config does not skip dot-directories, so without it a bare `lint` in a
       // main checkout lints every nested worktree: measured, a .mjs with two lint errors in a nested copy of HEAD failed it.

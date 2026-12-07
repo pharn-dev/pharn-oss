@@ -19,6 +19,11 @@ pharn/floor/test-fixtures
 .dev/features/core-357-spec-constraints-measure/evidence/
 # The sandbox-probe record's evidence (CORE-586): session bundles assembled by a script, kept as written.
 .dev/features/sandbox-probe/evidence/
+# The gemini-hook-probe record (CORE-642): its kit is the measured bytes, changed only in the root lookup (RECORD.md
+# lists each file's measured sha256), so a formatter must not rewrite it; its evidence is assembled by a script and kept
+# as written. The eslint.config.mjs twin ignores the kit for the same reason.
+.dev/features/gemini-hook-probe/kit/
+.dev/features/gemini-hook-probe/evidence/
 
 # Generated capability catalog: byte-for-byte output of `npm run docs:generate`, guarded by
 # .dev/floor/check-capability-catalog.mjs. Excluded so the formatter can never rewrite committed

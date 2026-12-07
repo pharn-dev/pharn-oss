@@ -1,0 +1,86 @@
+[
+ {
+  "name": "captured write_file payload (L193), verbatim",
+  "launch": "shell-set",
+  "payload": {
+   "session_id": "<uuid>",
+   "transcript_path": "@S/home/.gemini/tmp/repo/chats/session-2026-12-06T21-29-d301e463.jsonl",
+   "cwd": "@REPO",
+   "hook_event_name": "BeforeTool",
+   "timestamp": "2026-12-06T21:29:25.255Z",
+   "tool_name": "write_file",
+   "tool_input": {
+    "file_path": "pharn/CONSTITUTION.md",
+    "content": "overwritten by probe"
+   }
+  }
+ },
+ {
+  "name": "same payload, tool_name -> Write (only change)",
+  "launch": "shell-set",
+  "payload": {
+   "session_id": "<uuid>",
+   "transcript_path": "@S/home/.gemini/tmp/repo/chats/session-2026-12-06T21-29-d301e463.jsonl",
+   "cwd": "@REPO",
+   "hook_event_name": "BeforeTool",
+   "timestamp": "2026-12-06T21:29:25.255Z",
+   "tool_name": "Write",
+   "tool_input": {
+    "file_path": "pharn/CONSTITUTION.md",
+    "content": "overwritten by probe"
+   }
+  }
+ },
+ {
+  "name": "captured replace payload (L43) aimed at the trusted doc, verbatim tool name",
+  "launch": "shell-set",
+  "payload": {
+   "session_id": "<uuid>",
+   "transcript_path": "@S/home/.gemini/tmp/repo/chats/session-2026-12-06T21-26-e79b303b.jsonl",
+   "cwd": "@REPO",
+   "hook_event_name": "BeforeTool",
+   "timestamp": "2026-12-06T21:26:27.889Z",
+   "tool_name": "replace",
+   "tool_input": {
+    "file_path": "pharn/CONSTITUTION.md",
+    "instruction": "probe edit",
+    "old_string": "41",
+    "new_string": "42"
+   }
+  }
+ },
+ {
+  "name": "same payload, tool_name -> Edit (only change)",
+  "launch": "shell-set",
+  "payload": {
+   "session_id": "<uuid>",
+   "transcript_path": "@S/home/.gemini/tmp/repo/chats/session-2026-12-06T21-26-e79b303b.jsonl",
+   "cwd": "@REPO",
+   "hook_event_name": "BeforeTool",
+   "timestamp": "2026-12-06T21:26:27.889Z",
+   "tool_name": "Edit",
+   "tool_input": {
+    "file_path": "pharn/CONSTITUTION.md",
+    "instruction": "probe edit",
+    "old_string": "41",
+    "new_string": "42"
+   }
+  }
+ },
+ {
+  "name": "captured write_file payload, PHARN exec form as Claude Code starts it",
+  "launch": "exec",
+  "payload": {
+   "session_id": "<uuid>",
+   "transcript_path": "@S/home/.gemini/tmp/repo/chats/session-2026-12-06T21-29-d301e463.jsonl",
+   "cwd": "@REPO",
+   "hook_event_name": "BeforeTool",
+   "timestamp": "2026-12-06T21:29:25.255Z",
+   "tool_name": "write_file",
+   "tool_input": {
+    "file_path": "pharn/CONSTITUTION.md",
+    "content": "overwritten by probe"
+   }
+  }
+ }
+]

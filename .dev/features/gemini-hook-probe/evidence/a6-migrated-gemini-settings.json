@@ -1,0 +1,39 @@
+{
+  "hooks": {
+    "BeforeTool": [
+      {
+        "matcher": "write_file|replace|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "command": "node",
+            "type": "command"
+          },
+          {
+            "command": "node",
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "AfterTool": [],
+    "BeforeAgent": [],
+    "AfterAgent": [
+      {
+        "hooks": [
+          {
+            "command": "node",
+            "type": "command",
+            "timeout": 10000
+          }
+        ]
+      }
+    ],
+    "Notification": [],
+    "SessionStart": [],
+    "SessionEnd": [],
+    "PreCompress": [],
+    "BeforeModel": [],
+    "AfterModel": [],
+    "BeforeToolSelection": []
+  }
+}
