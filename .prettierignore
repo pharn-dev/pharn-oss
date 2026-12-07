@@ -136,6 +136,11 @@ pharn/features/*/spec-contract.json
 # a future formatter that DOES understand it cannot silently re-wrap the fixture the parity test pins.
 pharn/floor/test-fixtures/cost-ledger/
 
+# The CORE-630 probe evidence is written by `.dev/features/copilot-hook-probe/kit/collect-evidence.mjs`: two JSONL
+# files (one log line per row) and two JSON files in the emitter's own bytes. A formatter that re-wrapped them would
+# make a re-run of the collector look like a change of evidence.
+.dev/features/copilot-hook-probe/evidence/
+
 # Trusted spec docs: human-only, hook-protected. Excluded from the formatter
 # so style fixes can never mutate their content-hash (fix #4 / spec-drift).
 # They may still be formatted by hand; they are out of the formatter's scope only.

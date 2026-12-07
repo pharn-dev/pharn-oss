@@ -1,0 +1,82 @@
+{
+  "base": "51e7efe21d83595aeaeb223ed43865f1fed6d509",
+  "inside": [
+    ".prettierignore",
+    "CHANGELOG.md",
+    ".dev/features/copilot-hook-probe/GRILL.md",
+    ".dev/features/copilot-hook-probe/PLAN.md",
+    ".dev/features/copilot-hook-probe/RECORD.md",
+    ".dev/features/copilot-hook-probe/evidence/cited-lines.jsonl",
+    ".dev/features/copilot-hook-probe/evidence/hook-logs.jsonl",
+    ".dev/features/copilot-hook-probe/evidence/runs.json",
+    ".dev/features/copilot-hook-probe/evidence/scrub-report.json",
+    ".dev/features/copilot-hook-probe/kit/README.md",
+    ".dev/features/copilot-hook-probe/kit/aggregate.mjs",
+    ".dev/features/copilot-hook-probe/kit/assemble-record.mjs",
+    ".dev/features/copilot-hook-probe/kit/batch.mjs",
+    ".dev/features/copilot-hook-probe/kit/collect-evidence.mjs",
+    ".dev/features/copilot-hook-probe/kit/conditions-10-a.mjs",
+    ".dev/features/copilot-hook-probe/kit/conditions-11-a10.mjs",
+    ".dev/features/copilot-hook-probe/kit/conditions-12-a11.mjs",
+    ".dev/features/copilot-hook-probe/kit/conditions-20-bcdf.mjs",
+    ".dev/features/copilot-hook-probe/kit/conditions-30-e.mjs",
+    ".dev/features/copilot-hook-probe/kit/conditions-31-e5.mjs",
+    ".dev/features/copilot-hook-probe/kit/conditions-40-spare.mjs",
+    ".dev/features/copilot-hook-probe/kit/control-claude-shape.mjs",
+    ".dev/features/copilot-hook-probe/kit/events.mjs",
+    ".dev/features/copilot-hook-probe/kit/evidence.test.mjs",
+    ".dev/features/copilot-hook-probe/kit/mcp-write-server.cjs",
+    ".dev/features/copilot-hook-probe/kit/paths.mjs",
+    ".dev/features/copilot-hook-probe/kit/probe-hook.cjs.tmpl",
+    ".dev/features/copilot-hook-probe/kit/replay-guards.mjs",
+    ".dev/features/copilot-hook-probe/kit/run.mjs",
+    ".dev/features/copilot-hook-probe/kit/summarize.mjs",
+    ".dev/features/copilot-hook-probe/kit/tally.mjs"
+  ],
+  "outside_gates": {
+    "format:check": {
+      "base": 0,
+      "head": 0
+    },
+    "lint": {
+      "base": 0,
+      "head": 0
+    },
+    "lint:md": {
+      "base": 0,
+      "head": 0
+    },
+    "structural:pharn/pharn-review/trust-fence/evals/expected/expected-injection-comment.json": {
+      "base": 0,
+      "head": 0
+    },
+    "tests": {
+      "base": 0,
+      "head": 0
+    },
+    "validate": {
+      "base": 0,
+      "head": 0
+    }
+  },
+  "regressions": [],
+  "pre_existing": [],
+  "verdict": "no-regressions",
+  "per_test": {
+    "gate": "tests",
+    "base": {
+      "passed": 7477,
+      "failed": 0,
+      "skipped": 1,
+      "suite_errors": 0
+    },
+    "head": {
+      "passed": 7477,
+      "failed": 0,
+      "skipped": 1,
+      "suite_errors": 0
+    },
+    "new_failures": [],
+    "still_failing": 0
+  }
+}
