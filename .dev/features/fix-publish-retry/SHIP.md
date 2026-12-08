@@ -42,6 +42,19 @@ deferred: none
   green.
 - **Compatibility with 7.37.1.** With this branch's test diff applied over `loop-publish-followups` (`62024fde`), the
   file's 27 tests pass, measured in a scratch worktree.
+- **Merged `origin/main` after #539 (7.37.1) landed, and verified a third time.** The coordinator asked for this on
+  2026-12-08. #539 merged as `95f20f26` and was merged into this branch as `d5ba3e6c`: no rebase, no force-push.
+  - Main's `[7.37.1]` CHANGELOG section was kept byte-for-byte, checked with `cmp` against `origin/main`. It sits
+    below this branch's `[7.37.2]`.
+  - `SKILLS_VERSION` and the README badge stay 7.37.2. `pharn-install.json` was regenerated with
+    `npm run docs:generate`, not merged by hand.
+  - The re-run tests' gh stub dropped its legacy `gh label list` arm and now expects `api graphql`.
+  - Verify was re-run from `init` without re-anchoring: **PASS**, stamp `42593219…`. reconcile came back CLEAN, with
+    #539's 19 paths classified `merged`. That third run's verdict is the one recorded in the block above.
+  - The per-PR checks against `origin/main` (`95f20f26`) all exited 0: `check:changelog-entry`, `check:changelog`,
+    `check:surface-bump` and `check:instruction-growth`. `check:ship-record` was run after this file was committed.
+  - Regress was not re-run. The merge brought only upstream bytes, which `reconcile` classifies as `merged`, and the
+    third verify's full `npm test` over the merged tree is green.
 - Review: `.dev/features/fix-publish-retry/REVIEW.md` (GREEN, 0 floor findings). Grill:
   `.dev/features/fix-publish-retry/GRILL.md` (advisory).
 - No trusted-doc change is proposed: option A needs no edit to `pharn/THREAT-MODEL.md` or `pharn/LIMITS.md`.
