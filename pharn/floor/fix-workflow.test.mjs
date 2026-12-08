@@ -1168,7 +1168,7 @@ test("★ E2E: --handoff then --publish (the CLI) push the branch and open one d
 // GitHub's "Re-run failed jobs" runs `publish` again in a new attempt of the same run: the same GITHUB_SHA, the same
 // handoff artifact, a fresh runner, and an origin that already holds the branch the first attempt pushed before its
 // pull request failed (loop-publish exit 4). That GitHub behaves so is ADVISORY (its docs, unmeasured here); what these
-// cases pin is the code's part: `--publish` over that state opens the draft, and over another commit opens nothing.
+// cases pin is the code's part: `--publish` over that state opens the draft, and over a diverged commit opens nothing.
 
 /**
  * A gh stub on PATH: the label read (`gh api graphql`) answers the agent label; `pr create` exits `prStatus`. Each
@@ -1247,7 +1247,7 @@ test("★ re-run: attempt 1 pushes and its pull request fails (exit 4); attempt 
   }
 });
 
-test("★ re-run control (L60): origin holding ANOTHER commit on the branch is never overwritten — exit 3, no pull request", () => {
+test("★ re-run control (L60): origin holding a DIVERGED commit on the branch (not a fast-forward) is never overwritten — exit 3, no pull request", () => {
   const fx = gitFixture();
   try {
     const m = modelRepo(fx);

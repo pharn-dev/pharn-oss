@@ -533,9 +533,11 @@ retry the pull request.
 **Retrying the pull request.** Use **Re-run failed jobs** on that run within 7 days. That is the handoff artifact's
 `retention-days` in the template; GitHub allows re-runs for 30 days. Only `publish` runs again, with the same commit and
 the same artifacts, so no model runs. Its push of the same commit changes nothing, and it then opens the draft. If
-`origin` holds another commit on that branch, the push is refused (no force push) and no pull request opens. The
-suite pins this `publish` path; GitHub's re-run behaviour comes from its documentation and has not been measured in a
-live run. **Re-run all jobs** runs `fetch` again, which stops at `already-published`. After 7 days, open the draft pull
+`origin` holds a commit on that branch that the run's commit does not build on, the push is not a fast-forward: it is
+refused (no force push) and no pull request opens. If it holds an older commit that the run's commit builds on, the push
+fast-forwards the branch and the draft opens, unless a rule on `origin` refuses the push. The suite pins the
+same-commit and the diverged case, not the fast-forward one; GitHub's re-run behaviour comes from its documentation and
+has not been measured in a live run. **Re-run all jobs** runs `fetch` again, which stops at `already-published`. After 7 days, open the draft pull
 request from the branch by hand.
 
 **Setup.** Add a repository secret named `ANTHROPIC_API_KEY`. A team that uses a Claude subscription can change the
