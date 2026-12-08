@@ -26,10 +26,12 @@
 // again at the commit gate.
 //
 // ── ITS READERS, and why one module (L35) ────────────────────────────────────────────────────────────────────
-// `loopModeOf` has two readers: check-loop.mjs, which picks its decision table from it (loaded with import(), so a
-// load failure reads `full`), and loop-fresh-core.mjs, which picks the checks that apply (a static import: its CLI
-// already maps a load failure to INCONCLUSIVE `checker-crashed`). `LOOP_MODES` is the closed vocabulary a LOOP.md's
-// optional `mode` field is shape-checked against, by check-loop-record.mjs and check-loop-decision.mjs. The kind
+// `loopModeOf` has three readers: check-loop.mjs, which picks its decision table from it (loaded with import(), so a
+// load failure reads `full`); loop-fresh-core.mjs, which picks the checks that apply (a static import: its CLI
+// already maps a load failure to INCONCLUSIVE `checker-crashed`); and render-run-report.mjs (7.35.0, a static
+// import), which asks whether a `/pharn-loop` cost ledger's run is quick. `LOOP_MODES` is the closed vocabulary a
+// LOOP.md's optional `mode` field is shape-checked against, by check-loop-record.mjs, check-loop-decision.mjs and
+// loop-closeout.mjs. The kind
 // reading itself stays spec-template-core.mjs's: this file adds a rule over it, never a second parser.
 //
 // ── BOUND (P0) ───────────────────────────────────────────────────────────────────────────────────────────────

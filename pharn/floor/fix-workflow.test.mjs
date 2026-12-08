@@ -43,7 +43,8 @@ import {
   publishedBranches,
 } from "./fix-workflow.mjs";
 import { DOC_MAX } from "./loop-publish.mjs";
-import { DOC_KEYS, SCHEMA as CLOSEOUT_SCHEMA } from "./loop-closeout.mjs";
+import { DOC_KEYS } from "./loop-closeout.mjs";
+import { SCHEMA as CLOSEOUT_SCHEMA } from "./closeout-names-core.mjs";
 import { MAX_TASK_BYTES, slugOf } from "./fix-task-core.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -1121,7 +1122,7 @@ test("★ E2E: --handoff then --publish (the CLI) push the branch and open one d
       join(bin, "gh"),
       "#!/bin/sh\n" +
         `{ for a in "$@"; do printf '%s\\037' "$a"; done; printf '\\n'; } >> "${join(logs, "gh.log")}"\n` +
-        'if [ "$1" = label ]; then printf \'%s\\n\' \'[{"name":"agent"}]\'; exit 0; fi\n' +
+        'if [ "$1" = api ]; then printf \'%s\\n\' \'{"data":{"repository":{"label":{"name":"agent"}}}}\'; exit 0; fi\n' +
         `if [ "$1" = pr ]; then cat > "${join(logs, "body.md")}"; echo https://github.com/acme/shop/pull/9; exit 0; fi\n` +
         "exit 99\n"
     );

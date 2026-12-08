@@ -23,6 +23,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
      `npm run check:changelog` holds this file's shape; the CI step "CHANGELOG per-PR entry check" holds
      each PR's diff. Details and known costs: CONTRIBUTING.md, "CHANGELOG entries". -->
 
+## [7.37.1] - 2026-12-07
+
+### Fixed
+
+- 2026-12-07: **The publish step now finds the `agent` label by its exact name, however many labels the repository
+  has, and the closeout document's names have one owner (#533).**
+  - `pharn/floor/loop-publish.mjs` looked the label up with `gh label list --search agent --limit 100`, which reads at
+    most 100 fuzzy matches. In a repository with more matches the label could be missed, and the draft pull request
+    opened without it. The step now runs `gh api graphql` and asks for `repository.label(name: "agent")`, one read.
+    Every value is a `--raw-field` and the host is one `--hostname=<host>` token. A `null` label means the repository
+    has none. A non-zero exit, or any other answer (an `errors` key included, even beside `data`), still refuses as
+    `gh-failed` with nothing pushed. It still never creates a label. The log header for the call is now
+    `gh label lookup`.
+  - `SCHEMA`, `GREEN_TOKENS`, `closeoutDocPath` and `isLoopBranchOf` moved unchanged from `loop-closeout.mjs` to the
+    new `pharn/floor/closeout-names-core.mjs`, which imports nothing. `loop-closeout.mjs`, `loop-publish.mjs` and
+    `fix-workflow.mjs` import them from it, so the publish step and the fix workflow no longer load the closeout and
+    everything it imports. A test scans the floor so that no other module defines or re-exports these names.
+  - Two comments corrected. `check-loop-record.mjs` named the blocked ids S1–S18; the stuck-point rows now run to S20.
+    `loop-mode-core.mjs` said `loopModeOf` had two readers; `render-run-report.mjs` is a third.
+
 ## [7.37.0] - 2026-12-07
 
 ### Added
