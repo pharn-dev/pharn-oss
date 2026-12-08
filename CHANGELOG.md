@@ -23,6 +23,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
      `npm run check:changelog` holds this file's shape; the CI step "CHANGELOG per-PR entry check" holds
      each PR's diff. Details and known costs: CONTRIBUTING.md, "CHANGELOG entries". -->
 
+## [7.37.2] - 2026-12-07
+
+### Fixed
+
+- 2026-12-07: **The fix workflow template no longer says a failed draft pull request can only be opened by hand
+  (#533 item 4; the retry path of #531).** If a run's push succeeded but its draft pull request failed
+  (`loop-publish.mjs` exit 4), use **Re-run failed jobs** on that run within 7 days, the handoff artifact's
+  `retention-days`. Only `publish` runs again, with the same commit and artifacts, so no model runs. Its push of the
+  same commit changes nothing, and then it opens the draft. A new dispatch still stops at `already-published`. After 7
+  days, open the draft by hand. The header of `pharn/floor/fix-workflow.yml` and `docs/pipeline.md`
+  ("Running a fix from CI") say so. **Re-run all jobs** runs `fetch` again and stops there.
+  - The code needed no change. `pharn/floor/fix-workflow.test.mjs` now pins the `publish` path for a re-run: attempt 1
+    pushes and its pull request fails, then attempt 2, a fresh checkout with the same handoff directory, opens exactly
+    one draft and leaves `origin` unchanged. If `origin` holds another commit on the branch, the same command exits 3,
+    does not force-push, and opens no pull request.
+  - Bound: GitHub's re-run semantics (same commit, earlier jobs not re-run, the run's artifacts readable by the new
+    attempt) are read from GitHub's documentation and have not been measured in a live run.
+
 ## [7.37.1] - 2026-12-07
 
 ### Fixed

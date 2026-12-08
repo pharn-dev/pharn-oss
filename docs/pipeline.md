@@ -528,7 +528,15 @@ running one. GitHub keeps at most one waiting run per group, and a newer dispatc
 dispatch stops in `fetch` once the first has pushed its branch, before any model runs. A first run that ended blocked
 pushed no branch, so a later dispatch retries. A run whose push succeeded but whose draft pull request failed
 (`loop-publish.mjs` exit 4) left its branch on `origin`. A later dispatch then stops at `already-published` and does not
-retry the pull request, so open the draft pull request from that branch by hand.
+retry the pull request.
+
+**Retrying the pull request.** Use **Re-run failed jobs** on that run within 7 days. That is the handoff artifact's
+`retention-days` in the template; GitHub allows re-runs for 30 days. Only `publish` runs again, with the same commit and
+the same artifacts, so no model runs. Its push of the same commit changes nothing, and it then opens the draft. If
+`origin` holds another commit on that branch, the push is refused (no force push) and no pull request opens. The
+suite pins this `publish` path; GitHub's re-run behaviour comes from its documentation and has not been measured in a
+live run. **Re-run all jobs** runs `fetch` again, which stops at `already-published`. After 7 days, open the draft pull
+request from the branch by hand.
 
 **Setup.** Add a repository secret named `ANTHROPIC_API_KEY`. A team that uses a Claude subscription can change the
 loop step to `CLAUDE_CODE_OAUTH_TOKEN` instead; the template uses one secret. Turn on Settings → Actions → General →
