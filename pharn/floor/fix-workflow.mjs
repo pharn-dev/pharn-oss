@@ -23,7 +23,7 @@
 //     (`bad-environment`); both OIDC variables set (`no-oidc`).
 //  2. `git ls-remote --heads origin`: a head the loop could have pushed for this incident — `pharn-loop/<slug>`,
 //     `pharn-loop/<slug>-<n>`, or the same for a `<slug>-<n>` feature, judged by fix-task-core.mjs `slugOf`/`isSlugOf`
-//     and loop-closeout.mjs `isLoopBranchOf`, never a re-typed string — refuses `already-published`. With the template's
+//     and closeout-names-core.mjs `isLoopBranchOf`, never a re-typed string — refuses `already-published`. With the template's
 //     concurrency group this makes a queued second dispatch stop here once the first has pushed, before any model runs;
 //     a first run that ended blocked pushed nothing, so a later dispatch retries. A failed ls-remote refuses
 //     `remote-unreadable` (fail-closed). BOUND: the `-<n>` forms also match another incident whose id is this one plus
@@ -93,7 +93,7 @@ import { dirname, isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { FEATURE_SLUG_RE, SHA_RE } from "./gate-run-core.mjs";
 import { INCIDENT_ID_RE, MAX_TASK_BYTES, checkTaskBytes, isSlugOf, readRegular, slugOf } from "./fix-task-core.mjs";
-import { SCHEMA as CLOSEOUT_SCHEMA, closeoutDocPath, isLoopBranchOf } from "./loop-closeout.mjs";
+import { SCHEMA as CLOSEOUT_SCHEMA, closeoutDocPath, isLoopBranchOf } from "./closeout-names-core.mjs";
 import { containmentWalk } from "./stage-runtime.mjs";
 import { shown } from "./quote-core.mjs";
 
@@ -111,7 +111,7 @@ export const AUDIENCE = "pharn.dev";
 export const REPOSITORY_RE = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/;
 /** An OIDC token is a JWT: three base64url segments. Anything else is refused before it is masked or sent. */
 export const TOKEN_RE = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
-/** The prefix every loop branch carries (loop-closeout.mjs isLoopBranchOf). */
+/** The prefix every loop branch carries (closeout-names-core.mjs isLoopBranchOf). */
 export const LOOP_BRANCH_PREFIX = "pharn-loop/";
 
 /** The most bytes of a closeout document read — loop-publish.mjs DOC_MAX, written out (no floor module imports a CLI);

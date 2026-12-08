@@ -17,6 +17,7 @@ import { fileURLToPath } from "node:url";
 import {
   AGENT_LABEL,
   BODY_CAP,
+  LABEL_QUERY,
   DOC_KEYS,
   EXIT,
   NO_REPORT_LINE,
@@ -39,7 +40,11 @@ import {
   titleOf,
   toolRunner,
 } from "./loop-publish.mjs";
-import { SCHEMA as CLOSEOUT_SCHEMA } from "./loop-closeout.mjs";
+import { SCHEMA as CLOSEOUT_SCHEMA } from "./closeout-names-core.mjs";
+
+/** gh's GraphQL answers for the label read (7.37.1): the label found, and no such label. */
+const LABEL_FOUND = '{"data":{"repository":{"label":{"name":"agent"}}}}';
+const LABEL_NONE = '{"data":{"repository":{"label":null}}}';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CLI = join(HERE, "loop-publish.mjs");
@@ -188,7 +193,33 @@ test("originRepo: https, ssh, git and scp forms; anything else is null", () => {
 });
 
 test("the three network argv lists: the label read, the push of one SHA, the draft pull request", () => {
-  assert.deepEqual(labelArgs(REPO), ["label", "list", "--repo", REPO, "--search", "agent", "--json", "name", "--limit", "100"]);
+  assert.deepEqual(labelArgs(REPO), [
+    "api",
+    "graphql",
+    "--hostname=github.com",
+    "--raw-field",
+    `query=${LABEL_QUERY}`,
+    "--raw-field",
+    "owner=acme",
+    "--raw-field",
+    "name=demo",
+    "--raw-field",
+    "label=agent",
+  ]);
+  // One label by exact name (#533 publish-label-paging): no search, no limit, no paging.
+  assert.equal(
+    LABEL_QUERY,
+    "query($owner:String!,$name:String!,$label:String!){repository(owner:$owner,name:$name){label(name:$label){name}}}"
+  );
+  // Every value is a raw field (the typed --field / -F reads `@<file>`), and the host is ONE token, so a host that
+  // starts with "-" cannot be read as a flag (GRILL security finding).
+  const hostile = labelArgs("-x.example/-o/-r");
+  assert.equal(hostile[2], "--hostname=-x.example");
+  assert.ok(!hostile.some((a) => ["-F", "--field", "-f", "--search", "--limit", "--repo"].includes(a)));
+  assert.ok(
+    hostile.slice(3).every((a, i) => (i % 2 === 0 ? a === "--raw-field" : !a.startsWith("-"))),
+    JSON.stringify(hostile)
+  );
   assert.deepEqual(pushArgs(SHA, BRANCH), ["push", "--porcelain", "origin", `${SHA}:refs/heads/${BRANCH}`]);
   const base = ["pr", "create", "--repo", REPO, "--draft", "--head", BRANCH, "--title", "pharn-loop: demo", "--body-file", "-"];
   assert.deepEqual(prArgs({ repo: REPO, branch: BRANCH, title: titleOf(FEATURE), label: false }), base);
@@ -196,12 +227,43 @@ test("the three network argv lists: the label read, the push of one SHA, the dra
 });
 
 test("label JSON, PR URL and the body cap", () => {
-  assert.equal(hasAgentLabel('[{"name":"bug"},{"name":"agent"}]'), true);
-  assert.equal(hasAgentLabel('[{"name":"Agent"},{"name":"agents"}]'), false, "exact name only");
-  assert.equal(hasAgentLabel("[]"), false);
-  assert.equal(hasAgentLabel('{"name":"agent"}'), null);
-  assert.equal(hasAgentLabel("not json"), null);
-  assert.equal(hasAgentLabel('[{"toString":1}]'), false);
+  // gh's documented answer kinds (L67), each once: found, absent, then every other shape → null (gh-failed).
+  assert.equal(hasAgentLabel(LABEL_FOUND), true);
+  assert.equal(hasAgentLabel(`${LABEL_FOUND}\n`), true, "gh's trailing newline");
+  assert.equal(hasAgentLabel(LABEL_NONE), false);
+  assert.equal(hasAgentLabel('{"data":{"repository":{"label":{"name":"Agent"}}}}'), false, "exact name only");
+  assert.equal(hasAgentLabel('{"data":{"repository":{"label":{"name":"agents"}}}}'), false);
+  assert.equal(hasAgentLabel('{"data":{"repository":{"label":{}}}}'), false, "a label object with no name");
+  for (const bad of [
+    "not json",
+    "",
+    "null",
+    "[]",
+    '[{"name":"agent"}]', // the old `gh label list` shape
+    '{"name":"agent"}',
+    "{}",
+    '{"data":null}',
+    '{"data":[]}',
+    '{"data":{}}',
+    '{"data":{"repository":null}}', // GitHub's answer for a repository it cannot resolve (with errors, exit 1)
+    '{"data":{"repository":{}}}',
+    '{"data":{"repository":[]}}',
+    '{"data":{"repository":{"label":"agent"}}}',
+    '{"data":{"repository":{"label":["agent"]}}}',
+    '{"errors":[{"message":"x"}]}',
+    // A partial result (GRILL error-handling finding): `errors` beside a `data` that would otherwise read found.
+    '{"data":{"repository":{"label":{"name":"agent"}}},"errors":[{"message":"x"}]}',
+    '{"data":{"repository":{"label":null}},"errors":[]}',
+  ]) {
+    assert.equal(hasAgentLabel(bad), null, JSON.stringify(bad));
+  }
+  // L15: a parsed `__proto__` key is an own property of no object it seems to nest under, and a name is compared by
+  // equality, never looked up.
+  assert.equal(hasAgentLabel('{"__proto__":{"data":{"repository":{"label":{"name":"agent"}}}}}'), null);
+  assert.equal(hasAgentLabel('{"data":{"__proto__":{"repository":{"label":{"name":"agent"}}}}}'), null);
+  assert.equal(hasAgentLabel('{"data":{"repository":{"__proto__":{"label":{"name":"agent"}}}}}'), null);
+  assert.equal(hasAgentLabel('{"data":{"repository":{"label":{"__proto__":{"name":"agent"}}}}}'), false);
+  assert.equal(hasAgentLabel('{"data":{"repository":{"label":{"name":"toString"}}}}'), false);
   assert.equal(prUrl("Creating draft pull request\nhttps://github.com/acme/demo/pull/7\n"), "https://github.com/acme/demo/pull/7");
   assert.equal(prUrl("https://github.com/acme/demo/pull/7 extra"), null);
   const small = prBody({ feature: FEATURE, decision: "STOP_GREEN", commit: SHA, report: "# report\n" });
@@ -391,7 +453,7 @@ function injected({ doc = greenDoc(), git = {}, gh = {}, check = 0 } = {}) {
     "cat-file": { stdout: "# report\n" },
     ...git,
   };
-  const ghT = { "label list": { stdout: '[{"name":"agent"}]' }, "pr create": { stdout: "https://github.com/acme/demo/pull/7\n" }, ...gh };
+  const ghT = { "api graphql": { stdout: LABEL_FOUND }, "pr create": { stdout: "https://github.com/acme/demo/pull/7\n" }, ...gh };
   const opts = {
     feature: FEATURE,
     branch: BRANCH,
@@ -448,8 +510,10 @@ test("publish (injected): every refusal pushes nothing and calls no gh", () => {
     [{}, { git: { "rev-parse": { status: 1, stdout: "" } } }, "stale"],
     [{}, { git: { diff: { status: 1 } } }, "record-changed"],
     [{}, { check: 1 }, "record-red"],
-    [{}, { gh: { "label list": { status: 1 } } }, "gh-failed"],
-    [{}, { gh: { "label list": { stdout: "{}" } } }, "gh-failed"],
+    [{}, { gh: { "api graphql": { status: 1 } } }, "gh-failed"],
+    [{}, { gh: { "api graphql": { status: 1, stdout: LABEL_FOUND } } }, "gh-failed"],
+    [{}, { gh: { "api graphql": { stdout: "{}" } } }, "gh-failed"],
+    [{}, { gh: { "api graphql": { stdout: '[{"name":"agent"}]' } } }, "gh-failed"],
   ];
   for (const [over, setup, refusal] of cases) {
     const fx = injected(setup);
@@ -481,7 +545,7 @@ test("publish (injected): an open run marker refuses before the document is read
 });
 
 test("publish (injected): label absent → no --label; push fails → exit 3; PR fails → exit 4, pushed", () => {
-  let fx = injected({ gh: { "label list": { stdout: '[{"name":"bug"}]' } } });
+  let fx = injected({ gh: { "api graphql": { stdout: LABEL_NONE } } });
   try {
     const doc = publish(fx.opts);
     assert.equal(doc.exit, EXIT.PUBLISHED);
@@ -615,8 +679,8 @@ function stubFixture({ quick = false, doc = (sha) => greenDoc({ commit: sha }) }
     join(bin, "gh"),
     "#!/bin/sh\n" +
       `{ for a in "$@"; do printf '%s\\037' "$a"; done; printf '\\n'; } >> "${join(logs, "gh.log")}"\n` +
-      'labels="$STUB_LABELS"; [ -n "$labels" ] || labels=\'[{"name":"agent"}]\'\n' +
-      'if [ "$1" = label ]; then printf \'%s\\n\' "$labels"; exit "${STUB_LABEL_EXIT:-0}"; fi\n' +
+      `labels="$STUB_LABELS"; [ -n "$labels" ] || labels='${LABEL_FOUND}'\n` +
+      'if [ "$1" = api ]; then printf \'%s\\n\' "$labels"; exit "${STUB_LABEL_EXIT:-0}"; fi\n' +
       `if [ "$1" = pr ]; then cat > "${join(logs, "body.md")}"; echo https://github.com/acme/demo/pull/7; exit "\${STUB_PR_EXIT:-0}"; fi\n` +
       "exit 99\n"
   );
@@ -676,8 +740,8 @@ test("★ STUB: a green closeout pushes one branch and opens one draft PR — ex
     assert.deepEqual(ghLog, [labelArgs(REPO), prArgs({ repo: REPO, branch: BRANCH, title: titleOf(FEATURE), label: true })]);
     // ORDER (GATE 1): the label read, then the push, then the pull request — read from the two logs' interleaving
     // through the CLI's own step headers.
-    const order = [...r.out.matchAll(/^── (gh label list|git push|gh pr create --draft) \(exit/gm)].map((m) => m[1]);
-    assert.deepEqual(order, ["gh label list", "git push", "gh pr create --draft"]);
+    const order = [...r.out.matchAll(/^── (gh label lookup|git push|gh pr create --draft) \(exit/gm)].map((m) => m[1]);
+    assert.deepEqual(order, ["gh label lookup", "git push", "gh pr create --draft"]);
     assert.match(fx.body(), /^## pharn-loop: demo\n/);
     assert.match(fx.body(), /the committed report/);
     // CONTROL (L60): the network classifier does flag a fetch.
@@ -802,7 +866,7 @@ test("★ STUB: a rejected push opens no PR (exit 3); a failed PR leaves the bra
     assert.equal(fx.remoteRef(), before, "the remote branch is unchanged: nothing was forced");
     assert.deepEqual(fx.readLog("gh.log"), [labelArgs(REPO)], "no pull request after a failed push");
     fx.g(fx.bare, "update-ref", "-d", `refs/heads/${BRANCH}`);
-    r = fx.cli(undefined, { STUB_PR_EXIT: "1", STUB_LABELS: '[{"name":"bug"}]' });
+    r = fx.cli(undefined, { STUB_PR_EXIT: "1", STUB_LABELS: LABEL_NONE });
     assert.equal(r.status, 4);
     assert.equal(r.doc.pushed, true);
     assert.equal(fx.remoteRef(), fx.sha);

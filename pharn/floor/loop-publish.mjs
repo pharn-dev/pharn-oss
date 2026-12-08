@@ -13,7 +13,7 @@
 // token is the workflow's property (permissions:, persist-credentials: false), never this floor's.
 //
 // ================================ THE SEQUENCE (stops at the first refusal) ================================
-//  1. argv: exactly `--feature <FEATURE_SLUG_RE member>` and `--branch <b>` with loop-closeout.mjs `isLoopBranchOf`
+//  1. argv: exactly `--feature <FEATURE_SLUG_RE member>` and `--branch <b>` with closeout-names-core.mjs `isLoopBranchOf`
 //     (pharn-loop/<name> or pharn-loop/<name>-<n>), each once; anything else is `usage`. There is no option for the
 //     remote, the base, the label, a force push or the draft flag: the draft cannot be turned off.
 //  2. `in-session`: the environment carries CLAUDECODE non-empty (Claude Code sets it for every Bash-tool command).
@@ -21,7 +21,8 @@
 //     unsets the variable.
 //  3. `run-open`: a pharn/.run/{pharn-loop,pharn-review,pharn-ship}/<name>/active.json is present (lstat, never followed,
 //     any age — a dangling link counts), or one of those three directories is not a directory.
-//  4. The closeout document, pharn/.run/pharn-loop/<name>/closeout.json (loop-closeout.mjs `recordDoc`): containment
+//  4. The closeout document, pharn/.run/pharn-loop/<name>/closeout.json (loop-closeout.mjs `recordDoc`; its path,
+//     schema token and green tokens are closeout-names-core.mjs's, 7.37.1): containment
 //     walk, opened once with O_NOFOLLOW, a regular file of at most DOC_MAX bytes, JSON, a plain object, every field an
 //     OWN property (L15). `no-closeout` (absent) · `closeout-malformed` (unreadable, another schema, a commit outside
 //     SHA_RE) · `closeout-other-feature` · `not-committed` (exit not 0, or outcome not `committed <branch>`) ·
@@ -39,10 +40,16 @@
 //     cat-file blob), cut at a line boundary to keep the body under BODY_CAP characters; a quick run renders no report
 //     and the body says so. It reaches gh on stdin, never an argv. Title: `pharn-loop: <name>`.
 //  8. Exactly three network spawns, in this order:
-//     a. `labelArgs` — a READ of the repository's labels, before anything is pushed; it doubles as the check that gh
-//        works. A non-zero exit or output that is not a JSON array → `gh-failed`, nothing pushed. A deliberate deviation
-//        from the issue's "only the push and the pull request" (GATE 1): the agent label is applied only when the
-//        repository already has it, which cannot be known offline. It never creates a label.
+//     a. `labelArgs` — a READ of the one label named `agent`, before anything is pushed; it doubles as the check that
+//        gh works. Since 7.37.1 (#533 publish-label-paging) it is `gh api graphql` asking `repository.label(name:)`
+//        by exact name (LABEL_QUERY, every value a --raw-field, the host one `--hostname=<host>` token): the fuzzy
+//        `gh label list --search agent --limit 100` it replaced could miss the label in a repository with more than
+//        100 matches. `hasAgentLabel` reads the answer: `label.name === "agent"` applies it, `label: null` means
+//        absent, and a non-zero exit or any other shape (an `errors` key included, even beside `data`) →
+//        `gh-failed`, nothing pushed. Not the REST `labels/agent`: an absent label is a 404, which gh exits 1 on, the
+//        same exit as an auth failure. A deliberate deviation from the issue's "only the push and the pull request"
+//        (GATE 1): the agent label is applied only when the repository already has it, which cannot be known
+//        offline. It never creates a label.
 //     b. `pushArgs` — the checked SHA to refs/heads/<branch> on origin, no force flag and no other ref, so a ref moved
 //        between the check and the push cannot change what is sent. Non-zero → exit 3.
 //     c. `prArgs` — the pull request, always with the draft flag, --repo pinned, --head the branch, no --base (gh
@@ -74,7 +81,8 @@
 //   contain could render a link, an image or a mention in the draft.
 //
 // NON-LLM. Node stdlib + floor modules; no dependency, no credential read: gh brings the operator's authentication.
-// TRUST (P2): only enum tokens, the slug, the SHA and the branch reach an argv; no child output decides a branch except
+// TRUST (P2): only enum tokens, the slug, the SHA, the branch, the checked origin host/owner/repo and the constant
+// LABEL_QUERY reach an argv; no child output decides a branch except
 // exit codes, the label JSON's `name` by equality and the PR URL by an anchored regex.
 
 import "./runtime-floor.mjs";
@@ -82,7 +90,7 @@ import { closeSync, constants, fstatSync, openSync, readSync, readdirSync } from
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { FEATURE_SLUG_RE, SHA_RE } from "./gate-run-core.mjs";
-import { GREEN_TOKENS, SCHEMA as CLOSEOUT_SCHEMA, closeoutDocPath, isLoopBranchOf } from "./loop-closeout.mjs";
+import { GREEN_TOKENS, SCHEMA as CLOSEOUT_SCHEMA, closeoutDocPath, isLoopBranchOf } from "./closeout-names-core.mjs";
 import { containmentWalk, lstatSafe } from "./stage-runtime.mjs";
 import { closingLine, echo, floorScript, runNode } from "./closeout-core.mjs";
 import { shown } from "./quote-core.mjs";
@@ -131,6 +139,10 @@ export const RUN_COMMANDS = Object.freeze(["pharn-loop", "pharn-review", "pharn-
 
 /** The label pharn-ci reads as an agent pull request by default; applied only when the repository has it. */
 export const AGENT_LABEL = "agent";
+
+/** The label read (7.37.1): one label by exact name, never a paged search. Values arrive as GraphQL variables. */
+export const LABEL_QUERY =
+  "query($owner:String!,$name:String!,$label:String!){repository(owner:$owner,name:$name){label(name:$label){name}}}";
 
 /** The most bytes of closeout.json read. */
 export const DOC_MAX = 65536;
@@ -303,8 +315,23 @@ export function originRepo(url) {
 
 // ── the three network argv lists ─────────────────────────────────────────────────────────────────────────────
 
+/** `repo` is originRepo's `host/owner/repo` (each part already HOST_RE / OWNER_RE-checked). `--raw-field`, never the
+ *  typed `--field` (which reads `@<file>`); the host is one `--hostname=` token, so no value can be parsed as a flag. */
 export function labelArgs(repo) {
-  return ["label", "list", "--repo", repo, "--search", AGENT_LABEL, "--json", "name", "--limit", "100"];
+  const [host, owner, name] = repo.split("/");
+  return [
+    "api",
+    "graphql",
+    `--hostname=${host}`,
+    "--raw-field",
+    `query=${LABEL_QUERY}`,
+    "--raw-field",
+    `owner=${owner}`,
+    "--raw-field",
+    `name=${name}`,
+    "--raw-field",
+    `label=${AGENT_LABEL}`,
+  ];
 }
 export function pushArgs(commit, branch) {
   return ["push", "--porcelain", "origin", `${commit}:refs/heads/${branch}`];
@@ -327,7 +354,13 @@ export function prArgs({ repo, branch, title, label }) {
 }
 export const titleOf = (feature) => `pharn-loop: ${feature}`;
 
-/** Does gh's label JSON hold the agent label? null when the output is not a JSON array. */
+/** A plain JSON object (not null, not an array). */
+const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+
+/** Does gh's GraphQL answer hold the agent label? true: `data.repository.label.name` is exactly AGENT_LABEL; false:
+ *  `data.repository.label` is null (no such label); null for anything else — not JSON, an `errors` key (even beside
+ *  `data`), a missing or null `data` / `repository`, a `label` that is neither null nor an object. Own properties
+ *  only (L15). */
 export function hasAgentLabel(stdout) {
   let v;
   try {
@@ -335,8 +368,15 @@ export function hasAgentLabel(stdout) {
   } catch {
     return null;
   }
-  if (!Array.isArray(v)) return null;
-  return v.some((e) => e !== null && typeof e === "object" && Object.hasOwn(e, "name") && e.name === AGENT_LABEL);
+  if (!isObject(v) || Object.hasOwn(v, "errors") || !Object.hasOwn(v, "data")) return null;
+  const data = v.data;
+  if (!isObject(data) || !Object.hasOwn(data, "repository")) return null;
+  const repository = data.repository;
+  if (!isObject(repository) || !Object.hasOwn(repository, "label")) return null;
+  const label = repository.label;
+  if (label === null) return false;
+  if (!isObject(label)) return null;
+  return Object.hasOwn(label, "name") && label.name === AGENT_LABEL;
 }
 
 /** The pull request's URL: gh's last non-empty stdout line when it matches PR_URL_RE, else null. */
@@ -462,9 +502,10 @@ export function publish({ feature, branch, root = process.cwd(), env = process.e
   const body = prBody({ feature, decision: c.decision, commit: c.commit, report: rep.status === 0 ? rep.stdout : null });
 
   const lab = ghCall(labelArgs(repo));
-  echo(log, { id: "gh label list" }, lab);
+  echo(log, { id: "gh label lookup" }, lab);
   const found = lab.status === 0 ? hasAgentLabel(lab.stdout) : null;
-  if (found === null) return refuse("gh-failed", "gh could not list the repository's labels; check that gh is installed and authenticated");
+  if (found === null)
+    return refuse("gh-failed", "gh could not look up the repository's agent label; check that gh is installed and authenticated");
   doc.label = found ? "applied" : "absent";
 
   const push = gitCall(pushArgs(c.commit, branch));

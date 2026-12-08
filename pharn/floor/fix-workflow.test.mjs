@@ -43,7 +43,8 @@ import {
   publishedBranches,
 } from "./fix-workflow.mjs";
 import { DOC_MAX } from "./loop-publish.mjs";
-import { DOC_KEYS, SCHEMA as CLOSEOUT_SCHEMA } from "./loop-closeout.mjs";
+import { DOC_KEYS } from "./loop-closeout.mjs";
+import { SCHEMA as CLOSEOUT_SCHEMA } from "./closeout-names-core.mjs";
 import { MAX_TASK_BYTES, slugOf } from "./fix-task-core.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -1121,7 +1122,7 @@ test("★ E2E: --handoff then --publish (the CLI) push the branch and open one d
       join(bin, "gh"),
       "#!/bin/sh\n" +
         `{ for a in "$@"; do printf '%s\\037' "$a"; done; printf '\\n'; } >> "${join(logs, "gh.log")}"\n` +
-        'if [ "$1" = label ]; then printf \'%s\\n\' \'[{"name":"agent"}]\'; exit 0; fi\n' +
+        'if [ "$1" = api ]; then printf \'%s\\n\' \'{"data":{"repository":{"label":{"name":"agent"}}}}\'; exit 0; fi\n' +
         `if [ "$1" = pr ]; then cat > "${join(logs, "body.md")}"; echo https://github.com/acme/shop/pull/9; exit 0; fi\n` +
         "exit 99\n"
     );
@@ -1170,9 +1171,8 @@ test("★ E2E: --handoff then --publish (the CLI) push the branch and open one d
 // cases pin is the code's part: `--publish` over that state opens the draft, and over another commit opens nothing.
 
 /**
- * A gh stub on PATH: the label read answers the agent label; `pr create` exits `prStatus`. Each call is logged, and
- * `calls()` names the label read "label read" whichever form loop-publish uses for it (`gh label list` or a
- * `gh api graphql` read of one label), so these cases pin the publish path, not the shape of that read.
+ * A gh stub on PATH: the label read (`gh api graphql`) answers the agent label; `pr create` exits `prStatus`. Each
+ * call is logged, and `calls()` names each by its first two arguments.
  */
 function ghStub(fx, name, prStatus) {
   const bin = join(fx.root, `bin-${name}`);
@@ -1184,17 +1184,13 @@ function ghStub(fx, name, prStatus) {
     join(bin, "gh"),
     "#!/bin/sh\n" +
       `{ for a in "$@"; do printf '%s\\037' "$a"; done; printf '\\n'; } >> "${log}"\n` +
-      'if [ "$1" = label ]; then printf \'%s\\n\' \'[{"name":"agent"}]\'; exit 0; fi\n' +
       'if [ "$1" = api ]; then printf \'%s\\n\' \'{"data":{"repository":{"label":{"name":"agent"}}}}\'; exit 0; fi\n' +
       `if [ "$1" = pr ]; then cat > /dev/null; ${pr}; fi\n` +
       "exit 99\n"
   );
   chmodSync(join(bin, "gh"), 0o755);
-  const name2 = (l) => {
-    const [a, b] = l.split("\x1f");
-    return a === "label" || a === "api" ? "label read" : `${a} ${b}`;
-  };
-  const calls = () => (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : []).map(name2);
+  const calls = () =>
+    (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : []).map((l) => l.split("\x1f").slice(0, 2).join(" "));
   return { path: `${bin}:${process.env.PATH}`, calls };
 }
 
@@ -1232,7 +1228,7 @@ test("★ re-run: attempt 1 pushes and its pull request fails (exit 4); attempt 
     const a1 = publishCli(fx, attemptCheckout(fx, "attempt-1"), from, join(fx.root, "wt-1"), gh1.path);
     assert.equal(a1.status, 4, a1.stdout + a1.stderr);
     assert.equal(fx.g(fx.bare, "rev-parse", `refs/heads/${BRANCH}`), m.sha, "attempt 1 left the branch on origin");
-    assert.deepEqual(gh1.calls(), ["label read", "pr create"]);
+    assert.deepEqual(gh1.calls(), ["api graphql", "pr create"]);
     assert.equal(closingDoc(a1.stdout).pushed, true);
 
     // Attempt 2: a fresh runner — a new clone of the default branch, the SAME handoff directory, a working gh.
@@ -1241,7 +1237,7 @@ test("★ re-run: attempt 1 pushes and its pull request fails (exit 4); attempt 
     assert.equal(a2.status, 0, a2.stdout + a2.stderr);
     assert.match(a2.stdout, /\[up to date\]/, "the push of the same commit changes nothing on origin");
     assert.equal(fx.g(fx.bare, "rev-parse", `refs/heads/${BRANCH}`), m.sha, "origin's branch is unchanged");
-    assert.deepEqual(gh2.calls(), ["label read", "pr create"], "exactly one pull request, opened by attempt 2");
+    assert.deepEqual(gh2.calls(), ["api graphql", "pr create"], "exactly one pull request, opened by attempt 2");
     const doc = closingDoc(a2.stdout);
     assert.equal(doc.exit, 0);
     assert.equal(doc.draft, true);
@@ -1270,7 +1266,7 @@ test("★ re-run control (L60): origin holding ANOTHER commit on the branch is n
     const r = publishCli(fx, attemptCheckout(fx, "attempt"), from, join(fx.root, "wt"), gh.path);
     assert.equal(r.status, 3, r.stdout + r.stderr);
     assert.equal(fx.g(fx.bare, "rev-parse", `refs/heads/${BRANCH}`), theirs, "no force push: origin keeps its commit");
-    assert.deepEqual(gh.calls(), ["label read"], "no pull request is opened");
+    assert.deepEqual(gh.calls(), ["api graphql"], "no pull request is opened");
     assert.equal(closingDoc(r.stdout).pushed, false);
   } finally {
     fx.done();

@@ -452,7 +452,8 @@ session that just closed the loop. A session that unsets the variable gets past 
 
 When every check passes it makes three network calls, in this order:
 
-1. It lists the repository's labels (a read, before anything is pushed). This also checks that `gh` works.
+1. It looks up the repository's `agent` label by its exact name (`gh api graphql`, a read, before anything is
+   pushed), so the label is found however many labels the repository has. This also checks that `gh` works.
 2. It pushes that one commit to `refs/heads/<branch>` on `origin`, without force.
 3. It runs `gh pr create --draft`, with `--repo` set to `origin`'s repository and the `agent` label only when the
    repository already has it.
