@@ -23,6 +23,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
      `npm run check:changelog` holds this file's shape; the CI step "CHANGELOG per-PR entry check" holds
      each PR's diff. Details and known costs: CONTRIBUTING.md, "CHANGELOG entries". -->
 
+### Fixed
+
+- 2026-12-08: **A re-run of the fix workflow's failed `publish` job is not refused when `origin`'s loop branch holds an
+  older commit that the run's commit builds on; the 7.37.2 entry and `docs/pipeline.md` said any other commit was
+  refused.** The 7.37.2 entry says "If `origin` holds another commit on the branch, the same command exits 3". The
+  push in `pharn/floor/loop-publish.mjs` is a plain push of one commit with no force flag, and it exits 3 when that
+  push fails. Git refuses it when `origin`'s commit is not one the run's commit builds on, because the push is not a
+  fast-forward. If `origin` holds an older commit that the run's commit builds on, the push fast-forwards the branch
+  and the draft opens, unless a rule on `origin` refuses the push. `docs/pipeline.md` ("Retrying the pull request") now says so, and the re-run control test in
+  `pharn/floor/fix-workflow.test.mjs`, which builds a diverged commit, is named for one. No code or product file
+  changed, so `SKILLS_VERSION` stays 7.37.2.
+  - Bound: the suite pins the same-commit and the diverged case. The fast-forward case was checked once, by running
+    loop-publish's own push command against a local bare remote (exit 0, branch fast-forwarded), and is not pinned.
+
 ## [7.37.2] - 2026-12-07
 
 ### Fixed
