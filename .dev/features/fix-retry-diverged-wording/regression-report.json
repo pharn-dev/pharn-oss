@@ -3,6 +3,11 @@
   "inside": [
     ".dev/features/fix-retry-diverged-wording/GRILL.md",
     ".dev/features/fix-retry-diverged-wording/PLAN.md",
+    ".dev/features/fix-retry-diverged-wording/REGRESSION.md",
+    ".dev/features/fix-retry-diverged-wording/REVIEW.md",
+    ".dev/features/fix-retry-diverged-wording/VERIFY.md",
+    ".dev/features/fix-retry-diverged-wording/regression-report.json",
+    ".dev/features/fix-retry-diverged-wording/verify-report.json",
     "CHANGELOG.md",
     "docs/pipeline.md",
     "pharn/floor/fix-workflow.test.mjs"
