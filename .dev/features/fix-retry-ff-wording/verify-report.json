@@ -1,0 +1,26 @@
+{
+  "feature": "fix-retry-ff-wording",
+  "gates": {
+    "format:check": 0,
+    "instruction-growth": 0,
+    "lint": 0,
+    "lint:md": 0,
+    "reconcile": 0,
+    "test": 0,
+    "validate": 0
+  },
+  "verdict": "PASS",
+  "failing_gates": [],
+  "gate_run": {
+    "stamp_sha256": "7f31986a61b43e75a35947cb479ae65f3fc1d2555ac42022469a5cbae8889de0",
+    "source": "explicit",
+    "fingerprint": {
+      "algo": "worktree-fingerprint/3+sha256",
+      "final": "22124ff33a42293c1e566e4a7fb544845738c54fc7ad8c9ddd55b8a72ccf49ed"
+    }
+  },
+  "verifiers": {
+    "registered": 0,
+    "findings": []
+  }
+}
