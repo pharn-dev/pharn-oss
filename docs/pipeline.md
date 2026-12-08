@@ -537,8 +537,8 @@ the same artifacts, so no model runs. Its push of the same commit changes nothin
 refused (no force push) and no pull request opens. If it holds an older commit that the run's commit builds on, the push
 fast-forwards the branch and the draft opens, unless a rule on `origin` refuses the push. The suite pins the
 same-commit and the diverged case, not the fast-forward one; GitHub's re-run behaviour comes from its documentation and
-has not been measured in a live run. **Re-run all jobs** runs `fetch` again, which stops at `already-published`. After 7 days, open the draft pull
-request from the branch by hand.
+has not been measured in a live run. **Re-run all jobs** runs `fetch` again, which stops at `already-published`.
+After 7 days, open the draft pull request from the branch by hand.
 
 **Setup.** Add a repository secret named `ANTHROPIC_API_KEY`. A team that uses a Claude subscription can change the
 loop step to `CLAUDE_CODE_OAUTH_TOKEN` instead; the template uses one secret. Turn on Settings → Actions → General →

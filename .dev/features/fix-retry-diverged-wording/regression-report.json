@@ -1,0 +1,44 @@
+{
+  "base": "acf585aad5998050dfb5637ffacf26cc4dc9d161",
+  "inside": [
+    ".dev/features/fix-retry-diverged-wording/GRILL.md",
+    ".dev/features/fix-retry-diverged-wording/PLAN.md",
+    "CHANGELOG.md",
+    "docs/pipeline.md",
+    "pharn/floor/fix-workflow.test.mjs"
+  ],
+  "outside_gates": {
+    "structural:pharn/pharn-review/trust-fence/evals/expected/expected-injection-comment.json": {
+      "base": 0,
+      "head": 0
+    },
+    "tests": {
+      "base": 0,
+      "head": 0
+    },
+    "validate": {
+      "base": 0,
+      "head": 0
+    }
+  },
+  "regressions": [],
+  "pre_existing": [],
+  "verdict": "no-regressions",
+  "per_test": {
+    "gate": "tests",
+    "base": {
+      "passed": 7530,
+      "failed": 0,
+      "skipped": 11,
+      "suite_errors": 0
+    },
+    "head": {
+      "passed": 7533,
+      "failed": 0,
+      "skipped": 8,
+      "suite_errors": 0
+    },
+    "new_failures": [],
+    "still_failing": 0
+  }
+}

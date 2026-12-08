@@ -1,0 +1,26 @@
+{
+  "feature": "fix-retry-diverged-wording",
+  "gates": {
+    "format:check": 0,
+    "instruction-growth": 0,
+    "lint": 0,
+    "lint:md": 0,
+    "reconcile": 0,
+    "test": 0,
+    "validate": 0
+  },
+  "verdict": "PASS",
+  "failing_gates": [],
+  "gate_run": {
+    "stamp_sha256": "420eef3009f74e7117c8ec8f92de23069ef546e58be591aa1dc521f1e9fbd9db",
+    "source": "explicit",
+    "fingerprint": {
+      "algo": "worktree-fingerprint/3+sha256",
+      "final": "d64445adfae6902cd48877dd7795cedae85bf89054d6475cc985d3e4ed1ef4dd"
+    }
+  },
+  "verifiers": {
+    "registered": 0,
+    "findings": []
+  }
+}
