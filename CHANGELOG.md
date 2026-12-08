@@ -25,6 +25,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- 2026-12-08: **`docs/pipeline.md` no longer promises a draft pull request after a fast-forward push; the entry below
+  said the same.** That entry, and the "Retrying the pull request" paragraph, said that when `origin`'s loop branch
+  holds an older commit the run's commit builds on, "the push fast-forwards the branch and the draft opens, unless a
+  rule on `origin` refuses the push". A fast-forward is only a push git does not refuse as a non-fast-forward. In
+  `pharn/floor/loop-publish.mjs` the push can still fail for another reason (exit 3), and after it succeeds
+  `gh pr create` can still fail (exit 4, no draft). The paragraph now says the push is a fast-forward and the step goes
+  on to open the draft, and that with the same commit or an older one the push or the pull request can still fail
+  (exit 3 or 4). No code or product file changed, so `SKILLS_VERSION` stays 7.37.2. Raised by a review comment on
+  #541.
 - 2026-12-08: **A re-run of the fix workflow's failed `publish` job is not refused when `origin`'s loop branch holds an
   older commit that the run's commit builds on; the 7.37.2 entry and `docs/pipeline.md` said any other commit was
   refused.** The 7.37.2 entry says "If `origin` holds another commit on the branch, the same command exits 3". The

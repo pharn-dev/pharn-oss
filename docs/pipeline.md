@@ -535,8 +535,9 @@ retry the pull request.
 the same artifacts, so no model runs. Its push of the same commit changes nothing, and it then opens the draft. If
 `origin` holds a commit on that branch that the run's commit does not build on, the push is not a fast-forward: it is
 refused (no force push) and no pull request opens. If it holds an older commit that the run's commit builds on, the push
-fast-forwards the branch and the draft opens, unless a rule on `origin` refuses the push. The suite pins the
-same-commit and the diverged case, not the fast-forward one; GitHub's re-run behaviour comes from its documentation and
+is a fast-forward, which git does not refuse for that reason, and the step goes on to open the draft. With the same
+commit or an older one, the push or the pull request can still fail for another reason (exit 3 or 4). The suite pins
+the same-commit and the diverged case, not the fast-forward one; GitHub's re-run behaviour comes from its documentation and
 has not been measured in a live run. **Re-run all jobs** runs `fetch` again, which stops at `already-published`.
 After 7 days, open the draft pull request from the branch by hand.
 
