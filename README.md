@@ -1,3 +1,10 @@
+> [!WARNING]
+> **This project is archived.** pharn-oss is closed and gets no fixes or releases.
+> Its successor is [pharn-loop](https://github.com/pharn-dev/pharn-loop): a driver in code,
+> any coding agent, and no process files in your repository. pharn-loop is in early
+> development and has no release yet. An installed copy of pharn-oss keeps working,
+> but it will not be updated.
+
 <div align="center">
 
 <p align="center">
